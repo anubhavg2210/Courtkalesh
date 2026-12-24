@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Noto Sans Devanagari", "Space Grotesk", system-ui, sans-serif;
+  --font-display: "Baloo 2", "Noto Sans Devanagari", system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    overflow-x: hidden;
+    background-color: #120718;
+    color: #fff6e5;
+    font-family: var(--font-sans);
+  }
+}
+
+/* Bold arcade poster backdrop inspired by desi street-fighter parodies */
+.kalesh-bg {
+  background-color: #120718;
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(255, 46, 136, 0.22), transparent 36%),
+    radial-gradient(circle at 88% 12%, rgba(34, 230, 255, 0.18), transparent 34%),
+    radial-gradient(circle at 50% 92%, rgba(255, 210, 31, 0.14), transparent 40%),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 12px,
+      transparent 12px,
+      transparent 24px
+    );
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Respect reduced-motion preference globally */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

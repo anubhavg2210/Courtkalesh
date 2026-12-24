@@ -1,0 +1,80 @@
+export type ReactionKey =
+  | 'court_open'
+  | 'poor_me'
+  | 'weak_excuse'
+  | 'contradiction'
+  | 'judge_buffering'
+  | 'verdict_win'
+  | 'verdict_lose';
+
+export type PlayerSlot = 'player1' | 'player2';
+export type RoomStatus = 'setup' | 'p1_turn' | 'p2_turn' | 'verdict';
+
+export interface Room {
+  id: string;
+  joinCode: string;
+  status: RoomStatus;
+  player1Name: string;
+  player2Name: string;
+  currentTurn: PlayerSlot;
+  caseText: string;
+  createdAt: string;
+}
+
+export interface PlayerRoast {
+  player: PlayerSlot;
+  line: string;
+}
+
+export interface Turn {
+  roomId: string;
+  player: PlayerSlot;
+  transcript: string;
+  submittedAt: string;
+  judgeRoasts: PlayerRoast[]; // must contain both players
+  reactionKey: ReactionKey;
+}
+
+export interface Verdict {
+  roomId: string;
+  winner: PlayerSlot;
+  ruling: string;
+  punishment: string;
+  roasts: PlayerRoast[]; // final roast for both players
+  reactionKey: 'verdict_win' | 'verdict_lose';
+  createdAt: string;
+}
+
+export interface RoastRequest {
+  caseText: string;
+  playerNames: { player1: string; player2: string };
+  speaker: PlayerSlot;
+  transcript: string;
+  priorTurns: Turn[];
+}
+
+export interface RoastResponse {
+  roasts: PlayerRoast[]; // exactly one roast for each player
+  judgeLine: string;
+  reactionKey: ReactionKey;
+}
+
+export interface VerdictRequest {
+  caseText: string;
+  playerNames: { player1: string; player2: string };
+  turns: Turn[];
+}
+
+export interface VerdictResponse {
+  winner: PlayerSlot;
+  ruling: string;
+  punishment: string;
+  roasts: PlayerRoast[];
+  reactionKey: 'verdict_win' | 'verdict_lose';
+}
+
+export type RealtimeEvent =
+  | { type: 'CASE_OPENED'; payload: Room }
+  | { type: 'TURN_SUBMITTED'; payload: Turn }
+  | { type: 'VERDICT_READY'; payload: Verdict }
+  | { type: 'GAME_RESET' };

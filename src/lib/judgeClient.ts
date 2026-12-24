@@ -1,0 +1,130 @@
+import { getMockRoast, getMockVerdict, type JudgeScriptMode } from '../shared/mockJudge';
+import type {
+  PlayerRoast,
+  ReactionKey,
+  RoastRequest,
+  RoastResponse,
+  VerdictRequest,
+  VerdictResponse,
+} from '../shared/types';
+
+const JUDGE_TIMEOUT_MS = 4500;
+
+const VALID_REACTION_KEYS = new Set<ReactionKey>([
+  'court_open',
+  'poor_me',
+  'weak_excuse',
+  'contradiction',
+  'judge_buffering',
+  'verdict_win',
+  'verdict_lose',
+]);
+
+function isValidReactionKey(value: unknown): value is ReactionKey {
+  return typeof value === 'string' && VALID_REACTION_KEYS.has(value as ReactionKey);
+}
+
+function hasBothPlayerRoasts(roasts: unknown): roasts is PlayerRoast[] {
+  if (!Array.isArray(roasts) || roasts.length !== 2) return false;
+  const slots = new Set<string>();
+  for (const item of roasts) {
+    if (
+      !item ||
+      typeof item !== 'object' ||
+      (item.player !== 'player1' && item.player !== 'player2') ||
+      typeof item.line !== 'string' ||
+      item.line.trim().length === 0
+    ) {
+      return false;
+    }
+    slots.add(item.player);
+  }
+  return slots.has('player1') && slots.has('player2');
+}
+
+function isValidRoastResponse(data: unknown): data is RoastResponse {
+  if (!data || typeof data !== 'object') return false;
+  const candidate = data as Record<string, unknown>;
+  return (
+    hasBothPlayerRoasts(candidate.roasts) &&
+    typeof candidate.judgeLine === 'string' &&
+    candidate.judgeLine.trim().length > 0 &&
+    isValidReactionKey(candidate.reactionKey)
+  );
+}
+
+function isValidVerdictResponse(data: unknown): data is VerdictResponse {
+  if (!data || typeof data !== 'object') return false;
+  const candidate = data as Record<string, unknown>;
+  return (
+    (candidate.winner === 'player1' || candidate.winner === 'player2') &&
+    typeof candidate.ruling === 'string' &&
+    candidate.ruling.trim().length > 0 &&
+    typeof candidate.punishment === 'string' &&
+    candidate.punishment.trim().length > 0 &&
+    hasBothPlayerRoasts(candidate.roasts) &&
+    (candidate.reactionKey === 'verdict_win' || candidate.reactionKey === 'verdict_lose')
+  );
+}
+
+async function postJsonWithTimeout(url: string, body: unknown): Promise<unknown> {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), JUDGE_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new Error(`Judge API responded with ${response.status}`);
+    }
+    return await response.json();
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
+export interface JudgeCallResult<T> {
+  data: T;
+  usedFallback: boolean;
+}
+
+export async function requestJudgeRoast(
+  payload: RoastRequest,
+  scriptMode: JudgeScriptMode = 'roman'
+): Promise<JudgeCallResult<RoastResponse>> {
+  try {
+    const raw = await postJsonWithTimeout('/api/judge/roast', payload);
+    if (isValidRoastResponse(raw)) {
+      return { data: raw, usedFallback: false };
+    }
+  } catch {
+    // Silent fallback to deterministic local mock judge so demo never stalls
+  }
+  return {
+    data: getMockRoast(payload, scriptMode),
+    usedFallback: true,
+  };
+}
+
+export async function requestJudgeVerdict(
+  payload: VerdictRequest,
+  scriptMode: JudgeScriptMode = 'roman'
+): Promise<JudgeCallResult<VerdictResponse>> {
+  try {
+    const raw = await postJsonWithTimeout('/api/judge/verdict', payload);
+    if (isValidVerdictResponse(raw)) {
+      return { data: raw, usedFallback: false };
+    }
+  } catch {
+    // Silent fallback to deterministic local mock judge so demo never stalls
+  }
+  return {
+    data: getMockVerdict(payload, scriptMode),
+    usedFallback: true,
+  };
+}
