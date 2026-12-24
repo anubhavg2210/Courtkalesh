@@ -1,4 +1,4 @@
-import type { JudgeScriptMode } from '../shared/mockJudge';
+import type { JudgeScriptMode } from '../../../shared/mockJudge';
 
 export type ScriptMode = JudgeScriptMode;
 
@@ -24,6 +24,16 @@ export interface AppCopy {
     onlineRoom: string;
     onlineRoomBadge: string;
     onlineRoomDesc: string;
+    onlineUnavailableDesc: string;
+    createRoomTab: string;
+    joinRoomTab: string;
+    joinCodeLabel: string;
+    joinCodePlaceholder: string;
+    joinRoomButton: string;
+    validationJoinCode: string;
+    waitingHostTitle: (code: string) => string;
+    waitingHostDesc: string;
+    cancelJoin: string;
     startButton: string;
     validationName: string;
     validationCase: string;
@@ -57,6 +67,13 @@ export interface AppCopy {
     statementLabel: string;
     roastSectionTitle: string;
     verdictTrigger: string;
+    waitingForHostVerdict: string;
+    waitingForOpponentTurn: (name: string) => string;
+    roomCodeLabel: string;
+    copyRoomCode: string;
+    copiedRoomCode: string;
+    partnerLive: string;
+    partnerWaiting: string;
     resetGame: string;
     muteAudio: string;
     unmuteAudio: string;
@@ -107,8 +124,18 @@ const DEVANAGARI_COPY: AppCopy = {
     passAndPlay: 'एक फ़ोन (Pass & Play)',
     passAndPlayDesc: 'एक ही फ़ोन पर बारी-बारी से बयान दो',
     onlineRoom: 'ऑनलाइन रूम (4-अक्षर कोड)',
-    onlineRoomBadge: 'जल्द आ रहा है',
-    onlineRoomDesc: 'दो फ़ोन वाला रियलटाइम मोड अगले अपडेट में',
+    onlineRoomBadge: '2 फ़ोन लाइव',
+    onlineRoomDesc: 'रूम कोड बनाओ और दूसरे फ़ोन पर जुड़ो',
+    onlineUnavailableDesc: 'दो फ़ोन मोड के लिए .env में Supabase keys जोड़ें',
+    createRoomTab: 'नया रूम (Host)',
+    joinRoomTab: 'कोड से जुड़ो (Guest)',
+    joinCodeLabel: '4-अक्षर का रूम कोड',
+    joinCodePlaceholder: 'जैसे: KLSH',
+    joinRoomButton: 'कोर्ट में शामिल हों',
+    validationJoinCode: 'कृपया सही 4-अक्षर का रूम कोड डालें।',
+    waitingHostTitle: (code) => `रूम ${code} से जुड़ गए!`,
+    waitingHostDesc: 'होस्ट के अदालत शुरू करने का इंतज़ार हो रहा है...',
+    cancelJoin: 'वापस जाएं',
     startButton: 'अदालत शुरू करो',
     validationName: 'दोनों खिलाड़ियों के नाम लिखना ज़रूरी है।',
     validationCase: 'कृपया कलेश का मामला लिखें या ऊपर से चुनें।',
@@ -142,6 +169,13 @@ const DEVANAGARI_COPY: AppCopy = {
     statementLabel: 'का बयान',
     roastSectionTitle: 'जज का डबल रोस्ट',
     verdictTrigger: 'अंतिम फ़ैसला सुनाओ',
+    waitingForHostVerdict: 'दोनों बयान दर्ज हो गए — होस्ट अंतिम फ़ैसला सुना रहे हैं...',
+    waitingForOpponentTurn: (name) => `${name} कटघरे में अपना बयान लिख/बोल रहे हैं...`,
+    roomCodeLabel: 'रूम',
+    copyRoomCode: 'लिंक कॉपी',
+    copiedRoomCode: 'कॉपी हो गया!',
+    partnerLive: 'पार्टनर लाइव',
+    partnerWaiting: 'पार्टनर का इंतज़ार',
     resetGame: 'नया केस',
     muteAudio: 'आवाज़ बंद',
     unmuteAudio: 'आवाज़ चालू',
@@ -149,7 +183,7 @@ const DEVANAGARI_COPY: AppCopy = {
     ttsOn: 'TTS चालू',
     ttsOff: 'TTS बंद',
     missingAssetsTitle: 'मीम फ़ाइलें नहीं मिलीं (Dev Notice)',
-    missingAssetsHint: 'असली मीम चलाने के लिए ये फ़ाइलें public/memes/ में रखें:',
+    missingAssetsHint: 'असली मीम चलाने के लिए ये फ़ाइलें frontend/public/memes/ में रखें:',
     missingVisual: 'विज़ुअल फ़ाइल गायब',
     missingAudio: 'ऑडियो फ़ाइल गायब',
     playClip: 'क्लिप दोबारा चलाओ',
@@ -192,8 +226,18 @@ const ROMAN_COPY: AppCopy = {
     passAndPlay: 'Ek Phone (Pass & Play)',
     passAndPlayDesc: 'Ek hi phone par baari-baari se bayaan do',
     onlineRoom: 'Online Room (4-letter code)',
-    onlineRoomBadge: 'Coming soon',
-    onlineRoomDesc: 'Do phone wala realtime mode agle update mein',
+    onlineRoomBadge: '2 Phones Live',
+    onlineRoomDesc: 'Host room banao aur doosre phone se join karo',
+    onlineUnavailableDesc: '2-phone sync ke liye .env mein Supabase keys add karein',
+    createRoomTab: 'Create Room (Host)',
+    joinRoomTab: 'Join Code (Guest)',
+    joinCodeLabel: '4-letter Room Code',
+    joinCodePlaceholder: 'e.g. KLSH',
+    joinRoomButton: 'Court Join Karo',
+    validationJoinCode: '4-letter ka valid room code enter karein.',
+    waitingHostTitle: (code) => `Room ${code} connected!`,
+    waitingHostDesc: 'Host ke court open karne ka wait ho raha hai...',
+    cancelJoin: 'Cancel',
     startButton: 'Court shuru karo',
     validationName: 'Dono players ke naam likhna zaroori hai.',
     validationCase: 'Please kalesh likhein ya upar se sample chunein.',
@@ -227,6 +271,13 @@ const ROMAN_COPY: AppCopy = {
     statementLabel: 'ka bayaan',
     roastSectionTitle: 'Judge ka double roast',
     verdictTrigger: 'Final faisla sunao',
+    waitingForHostVerdict: 'Dono bayaan ho gaye — Host final faisla drop kar rahe hain...',
+    waitingForOpponentTurn: (name) => `${name} apni safai likh/bol rahe hain...`,
+    roomCodeLabel: 'Room',
+    copyRoomCode: 'Copy Invite',
+    copiedRoomCode: 'Copied!',
+    partnerLive: 'Partner Live',
+    partnerWaiting: 'Partner Waiting',
     resetGame: 'Naya case',
     muteAudio: 'Mute',
     unmuteAudio: 'Unmute',
@@ -234,7 +285,7 @@ const ROMAN_COPY: AppCopy = {
     ttsOn: 'TTS On',
     ttsOff: 'TTS Off',
     missingAssetsTitle: 'Missing meme files (Dev Notice)',
-    missingAssetsHint: 'Asli meme chalane ke liye ye files public/memes/ mein rakhein:',
+    missingAssetsHint: 'Asli meme chalane ke liye ye files frontend/public/memes/ mein rakhein:',
     missingVisual: 'Visual file missing',
     missingAudio: 'Audio file missing',
     playClip: 'Clip replay karo',

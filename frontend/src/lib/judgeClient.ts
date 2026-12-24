@@ -1,4 +1,4 @@
-import { getMockRoast, getMockVerdict, type JudgeScriptMode } from '../shared/mockJudge';
+import { getMockRoast, getMockVerdict, type JudgeScriptMode } from '../../../shared/mockJudge';
 import type {
   PlayerRoast,
   ReactionKey,
@@ -6,7 +6,7 @@ import type {
   RoastResponse,
   VerdictRequest,
   VerdictResponse,
-} from '../shared/types';
+} from '../../../shared/types';
 
 const JUDGE_TIMEOUT_MS = 4500;
 
@@ -103,7 +103,10 @@ export async function requestJudgeRoast(
   scriptMode: JudgeScriptMode = 'roman'
 ): Promise<JudgeCallResult<RoastResponse>> {
   try {
-    const { data: raw, sourceHeader } = await postJsonWithTimeout('/api/judge/roast', payload);
+    const { data: raw, sourceHeader } = await postJsonWithTimeout('/api/judge/roast', {
+      ...payload,
+      scriptMode,
+    });
     if (isValidRoastResponse(raw)) {
       return { data: raw, usedFallback: sourceHeader === 'fallback' };
     }
@@ -121,7 +124,10 @@ export async function requestJudgeVerdict(
   scriptMode: JudgeScriptMode = 'roman'
 ): Promise<JudgeCallResult<VerdictResponse>> {
   try {
-    const { data: raw, sourceHeader } = await postJsonWithTimeout('/api/judge/verdict', payload);
+    const { data: raw, sourceHeader } = await postJsonWithTimeout('/api/judge/verdict', {
+      ...payload,
+      scriptMode,
+    });
     if (isValidVerdictResponse(raw)) {
       return { data: raw, usedFallback: sourceHeader === 'fallback' };
     }

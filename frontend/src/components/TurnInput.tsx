@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Send, Loader2, AlertCircle } from 'lucide-react';
-import type { PlayerSlot } from '../shared/types';
+import type { PlayerSlot } from '../../../shared/types';
 import {
   hasDevanagari,
   isSpeechRecognitionSupported,

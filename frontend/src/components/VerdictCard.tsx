@@ -11,7 +11,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { ReactionKey, Room, Verdict } from '../shared/types';
+import type { ReactionKey, Room, Verdict } from '../../../shared/types';
 import type { MemeAvailabilityReport } from '../lib/memeMap';
 import type { AppCopy, ScriptMode } from '../lib/copy';
 import { MemeOverlay } from './MemeOverlay';
@@ -24,6 +24,7 @@ interface VerdictCardProps {
   copy: AppCopy;
   assetReport: MemeAvailabilityReport | null;
   usedFallbackLast: boolean;
+  canReplay?: boolean;
   onToggleMute: () => void;
   onReplaySameCase: () => void;
   onNewCase: () => void;
@@ -37,6 +38,7 @@ export function VerdictCard({
   copy,
   assetReport,
   usedFallbackLast,
+  canReplay = true,
   onToggleMute,
   onReplaySameCase,
   onNewCase,
@@ -239,15 +241,17 @@ export function VerdictCard({
             )}
           </button>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={onReplaySameCase}
-              className="min-h-[48px] rounded-2xl border-2 border-[#0b0410] bg-[#ff2e88] px-4 py-2.5 text-sm font-display font-extrabold text-[#120718] flex items-center justify-center gap-2 shadow-[3px_3px_0_#0b0410] hover:brightness-105 active:translate-y-0.5 active:shadow-none transition cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>{copy.verdict.replaySame}</span>
-            </button>
+          <div className={`grid grid-cols-1 ${canReplay ? 'sm:grid-cols-2' : ''} gap-2.5`}>
+            {canReplay && (
+              <button
+                type="button"
+                onClick={onReplaySameCase}
+                className="min-h-[48px] rounded-2xl border-2 border-[#0b0410] bg-[#ff2e88] px-4 py-2.5 text-sm font-display font-extrabold text-[#120718] flex items-center justify-center gap-2 shadow-[3px_3px_0_#0b0410] hover:brightness-105 active:translate-y-0.5 active:shadow-none transition cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>{copy.verdict.replaySame}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onNewCase}

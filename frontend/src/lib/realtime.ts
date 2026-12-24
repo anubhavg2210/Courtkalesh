@@ -1,7 +1,10 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
-import type { PlayerSlot, RealtimeEvent } from '../shared/types';
+import type { PlayerSlot, RealtimeEvent, Room, Turn, Verdict } from '../../../shared/types';
 
 const BROADCAST_EVENT_NAME = 'court_event';
+const JOIN_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // Excludes I and O for clear voice sharing
+const JOIN_CODE_LENGTH = 4;
+const LATE_SYNC_DEBOUNCE_MS = 400;
 
 export interface PresenceParticipant {
   presenceKey: string;
@@ -17,11 +20,21 @@ export type RealtimeChannelStatus =
   | 'error'
   | 'closed';
 
+export interface HostSyncSnapshot {
+  room: Room | null;
+  turns: Turn[];
+  verdict: Verdict | null;
+}
+
 export interface JoinRoomOptions {
+  client?: SupabaseClient | null;
   presenceKey?: string;
+  playerSlot?: PlayerSlot;
+  displayName?: string;
+  getHostState?: () => HostSyncSnapshot;
   onEvent?: (event: RealtimeEvent) => void;
   onPresenceSync?: (participants: PresenceParticipant[]) => void;
-  onStatusChange?: (status: RealtimeChannelStatus) => void;
+  onStatusChange?: (status: RealtimeChannelStatus, error?: Error) => void;
 }
 
 export interface RoomChannelHandle {
@@ -39,17 +52,24 @@ const VALID_EVENT_TYPES = new Set<RealtimeEvent['type']>([
   'TURN_SUBMITTED',
   'VERDICT_READY',
   'GAME_RESET',
+  'SYNC_REQUEST',
 ]);
 
 let cachedClient: SupabaseClient | null = null;
+let cachedConfigKey = '';
 
 function readPublicSupabaseConfig(): { url: string; anonKey: string } | null {
-  const rawUrl = import.meta.env.VITE_SUPABASE_URL;
-  const rawAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  const rawUrl =
+    import.meta.env?.VITE_SUPABASE_URL ??
+    (typeof process !== 'undefined' ? process.env?.VITE_SUPABASE_URL : undefined);
+  const rawAnonKey =
+    import.meta.env?.VITE_SUPABASE_ANON_KEY ??
+    (typeof process !== 'undefined' ? process.env?.VITE_SUPABASE_ANON_KEY : undefined);
+
   const url = typeof rawUrl === 'string' ? rawUrl.trim() : '';
   const anonKey = typeof rawAnonKey === 'string' ? rawAnonKey.trim() : '';
 
-  if (!url || !anonKey) {
+  if (!/^https?:\/\/.+/.test(url) || !anonKey) {
     return null;
   }
 
@@ -61,9 +81,13 @@ export function isRealtimeConfigured(): boolean {
 }
 
 export function getSupabaseClient(): SupabaseClient | null {
-  if (cachedClient) return cachedClient;
   const config = readPublicSupabaseConfig();
   if (!config) return null;
+
+  const key = `${config.url}::${config.anonKey}`;
+  if (cachedClient && cachedConfigKey === key) {
+    return cachedClient;
+  }
 
   cachedClient = createClient(config.url, config.anonKey, {
     auth: {
@@ -77,31 +101,47 @@ export function getSupabaseClient(): SupabaseClient | null {
       },
     },
   });
+  cachedConfigKey = key;
 
   return cachedClient;
 }
 
+export function generateJoinCode(): string {
+  let code = '';
+  for (let i = 0; i < JOIN_CODE_LENGTH; i += 1) {
+    const idx = Math.floor(Math.random() * JOIN_CODE_ALPHABET.length);
+    code += JOIN_CODE_ALPHABET[idx];
+  }
+  return code;
+}
+
 export function normalizeJoinCode(joinCode: string): string {
-  return joinCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  return joinCode
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, JOIN_CODE_LENGTH);
+}
+
+export function isValidJoinCode(joinCode: string): boolean {
+  return /^[A-Z0-9]{4}$/.test(normalizeJoinCode(joinCode));
 }
 
 export function getRoomChannelName(joinCode: string): string {
-  const normalized = normalizeJoinCode(joinCode);
-  return `court-kalesh:${normalized || 'LOCAL'}`;
+  const clean = normalizeJoinCode(joinCode);
+  return `court-kalesh:${clean || 'local'}`;
 }
 
 function isValidRealtimeEvent(value: unknown): value is RealtimeEvent {
   if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as Record<string, unknown>;
-  if (typeof candidate.type !== 'string' || !VALID_EVENT_TYPES.has(candidate.type as RealtimeEvent['type'])) {
-    return false;
-  }
-  if (candidate.type === 'GAME_RESET') return true;
-  return typeof candidate.payload === 'object' && candidate.payload !== null;
+  const candidate = value as { type?: unknown };
+  return (
+    typeof candidate.type === 'string' &&
+    VALID_EVENT_TYPES.has(candidate.type as RealtimeEvent['type'])
+  );
 }
 
 function flattenPresenceState(
-  state: Record<string, unknown[]>
+  state: Record<string, unknown[]>,
 ): PresenceParticipant[] {
   const participants: PresenceParticipant[] = [];
   for (const [key, metas] of Object.entries(state)) {
@@ -124,7 +164,10 @@ function flattenPresenceState(
   return participants;
 }
 
-function createDisabledHandle(channelName: string, onStatusChange?: JoinRoomOptions['onStatusChange']): RoomChannelHandle {
+function createDisabledHandle(
+  channelName: string,
+  onStatusChange?: JoinRoomOptions['onStatusChange'],
+): RoomChannelHandle {
   onStatusChange?.('disabled');
   return {
     channelName,
@@ -143,12 +186,13 @@ function createDisabledHandle(channelName: string, onStatusChange?: JoinRoomOpti
  */
 export function joinRoomChannel(
   joinCode: string,
-  options: JoinRoomOptions = {}
+  options: JoinRoomOptions = {},
 ): RoomChannelHandle {
-  const channelName = getRoomChannelName(joinCode);
-  const client = getSupabaseClient();
+  const normalizedCode = normalizeJoinCode(joinCode);
+  const channelName = getRoomChannelName(normalizedCode);
+  const client = options.client !== undefined ? options.client : getSupabaseClient();
 
-  if (!client || !normalizeJoinCode(joinCode)) {
+  if (!client || !normalizedCode) {
     return createDisabledHandle(channelName, options.onStatusChange);
   }
 
@@ -163,51 +207,114 @@ export function joinRoomChannel(
 
   const channel: RealtimeChannel = client.channel(channelName, {
     config: {
-      broadcast: { self: false, ack: false },
-      presence: { key: presenceKey },
+      broadcast: { self: false, ack: true },
+      presence: { key: presenceKey, enabled: true },
     },
   });
 
+  let active = true;
+  let lastHostSyncAt = 0;
+
+  const sendEvent = async (event: RealtimeEvent): Promise<boolean> => {
+    try {
+      const result = await channel.send({
+        type: 'broadcast',
+        event: BROADCAST_EVENT_NAME,
+        payload: event,
+      });
+      return result === 'ok';
+    } catch {
+      return false;
+    }
+  };
+
+  const pushHostSnapshot = async () => {
+    if (!active || !options.getHostState) return;
+    const now = Date.now();
+    if (now - lastHostSyncAt < LATE_SYNC_DEBOUNCE_MS) return;
+
+    const snapshot = options.getHostState();
+    if (!snapshot.room || snapshot.room.status === 'setup') return;
+
+    lastHostSyncAt = now;
+    await sendEvent({ type: 'CASE_OPENED', payload: snapshot.room });
+    for (const turn of snapshot.turns) {
+      await sendEvent({ type: 'TURN_SUBMITTED', payload: turn });
+    }
+    if (snapshot.verdict) {
+      await sendEvent({ type: 'VERDICT_READY', payload: snapshot.verdict });
+    }
+  };
+
   channel.on('broadcast', { event: BROADCAST_EVENT_NAME }, ({ payload }) => {
-    if (!isValidRealtimeEvent(payload)) return;
+    if (!active || !isValidRealtimeEvent(payload)) return;
+
+    if (payload.type === 'SYNC_REQUEST' && options.getHostState) {
+      void pushHostSnapshot();
+    }
+
     for (const listener of listeners) {
       listener(payload);
     }
   });
 
-  if (options.onPresenceSync) {
-    channel.on('presence', { event: 'sync' }, () => {
+  if (options.onPresenceSync || options.getHostState) {
+    const notifyPresence = () => {
+      if (!active || !options.onPresenceSync) return;
       const state = channel.presenceState() as Record<string, unknown[]>;
-      options.onPresenceSync?.(flattenPresenceState(state));
+      options.onPresenceSync(flattenPresenceState(state));
+    };
+
+    channel.on('presence', { event: 'sync' }, notifyPresence);
+
+    channel.on<{ playerSlot?: PlayerSlot }>('presence', { event: 'join' }, ({ newPresences }) => {
+      notifyPresence();
+      if (
+        options.getHostState &&
+        newPresences.some((entry) => entry?.playerSlot === 'player2')
+      ) {
+        void pushHostSnapshot();
+      }
     });
+
+    channel.on('presence', { event: 'leave' }, notifyPresence);
   }
 
   options.onStatusChange?.('connecting');
-  channel.subscribe((status) => {
+  channel.subscribe((status, err) => {
+    if (!active) return;
+
     if (status === 'SUBSCRIBED') {
       options.onStatusChange?.('subscribed');
+
+      if (options.playerSlot) {
+        void channel
+          .track({
+            presenceKey,
+            playerSlot: options.playerSlot,
+            displayName: options.displayName,
+            joinedAt: new Date().toISOString(),
+          })
+          .catch(() => {});
+      }
+
+      if (options.playerSlot === 'player2') {
+        void sendEvent({
+          type: 'SYNC_REQUEST',
+          payload: { requester: 'player2' },
+        });
+      }
     } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-      options.onStatusChange?.('error');
+      options.onStatusChange?.('error', err);
     } else if (status === 'CLOSED') {
-      options.onStatusChange?.('closed');
+      options.onStatusChange?.('closed', err);
     }
   });
 
   return {
     channelName,
     isEnabled: true,
-    broadcast: async (event: RealtimeEvent) => {
-      try {
-        const result = await channel.send({
-          type: 'broadcast',
-          event: BROADCAST_EVENT_NAME,
-          payload: event,
-        });
-        return result === 'ok';
-      } catch {
-        return false;
-      }
-    },
+    broadcast: sendEvent,
     subscribe: (listener: (event: RealtimeEvent) => void) => {
       listeners.add(listener);
       return () => {
@@ -235,6 +342,7 @@ export function joinRoomChannel(
       }
     },
     leave: async () => {
+      active = false;
       listeners.clear();
       try {
         await channel.untrack();
@@ -252,21 +360,21 @@ export function joinRoomChannel(
 
 export function createRoomChannel(
   joinCode: string,
-  options: JoinRoomOptions = {}
+  options: JoinRoomOptions = {},
 ): RoomChannelHandle {
   return joinRoomChannel(joinCode, options);
 }
 
 export function broadcastRealtimeEvent(
   handle: RoomChannelHandle,
-  event: RealtimeEvent
+  event: RealtimeEvent,
 ): Promise<boolean> {
   return handle.broadcast(event);
 }
 
 export function subscribeToRealtimeEvents(
   handle: RoomChannelHandle,
-  listener: (event: RealtimeEvent) => void
+  listener: (event: RealtimeEvent) => void,
 ): () => void {
   return handle.subscribe(listener);
 }

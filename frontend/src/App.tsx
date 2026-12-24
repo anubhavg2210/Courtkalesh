@@ -1,6 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Scale, Languages } from 'lucide-react';
-import type { PlayerSlot, ReactionKey, Room, Turn, Verdict } from './shared/types';
+import type {
+  PlayerSlot,
+  ReactionKey,
+  RealtimeEvent,
+  Room,
+  Turn,
+  Verdict,
+} from '../../shared/types';
 import { getCopy, type ScriptMode } from './lib/copy';
 import { requestJudgeRoast, requestJudgeVerdict } from './lib/judgeClient';
 import {
@@ -9,6 +16,14 @@ import {
   stopMemeAudio,
   type MemeAvailabilityReport,
 } from './lib/memeMap';
+import {
+  generateJoinCode,
+  isRealtimeConfigured,
+  joinRoomChannel,
+  normalizeJoinCode,
+  type PresenceParticipant,
+  type RoomChannelHandle,
+} from './lib/realtime';
 import {
   isSpeechSynthesisSupported,
   speakAccessibilityFallback,
@@ -22,13 +37,10 @@ function makeLocalId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-function makeJoinCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  let code = '';
-  for (let i = 0; i < 4; i += 1) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return code;
+function getInitialRoomCodeFromUrl(): string {
+  if (typeof window === 'undefined') return '';
+  const param = new URLSearchParams(window.location.search).get('room');
+  return param ? normalizeJoinCode(param) : '';
 }
 
 export default function App() {
@@ -36,6 +48,11 @@ export default function App() {
   const [room, setRoom] = useState<Room | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
+
+  const [sessionMode, setSessionMode] = useState<'local' | 'online'>('local');
+  const [localSlot, setLocalSlot] = useState<PlayerSlot | null>(null);
+  const [waitingForCode, setWaitingForCode] = useState<string | null>(null);
+  const [participants, setParticipants] = useState<PresenceParticipant[]>([]);
 
   const [isBuffering, setIsBuffering] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -48,8 +65,33 @@ export default function App() {
   const [ttsEnabled, setTtsEnabled] = useState(false);
   const [assetReport, setAssetReport] = useState<MemeAvailabilityReport | null>(null);
 
+  const roomRef = useRef<Room | null>(null);
+  const turnsRef = useRef<Turn[]>([]);
+  const verdictRef = useRef<Verdict | null>(null);
+  const channelRef = useRef<RoomChannelHandle | null>(null);
+  const pendingOpenRoomRef = useRef<Room | null>(null);
+  const ttsEnabledRef = useRef(ttsEnabled);
+  const mutedRef = useRef(muted);
+
+  roomRef.current = room;
+  turnsRef.current = turns;
+  verdictRef.current = verdict;
+  ttsEnabledRef.current = ttsEnabled;
+  mutedRef.current = muted;
+
   const copy = getCopy(scriptMode);
   const ttsSupported = isSpeechSynthesisSupported();
+  const realtimeAvailable = isRealtimeConfigured();
+  const initialJoinCode = getInitialRoomCodeFromUrl();
+
+  const teardownChannel = () => {
+    pendingOpenRoomRef.current = null;
+    if (channelRef.current) {
+      void channelRef.current.leave();
+      channelRef.current = null;
+    }
+    setParticipants([]);
+  };
 
   // Audit local public/memes/ files on mount & preload core visuals
   useEffect(() => {
@@ -72,6 +114,7 @@ export default function App() {
       cancelled = true;
       stopMemeAudio();
       stopAccessibilityFallback();
+      teardownChannel();
     };
   }, []);
 
@@ -79,6 +122,139 @@ export default function App() {
     setActiveReaction(key);
     setActiveJudgeLine(line);
     setReactionTriggerId((prev) => prev + 1);
+  };
+
+  const resetLocalState = () => {
+    stopMemeAudio();
+    stopAccessibilityFallback();
+    setRoom(null);
+    setTurns([]);
+    setVerdict(null);
+    setWaitingForCode(null);
+    setIsBuffering(false);
+    setIsListening(false);
+    setUsedFallbackLast(false);
+    setActiveJudgeLine('');
+  };
+
+  const handleRealtimeEvent = (event: RealtimeEvent) => {
+    if (event.type === 'CASE_OPENED') {
+      const incomingRoom = event.payload;
+      const isNewSession = roomRef.current?.id !== incomingRoom.id;
+      roomRef.current = incomingRoom;
+      setRoom(incomingRoom);
+      setWaitingForCode(null);
+      if (isNewSession) {
+        turnsRef.current = [];
+        verdictRef.current = null;
+        setTurns([]);
+        setVerdict(null);
+        setIsBuffering(false);
+        setIsListening(false);
+        setUsedFallbackLast(false);
+        triggerReaction('court_open');
+      }
+      return;
+    }
+
+    if (event.type === 'TURN_SUBMITTED') {
+      const incomingTurn = event.payload;
+      const alreadyExists = turnsRef.current.some(
+        (t) =>
+          (t.roomId === incomingTurn.roomId && t.player === incomingTurn.player) ||
+          (t.player === incomingTurn.player && t.submittedAt === incomingTurn.submittedAt)
+      );
+      if (alreadyExists) return;
+
+      turnsRef.current = [...turnsRef.current, incomingTurn];
+      setTurns((prev) => {
+        if (
+          prev.some(
+            (t) =>
+              (t.roomId === incomingTurn.roomId && t.player === incomingTurn.player) ||
+              (t.player === incomingTurn.player && t.submittedAt === incomingTurn.submittedAt)
+          )
+        ) {
+          return prev;
+        }
+        return [...prev, incomingTurn];
+      });
+      setIsBuffering(false);
+      setRoom((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: 'p2_turn',
+              currentTurn: 'player2',
+            }
+          : prev
+      );
+
+      triggerReaction(incomingTurn.reactionKey, incomingTurn.judgeLine ?? '');
+      if (ttsEnabledRef.current && !mutedRef.current) {
+        const summary = incomingTurn.judgeRoasts.map((r) => r.line).join(' ');
+        speakAccessibilityFallback(summary, true);
+      }
+      return;
+    }
+
+    if (event.type === 'VERDICT_READY') {
+      const incomingVerdict = event.payload;
+      verdictRef.current = incomingVerdict;
+      setVerdict(incomingVerdict);
+      setRoom((prev) => (prev ? { ...prev, status: 'verdict' } : prev));
+      setIsBuffering(false);
+
+      if (ttsEnabledRef.current && !mutedRef.current) {
+        speakAccessibilityFallback(
+          `${incomingVerdict.ruling} ${incomingVerdict.punishment}`,
+          true
+        );
+      }
+      return;
+    }
+
+    if (event.type === 'GAME_RESET') {
+      teardownChannel();
+      setSessionMode('local');
+      setLocalSlot(null);
+      resetLocalState();
+    }
+  };
+
+  const connectOnlineChannel = (
+    joinCode: string,
+    slot: PlayerSlot,
+    displayName?: string
+  ): RoomChannelHandle => {
+    teardownChannel();
+
+    const handle = joinRoomChannel(joinCode, {
+      playerSlot: slot,
+      displayName,
+      getHostState:
+        slot === 'player1'
+          ? () => ({
+              room: roomRef.current,
+              turns: turnsRef.current,
+              verdict: verdictRef.current,
+            })
+          : undefined,
+      onPresenceSync: (present) => {
+        setParticipants(present);
+      },
+      onStatusChange: (status) => {
+        if (status === 'subscribed' && pendingOpenRoomRef.current) {
+          const toPublish = pendingOpenRoomRef.current;
+          pendingOpenRoomRef.current = null;
+          void handle.broadcast({ type: 'CASE_OPENED', payload: toPublish });
+        }
+      },
+      onEvent: handleRealtimeEvent,
+    });
+
+    channelRef.current = handle;
+    return handle;
   };
 
   const handleToggleMute = () => {
@@ -106,10 +282,12 @@ export default function App() {
     player1Name: string;
     player2Name: string;
     caseText: string;
+    mode: 'local' | 'online';
   }) => {
+    const useOnline = data.mode === 'online' && realtimeAvailable;
     const newRoom: Room = {
       id: makeLocalId('room'),
-      joinCode: makeJoinCode(),
+      joinCode: generateJoinCode(),
       status: 'p1_turn',
       player1Name: data.player1Name,
       player2Name: data.player2Name,
@@ -117,18 +295,51 @@ export default function App() {
       caseText: data.caseText,
       createdAt: new Date().toISOString(),
     };
-    setRoom(newRoom);
+
     setTurns([]);
     setVerdict(null);
+    setWaitingForCode(null);
     setIsBuffering(false);
     setIsListening(false);
     setUsedFallbackLast(false);
+    setRoom(newRoom);
     triggerReaction('court_open');
+
+    if (useOnline) {
+      setSessionMode('online');
+      setLocalSlot('player1');
+      pendingOpenRoomRef.current = newRoom;
+      connectOnlineChannel(newRoom.joinCode, 'player1', newRoom.player1Name);
+    } else {
+      teardownChannel();
+      setSessionMode('local');
+      setLocalSlot(null);
+    }
+  };
+
+  const handleJoinOnlineRoom = (joinCode: string) => {
+    if (!realtimeAvailable) return;
+    const clean = normalizeJoinCode(joinCode);
+    setSessionMode('online');
+    setLocalSlot('player2');
+    setRoom(null);
+    setTurns([]);
+    setVerdict(null);
+    setWaitingForCode(clean);
+    connectOnlineChannel(clean, 'player2', 'Player 2');
+  };
+
+  const handleCancelJoin = () => {
+    teardownChannel();
+    setSessionMode('local');
+    setLocalSlot(null);
+    resetLocalState();
   };
 
   const handleSubmitTurn = async (transcript: string) => {
     if (!room || isBuffering) return;
     const speaker: PlayerSlot = turns.length === 0 ? 'player1' : 'player2';
+    if (sessionMode === 'online' && localSlot !== speaker) return;
 
     // Immediately show judge_buffering reaction while API runs
     setIsBuffering(true);
@@ -155,6 +366,7 @@ export default function App() {
       submittedAt: new Date().toISOString(),
       judgeRoasts: data.roasts,
       reactionKey: data.reactionKey,
+      judgeLine: data.judgeLine,
     };
 
     setTurns((prev) => [...prev, newTurn]);
@@ -163,6 +375,10 @@ export default function App() {
     setRoom((prev) =>
       prev ? { ...prev, status: 'p2_turn', currentTurn: 'player2' } : prev
     );
+
+    if (sessionMode === 'online' && channelRef.current) {
+      void channelRef.current.broadcast({ type: 'TURN_SUBMITTED', payload: newTurn });
+    }
 
     // Show roast text immediately & trigger local meme clip in parallel
     triggerReaction(data.reactionKey, data.judgeLine);
@@ -175,6 +391,8 @@ export default function App() {
 
   const handleRequestVerdict = async () => {
     if (!room || isBuffering || turns.length < 2) return;
+    if (sessionMode === 'online' && localSlot !== 'player1') return;
+
     setIsBuffering(true);
     triggerReaction('judge_buffering', copy.court.judgeBuffering);
 
@@ -205,6 +423,10 @@ export default function App() {
     setRoom((prev) => (prev ? { ...prev, status: 'verdict' } : prev));
     setIsBuffering(false);
 
+    if (sessionMode === 'online' && channelRef.current) {
+      void channelRef.current.broadcast({ type: 'VERDICT_READY', payload: finalVerdict });
+    }
+
     if (ttsEnabled && !muted) {
       speakAccessibilityFallback(`${data.ruling} ${data.punishment}`, true);
     }
@@ -212,6 +434,8 @@ export default function App() {
 
   const handleReplaySameCase = () => {
     if (!room) return;
+    if (sessionMode === 'online' && localSlot !== 'player1') return;
+
     stopMemeAudio();
     stopAccessibilityFallback();
     setTurns([]);
@@ -219,27 +443,40 @@ export default function App() {
     setIsBuffering(false);
     setIsListening(false);
     setUsedFallbackLast(false);
-    setRoom({
+    const replayedRoom: Room = {
       ...room,
       id: makeLocalId('room'),
       status: 'p1_turn',
       currentTurn: 'player1',
       createdAt: new Date().toISOString(),
-    });
+    };
+    setRoom(replayedRoom);
     triggerReaction('court_open');
+
+    if (sessionMode === 'online' && channelRef.current) {
+      void channelRef.current.broadcast({ type: 'CASE_OPENED', payload: replayedRoom });
+    }
   };
 
-  const handleResetToSetup = () => {
-    stopMemeAudio();
-    stopAccessibilityFallback();
-    setRoom(null);
-    setTurns([]);
-    setVerdict(null);
-    setIsBuffering(false);
-    setIsListening(false);
-    setUsedFallbackLast(false);
-    setActiveJudgeLine('');
+  const handleResetToSetup = async () => {
+    const channel = channelRef.current;
+    channelRef.current = null;
+    if (sessionMode === 'online' && localSlot === 'player1' && channel) {
+      await channel.broadcast({ type: 'GAME_RESET' });
+    }
+    if (channel) {
+      void channel.leave();
+    }
+    pendingOpenRoomRef.current = null;
+    setParticipants([]);
+    setSessionMode('local');
+    setLocalSlot(null);
+    resetLocalState();
   };
+
+  const partnerConnected =
+    sessionMode === 'online' &&
+    participants.some((p) => p.playerSlot && p.playerSlot !== localSlot);
 
   const currentStatus = room?.status ?? 'setup';
 
@@ -249,7 +486,7 @@ export default function App() {
       <header className="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-3 pb-2 flex items-center justify-between gap-2">
         <button
           type="button"
-          onClick={handleResetToSetup}
+          onClick={() => void handleResetToSetup()}
           className="inline-flex items-center gap-2.5 text-left group cursor-pointer"
         >
           <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl border-[3px] border-[#0b0410] bg-[#ffd21f] text-[#120718] shadow-[3px_3px_0_#0b0410] group-hover:-rotate-3 transition">
@@ -274,7 +511,7 @@ export default function App() {
             className={`min-h-[32px] px-2.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
               scriptMode === 'roman'
                 ? 'bg-[#ffd21f] text-[#120718]'
-                : 'text-[#d8c6e6] hover:text-[#fff6e5]'
+                : 'text-[#d4c2e2] hover:text-white'
             }`}
           >
             {copy.scriptToggleRoman}
@@ -284,8 +521,8 @@ export default function App() {
             onClick={() => setScriptMode('devanagari')}
             className={`min-h-[32px] px-2.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
               scriptMode === 'devanagari'
-                ? 'bg-[#22e6ff] text-[#120718]'
-                : 'text-[#d8c6e6] hover:text-[#fff6e5]'
+                ? 'bg-[#ff2e88] text-[#120718]'
+                : 'text-[#d4c2e2] hover:text-white'
             }`}
           >
             {copy.scriptToggleDevanagari}
@@ -293,13 +530,18 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content Stage */}
-      <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 py-3 sm:py-5 flex flex-col justify-center">
+      {/* Main Content */}
+      <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 py-3 sm:py-5">
         {currentStatus === 'setup' && (
           <SetupScreen
             scriptMode={scriptMode}
             copy={copy}
+            realtimeAvailable={realtimeAvailable}
+            initialJoinCode={initialJoinCode}
+            waitingForCode={waitingForCode}
             onStart={handleStartCourt}
+            onJoinOnlineRoom={handleJoinOnlineRoom}
+            onCancelJoin={handleCancelJoin}
             missingAssetCount={assetReport?.missing.length ?? 0}
           />
         )}
@@ -320,12 +562,15 @@ export default function App() {
             scriptMode={scriptMode}
             copy={copy}
             assetReport={assetReport}
+            sessionMode={sessionMode}
+            localSlot={localSlot}
+            partnerConnected={partnerConnected}
             onToggleMute={handleToggleMute}
             onToggleTts={handleToggleTts}
             onListeningChange={setIsListening}
-            onSubmitTurn={(text) => void handleSubmitTurn(text)}
+            onSubmitTurn={(transcript) => void handleSubmitTurn(transcript)}
             onRequestVerdict={() => void handleRequestVerdict()}
-            onReset={handleResetToSetup}
+            onReset={() => void handleResetToSetup()}
           />
         )}
 
@@ -338,17 +583,13 @@ export default function App() {
             copy={copy}
             assetReport={assetReport}
             usedFallbackLast={usedFallbackLast}
+            canReplay={sessionMode === 'local' || localSlot === 'player1'}
             onToggleMute={handleToggleMute}
             onReplaySameCase={handleReplaySameCase}
-            onNewCase={handleResetToSetup}
+            onNewCase={() => void handleResetToSetup()}
           />
         )}
       </main>
-
-      {/* Minimal footer */}
-      <footer className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-3 text-center text-[11px] font-semibold text-[#9a81ab]">
-        Court Kalesh · Pass &amp; Play MVP · No AI keys in browser
-      </footer>
     </div>
   );
 }

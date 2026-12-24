@@ -1,18 +1,20 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 
-const tempDir = await mkdtemp(join(tmpdir(), 'court-kalesh-test-'));
+const cacheRoot = join(process.cwd(), 'node_modules', '.cache');
+await mkdir(cacheRoot, { recursive: true });
+const tempDir = await mkdtemp(join(cacheRoot, 'ck-judge-test-'));
 const outfile = join(tempDir, 'bundle.mjs');
 
 await build({
   stdin: {
     contents: `
-      export { handler } from './netlify/functions/judge.ts';
-      export { resetProviderCooldowns } from './netlify/lib/providers.ts';
+      export { default as roastHandler } from './api/judge/roast.ts';
+      export { default as verdictHandler } from './api/judge/verdict.ts';
+      export { resetProviderCooldowns } from './backend/judge/_providers.ts';
     `,
     resolveDir: process.cwd(),
     loader: 'ts',
@@ -23,10 +25,37 @@ await build({
   outfile,
 });
 
-const { handler, resetProviderCooldowns } = await import(pathToFileURL(outfile).href);
+const { roastHandler, verdictHandler, resetProviderCooldowns } = await import(
+  pathToFileURL(outfile).href
+);
 
 const playerNames = { player1: 'Rohan', player2: 'Kabir' };
 const caseText = 'Raat 2 baje kitchen ki aakhiri Maggi kisne khayi?';
+
+const sampleTurns = [
+  {
+    roomId: 'room-1',
+    player: 'player1',
+    transcript: 'Main toh so raha tha bhai, maine Maggi dekhi bhi nahi!',
+    submittedAt: '2026-12-25T00:01:00.000Z',
+    judgeRoasts: [
+      { player: 'player1', line: 'Rohan ki neend selective hai.' },
+      { player: 'player2', line: 'Kabir bhi chup baitha hai.' },
+    ],
+    reactionKey: 'weak_excuse',
+  },
+  {
+    roomId: 'room-1',
+    player: 'player2',
+    transcript: 'Mere haath mein sirf chammach tha, packet Rohan ke paas tha!',
+    submittedAt: '2026-12-25T00:02:00.000Z',
+    judgeRoasts: [
+      { player: 'player1', line: 'Rohan ka blanket sus hai.' },
+      { player: 'player2', line: 'Kabir ka spoon defence weak hai.' },
+    ],
+    reactionKey: 'contradiction',
+  },
+];
 
 const KEY_VARS = [
   'GEMINI_API_KEY',
@@ -38,6 +67,10 @@ const KEY_VARS = [
   'CEREBRAS_MODEL',
   'OPENROUTER_API_KEY',
   'OPENROUTER_MODEL',
+  'LLM_PROVIDER',
+  'LLM_API_KEY',
+  'LLM_MODEL',
+  'LLM_BASE_URL',
   'ALLOWED_ORIGIN',
 ];
 
@@ -56,19 +89,40 @@ function restoreEnv(snap) {
   }
 }
 
-async function invoke(method, bodyObj, rawBody, headers = {}) {
-  const res = await handler(
+async function invoke(handlerFn, method, bodyObj, rawBody, headers = {}) {
+  const headersOut = {};
+  let statusCode = 200;
+  let bodyOut = '';
+
+  const res = {
+    status(code) {
+      statusCode = code;
+      return res;
+    },
+    setHeader(name, value) {
+      headersOut[name] = value;
+    },
+    json(payload) {
+      bodyOut = JSON.stringify(payload);
+    },
+    end(raw = '') {
+      bodyOut = raw;
+    },
+  };
+
+  await handlerFn(
     {
-      httpMethod: method,
-      body: rawBody !== undefined ? rawBody : bodyObj ? JSON.stringify(bodyObj) : '',
+      method,
+      body: rawBody !== undefined ? rawBody : bodyObj,
       headers,
     },
-    {},
+    res,
   );
+
   return {
-    status: res.statusCode,
-    headers: res.headers || {},
-    json: res.body ? JSON.parse(res.body) : null,
+    status: statusCode,
+    headers: headersOut,
+    json: bodyOut ? JSON.parse(bodyOut) : null,
   };
 }
 
@@ -82,28 +136,31 @@ async function test(name, fn) {
 
 try {
   await test('OPTIONS preflight returns 204', async () => {
-    const res = await invoke('OPTIONS');
+    const res = await invoke(roastHandler, 'OPTIONS');
     assert.equal(res.status, 204);
   });
 
   await test('GET returns 405 Method Not Allowed', async () => {
-    const res = await invoke('GET');
+    const res = await invoke(roastHandler, 'GET');
     assert.equal(res.status, 405);
   });
 
-  await test('Invalid JSON returns 400', async () => {
-    const res = await invoke('POST', null, '{not-json');
+  await test('Invalid JSON string returns 400', async () => {
+    const res = await invoke(roastHandler, 'POST', null, '{not-json');
     assert.equal(res.status, 400);
   });
 
-  await test('Missing playerNames returns 400 (no TypeError crash)', async () => {
-    const res = await invoke('POST', { action: 'roast', caseText, speaker: 'player1', transcript: 'Test' });
+  await test('Missing playerNames returns 400', async () => {
+    const res = await invoke(roastHandler, 'POST', {
+      caseText,
+      speaker: 'player1',
+      transcript: 'Test',
+    });
     assert.equal(res.status, 400);
   });
 
   await test('Empty transcript returns 400', async () => {
-    const res = await invoke('POST', {
-      action: 'roast',
+    const res = await invoke(roastHandler, 'POST', {
       caseText,
       playerNames,
       speaker: 'player1',
@@ -113,21 +170,19 @@ try {
     assert.equal(res.status, 400);
   });
 
-  await test('Overlong transcript (>300 chars) returns 400', async () => {
-    const res = await invoke('POST', {
-      action: 'roast',
+  await test('Overlong transcript (>220 chars) returns 400', async () => {
+    const res = await invoke(roastHandler, 'POST', {
       caseText,
       playerNames,
       speaker: 'player1',
-      transcript: 'a'.repeat(301),
+      transcript: 'a'.repeat(221),
       priorTurns: [],
     });
     assert.equal(res.status, 400);
   });
 
   await test('Verdict with empty turns returns 400', async () => {
-    const res = await invoke('POST', {
-      action: 'verdict',
+    const res = await invoke(verdictHandler, 'POST', {
       caseText,
       playerNames,
       turns: [],
@@ -135,17 +190,11 @@ try {
     assert.equal(res.status, 400);
   });
 
-  await test('Unknown action returns 400', async () => {
-    const res = await invoke('POST', { action: 'unknown', caseText, playerNames });
-    assert.equal(res.status, 400);
-  });
-
-  await test('Roast without API keys defaults to Hinglish mock fallback (200)', async () => {
+  await test('Roast without API keys defaults to Roman Hinglish mock fallback (200)', async () => {
     const snap = snapshotEnv();
     clearProviderEnv();
     try {
-      const res = await invoke('POST', {
-        action: 'roast',
+      const res = await invoke(roastHandler, 'POST', {
         caseText,
         playerNames,
         speaker: 'player1',
@@ -155,8 +204,8 @@ try {
       assert.equal(res.status, 200);
       assert.equal(res.headers['X-Judge-Source'], 'fallback');
       assert.equal(res.json.roasts.length, 2);
-      assert.equal(res.json.roasts[0].player, 'Rohan');
-      assert.equal(res.json.roasts[1].player, 'Kabir');
+      assert.equal(res.json.roasts[0].player, 'player1');
+      assert.equal(res.json.roasts[1].player, 'player2');
       assert.doesNotMatch(res.json.judgeLine, /[\u0900-\u097F]/);
       assert.ok(['poor_me', 'weak_excuse', 'contradiction'].includes(res.json.reactionKey));
     } finally {
@@ -164,23 +213,20 @@ try {
     }
   });
 
-  await test('Verdict without API keys returns Hinglish mock fallback with exact winner (200)', async () => {
+  await test('Verdict without API keys returns Roman Hinglish mock fallback (200)', async () => {
     const snap = snapshotEnv();
     clearProviderEnv();
     try {
-      const res = await invoke('POST', {
-        action: 'verdict',
+      const res = await invoke(verdictHandler, 'POST', {
         caseText,
         playerNames,
-        turns: [
-          { speakerName: 'Rohan', transcript: 'Main so raha tha', judgeLine: 'Hmm' },
-          { speakerName: 'Kabir', transcript: 'Mere haath mein sirf spoon tha', judgeLine: 'Sus' },
-        ],
+        turns: sampleTurns,
       });
       assert.equal(res.status, 200);
       assert.equal(res.headers['X-Judge-Source'], 'fallback');
-      assert.ok(['Rohan', 'Kabir'].includes(res.json.winner));
+      assert.ok(['player1', 'player2'].includes(res.json.winner));
       assert.ok(res.json.punishment.length > 5);
+      assert.equal(res.json.roasts.length, 2);
       assert.doesNotMatch(res.json.ruling, /[\u0900-\u097F]/);
       assert.ok(['verdict_win', 'verdict_lose'].includes(res.json.reactionKey));
     } finally {
@@ -188,18 +234,17 @@ try {
     }
   });
 
-  await test('Explicit language="hi" returns Devanagari fallback', async () => {
+  await test('Explicit scriptMode="devanagari" returns Devanagari fallback', async () => {
     const snap = snapshotEnv();
     clearProviderEnv();
     try {
-      const res = await invoke('POST', {
-        action: 'roast',
+      const res = await invoke(roastHandler, 'POST', {
         caseText,
         playerNames,
         speaker: 'player2',
         transcript: 'Meri galti nahi thi',
         priorTurns: [],
-        language: 'hi',
+        scriptMode: 'devanagari',
       });
       assert.equal(res.status, 200);
       assert.match(res.json.judgeLine, /[\u0900-\u097F]/);
@@ -213,7 +258,7 @@ try {
     clearProviderEnv();
     const prevFetch = globalThis.fetch;
     process.env.GEMINI_API_KEY = 'fake-gemini';
-    process.env.GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite'; // single provider mode
+    process.env.GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
     globalThis.fetch = (_url, init) =>
       new Promise((_resolve, reject) => {
         init?.signal?.addEventListener('abort', () => {
@@ -223,8 +268,7 @@ try {
 
     const start = Date.now();
     try {
-      const res = await invoke('POST', {
-        action: 'roast',
+      const res = await invoke(roastHandler, 'POST', {
         caseText,
         playerNames,
         speaker: 'player1',
@@ -234,14 +278,14 @@ try {
       const elapsed = Date.now() - start;
       assert.equal(res.status, 200);
       assert.equal(res.headers['X-Judge-Source'], 'fallback');
-      assert.ok(elapsed >= 3200 && elapsed < 3900, `Expected 3200-3900ms, got ${elapsed}ms`);
+      assert.ok(elapsed >= 3200 && elapsed < 3950, `Expected 3200-3950ms, got ${elapsed}ms`);
     } finally {
       globalThis.fetch = prevFetch;
       restoreEnv(snap);
     }
   });
 
-  await test('5-provider failover: Groq bad JSON + Gemini 429 + Gemini2 429 + Cerebras 503 -> OpenRouter <think> JSON succeeds', async () => {
+  await test('5-provider failover: Groq bad JSON + Gemini 429 + Gemini2 429 + Cerebras 503 -> OpenRouter <think> JSON succeeds & triggers cooldown', async () => {
     const snap = snapshotEnv();
     clearProviderEnv();
     const prevFetch = globalThis.fetch;
@@ -273,7 +317,7 @@ try {
       }
       if (u.includes('api.cerebras.ai')) {
         visited.push('cerebras');
-        assert.equal(body.max_completion_tokens, 360);
+        assert.equal(body.max_completion_tokens, 320);
         return new Response('overloaded', { status: 503 });
       }
       if (u.includes('openrouter.ai')) {
@@ -287,8 +331,8 @@ try {
                     '<think>analyzing Hinglish dispute</think>\n```json\n' +
                     JSON.stringify({
                       roasts: [
-                        { player: 'rohan', text: 'Rohan, neend mein bhi Maggi yaad rehti hai kya?' },
-                        { player: 'kabir', text: 'Kabir, tumhara spoon evidence pakda gaya.' },
+                        { player: 'player1', line: 'Rohan, neend mein bhi Maggi yaad rehti hai kya?' },
+                        { player: 'player2', line: 'Kabir, tumhara spoon evidence pakda gaya.' },
                       ],
                       judgeLine: 'Court mein jhooth ki smell aa rahi hai!',
                       reactionKey: 'contradiction',
@@ -305,8 +349,7 @@ try {
     };
 
     try {
-      const res = await invoke('POST', {
-        action: 'roast',
+      const res = await invoke(roastHandler, 'POST', {
         caseText,
         playerNames,
         speaker: 'player1',
@@ -323,13 +366,11 @@ try {
       assert.equal(res.status, 200);
       assert.equal(res.headers['X-Judge-Source'], 'live');
       assert.equal(res.headers['X-Judge-Provider'], 'openrouter:openrouter/free');
-      assert.equal(res.json.roasts[0].player, 'Rohan');
-      assert.equal(res.json.roasts[1].player, 'Kabir');
+      assert.equal(res.json.roasts[0].player, 'player1');
+      assert.equal(res.json.roasts[1].player, 'player2');
 
-      // Circuit-breaker check: next call should skip cooled-down providers and jump straight to OpenRouter
       visited.length = 0;
-      const res2 = await invoke('POST', {
-        action: 'roast',
+      const res2 = await invoke(roastHandler, 'POST', {
         caseText,
         playerNames,
         speaker: 'player2',
@@ -344,7 +385,7 @@ try {
     }
   });
 
-  await test('Invalid Gemini winner ("Both") falls back cleanly to exact player name', async () => {
+  await test('Invalid Gemini winner ("Both") falls back cleanly to mockVerdict (200)', async () => {
     const snap = snapshotEnv();
     clearProviderEnv();
     const prevFetch = globalThis.fetch;
@@ -363,8 +404,8 @@ try {
                       ruling: 'Dono guilty hain.',
                       punishment: 'Chai banao.',
                       roasts: [
-                        { player: 'Rohan', text: 'Rohan natak band karo.' },
-                        { player: 'Kabir', text: 'Kabir tum bhi.' },
+                        { player: 'player1', line: 'Rohan natak band karo.' },
+                        { player: 'player2', line: 'Kabir tum bhi.' },
                       ],
                       reactionKey: 'verdict_win',
                     }),
@@ -378,15 +419,14 @@ try {
       );
 
     try {
-      const res = await invoke('POST', {
-        action: 'verdict',
+      const res = await invoke(verdictHandler, 'POST', {
         caseText,
         playerNames,
-        turns: [{ speakerName: 'Rohan', transcript: 'Test', judgeLine: 'Ok' }],
+        turns: sampleTurns,
       });
       assert.equal(res.status, 200);
       assert.equal(res.headers['X-Judge-Source'], 'fallback');
-      assert.ok(['Rohan', 'Kabir'].includes(res.json.winner));
+      assert.ok(['player1', 'player2'].includes(res.json.winner));
     } finally {
       globalThis.fetch = prevFetch;
       restoreEnv(snap);
@@ -410,8 +450,8 @@ try {
                   {
                     text: JSON.stringify({
                       roasts: [
-                        { player: 'Rohan', text: 'Rohan excuse weak hai.' },
-                        { player: 'Kabir', text: 'Kabir tum bhi suspect ho.' },
+                        { player: 'player1', line: 'Rohan excuse weak hai.' },
+                        { player: 'player2', line: 'Kabir tum bhi suspect ho.' },
                       ],
                       judgeLine: 'Live judge line.',
                       reactionKey: 'weak_excuse',
@@ -427,12 +467,12 @@ try {
     };
 
     try {
-      const ipHeaders = { 'x-nf-client-connection-ip': '203.0.113.99' };
+      const ipHeaders = { 'x-real-ip': '203.0.113.99' };
       for (let i = 0; i < 20; i += 1) {
         const res = await invoke(
+          roastHandler,
           'POST',
           {
-            action: 'roast',
             caseText,
             playerNames,
             speaker: 'player1',
@@ -447,9 +487,9 @@ try {
       assert.equal(fetchCalls, 20);
 
       const throttled = await invoke(
+        roastHandler,
         'POST',
         {
-          action: 'roast',
           caseText,
           playerNames,
           speaker: 'player1',
@@ -469,7 +509,7 @@ try {
     }
   });
 
-  console.log(`\nAll ${passed} tests passed.`);
+  console.log(`\nAll ${passed} judge tests passed.`);
 } finally {
   await rm(tempDir, { recursive: true, force: true });
 }

@@ -1,6 +1,22 @@
+import type { PlayerSlot, ReactionKey } from '../../shared/types';
+
+export interface ApiRequest {
+  method?: string;
+  body?: unknown;
+  headers?: Record<string, string | string[] | undefined>;
+  on?: (event: string, listener: (chunk?: unknown) => void) => void;
+}
+
+export interface ApiResponse {
+  status: (code: number) => ApiResponse;
+  setHeader: (name: string, value: string) => void;
+  json: (payload: unknown) => void;
+  end: (body?: string) => void;
+}
+
 export interface ProviderSpec {
   id: string;
-  kind: 'gemini' | 'openai';
+  kind: 'gemini' | 'anthropic' | 'openai';
   model: string;
   apiKey: string;
   baseUrl?: string;
@@ -16,6 +32,16 @@ export class ProviderHttpError extends Error {
   }
 }
 
+export const VALID_REACTION_KEYS = new Set<ReactionKey>([
+  'court_open',
+  'poor_me',
+  'weak_excuse',
+  'contradiction',
+  'judge_buffering',
+  'verdict_win',
+  'verdict_lose',
+]);
+
 const TOTAL_BUDGET_MS = 3500;
 const SINGLE_PROVIDER_MAX_MS = 3400;
 const FAST_PROVIDER_ATTEMPT_MS = 1400;
@@ -26,10 +52,117 @@ const COOLDOWN_RATE_LIMIT_MS = 60_000;
 const COOLDOWN_AUTH_OR_MODEL_MS = 300_000;
 const COOLDOWN_TRANSIENT_MS = 15_000;
 
+const IP_WINDOW_MS = 60_000;
+const MAX_IP_REQUESTS_PER_WINDOW = 20;
+
+const BLOCKED_OUTPUT_PATTERNS = [
+  /https?:\/\//i,
+  /GEMINI_API_KEY|GROQ_API_KEY|CEREBRAS_API_KEY|OPENROUTER_API_KEY|LLM_API_KEY/i,
+  /systemInstruction|requiredSchema/i,
+  /\b(kill yourself|suicide|caste|religion|slur)\b/i,
+];
+
 const cooldownMap = new Map<string, number>();
+const ipHits = new Map<string, number[]>();
 
 export function resetProviderCooldowns(): void {
   cooldownMap.clear();
+  ipHits.clear();
+}
+
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function isPlayerSlot(value: unknown): value is PlayerSlot {
+  return value === 'player1' || value === 'player2';
+}
+
+export function isReactionKey(value: unknown): value is ReactionKey {
+  return typeof value === 'string' && VALID_REACTION_KEYS.has(value as ReactionKey);
+}
+
+export function cleanText(value: unknown, maxLength: number): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.replace(/[\u0000-\u001F\u007F]/g, ' ').trim();
+  if (!trimmed || trimmed.length > maxLength) return null;
+  return trimmed;
+}
+
+export function isSafeOutputText(text: string): boolean {
+  return !BLOCKED_OUTPUT_PATTERNS.some((pattern) => pattern.test(text));
+}
+
+export function setCommonHeaders(res: ApiResponse): void {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Access-Control-Allow-Origin', process.env.ALLOWED_ORIGIN?.trim() || '*');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+}
+
+export function getClientIp(req: ApiRequest): string {
+  const headers = req.headers || {};
+  const direct = headers['x-real-ip'] || headers['x-vercel-forwarded-for'];
+  if (typeof direct === 'string' && direct.trim()) {
+    return direct.split(',')[0].trim();
+  }
+  const forwarded = headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim();
+  }
+  if (Array.isArray(forwarded) && forwarded[0]?.trim()) {
+    return forwarded[0].split(',')[0].trim();
+  }
+  return '';
+}
+
+export function isIpRateLimited(ip: string): boolean {
+  if (!ip) return false;
+  const now = Date.now();
+  const recent = (ipHits.get(ip) || []).filter((ts) => now - ts < IP_WINDOW_MS);
+  if (recent.length >= MAX_IP_REQUESTS_PER_WINDOW) {
+    ipHits.set(ip, recent);
+    return true;
+  }
+  recent.push(now);
+  ipHits.set(ip, recent);
+  return false;
+}
+
+export async function readJsonBody(req: ApiRequest): Promise<unknown> {
+  if (req.body !== undefined) {
+    if (typeof req.body === 'string') {
+      return JSON.parse(req.body);
+    }
+    return req.body;
+  }
+
+  if (typeof req.on !== 'function') {
+    return null;
+  }
+
+  return new Promise((resolve, reject) => {
+    const chunks: string[] = [];
+    req.on?.('data', (chunk) => {
+      if (chunk !== undefined) {
+        chunks.push(String(chunk));
+      }
+    });
+    req.on?.('end', () => {
+      const raw = chunks.join('').trim();
+      if (!raw) {
+        resolve(null);
+        return;
+      }
+      try {
+        resolve(JSON.parse(raw));
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on?.('error', reject);
+  });
 }
 
 function isCoolingDown(providerId: string, now: number): boolean {
@@ -49,7 +182,7 @@ function setCooldown(providerId: string, durationMs: number): void {
 export function getConfiguredProviders(env: NodeJS.ProcessEnv = process.env): ProviderSpec[] {
   const providers: ProviderSpec[] = [];
 
-  // 1. Groq first when configured: empirically ~500-750ms, saving full budget if fallback needed.
+  // 1. Groq Free Tier (fastest observed ~500-750ms)
   const groqKey = env.GROQ_API_KEY?.trim();
   if (groqKey) {
     providers.push({
@@ -62,7 +195,7 @@ export function getConfiguredProviders(env: NodeJS.ProcessEnv = process.env): Pr
     });
   }
 
-  // 2 & 3. Google AI Studio Flash-Lite tiers (fast JSON, MINIMAL thinking).
+  // 2 & 3. Google AI Studio Flash-Lite tiers
   const geminiKey = env.GEMINI_API_KEY?.trim();
   const geminiPrimary = env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
   const geminiSecondary = env.GEMINI_FALLBACK_MODEL?.trim() || 'gemini-3.1-flash-lite';
@@ -99,7 +232,7 @@ export function getConfiguredProviders(env: NodeJS.ProcessEnv = process.env): Pr
     });
   }
 
-  // 5. OpenRouter Free Router as final live catch-all
+  // 5. OpenRouter Free Router
   const openRouterKey = env.OPENROUTER_API_KEY?.trim();
   if (openRouterKey) {
     providers.push({
@@ -110,6 +243,46 @@ export function getConfiguredProviders(env: NodeJS.ProcessEnv = process.env): Pr
       baseUrl: 'https://openrouter.ai/api/v1/chat/completions',
       supportsJsonResponseFormat: false,
     });
+  }
+
+  // 6. Optional legacy single-provider env fallback (LLM_API_KEY / LLM_PROVIDER / LLM_MODEL)
+  const legacyKey = env.LLM_API_KEY?.trim();
+  if (legacyKey) {
+    const legacyProvider = env.LLM_PROVIDER?.trim().toLowerCase() || 'openai';
+    const legacyModel = env.LLM_MODEL?.trim();
+    const legacyBase = env.LLM_BASE_URL?.trim();
+
+    if (legacyProvider === 'gemini') {
+      providers.push({
+        id: 'legacy-gemini',
+        kind: 'gemini',
+        model: legacyModel || 'gemini-3.5-flash-lite',
+        apiKey: legacyKey,
+      });
+    } else if (legacyProvider === 'anthropic') {
+      providers.push({
+        id: 'legacy-anthropic',
+        kind: 'anthropic',
+        model: legacyModel || 'claude-3-5-haiku-latest',
+        apiKey: legacyKey,
+      });
+    } else {
+      const baseUrl =
+        legacyProvider === 'groq'
+          ? 'https://api.groq.com/openai/v1/chat/completions'
+          : legacyProvider === 'openai_compatible' && legacyBase
+            ? `${legacyBase.replace(/\/+$/, '')}/chat/completions`
+            : 'https://api.openai.com/v1/chat/completions';
+
+      providers.push({
+        id: `legacy-${legacyProvider}`,
+        kind: 'openai',
+        model: legacyModel || 'gpt-4o-mini',
+        apiKey: legacyKey,
+        baseUrl,
+        supportsJsonResponseFormat: true,
+      });
+    }
   }
 
   return providers;
@@ -139,14 +312,15 @@ async function callGeminiProvider(
   systemPrompt: string,
   userPrompt: string,
   timeoutMs: number,
+  maxOutputTokens: number,
 ): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   const generationConfig: Record<string, unknown> = {
     responseMimeType: 'application/json',
-    temperature: 0.9,
-    maxOutputTokens: 360,
+    temperature: 0.85,
+    maxOutputTokens,
   };
 
   if (spec.model.startsWith('gemini-2.5')) {
@@ -186,11 +360,57 @@ async function callGeminiProvider(
   }
 }
 
+async function callAnthropicProvider(
+  spec: ProviderSpec,
+  systemPrompt: string,
+  userPrompt: string,
+  timeoutMs: number,
+  maxOutputTokens: number,
+): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': spec.apiKey,
+        'anthropic-version': '2023-06-01',
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: spec.model,
+        max_tokens: maxOutputTokens,
+        temperature: 0.85,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: userPrompt }],
+      }),
+    });
+
+    if (!res.ok) {
+      throw new ProviderHttpError(spec.id, res.status);
+    }
+
+    const data = (await res.json()) as {
+      content?: Array<{ type?: string; text?: string }>;
+    };
+    const rawText = data.content?.find((block) => block.type === 'text')?.text;
+    if (typeof rawText !== 'string' || !rawText.trim()) {
+      throw new Error(`${spec.id} empty response`);
+    }
+    return rawText;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function callOpenAiCompatibleProvider(
   spec: ProviderSpec,
   systemPrompt: string,
   userPrompt: string,
   timeoutMs: number,
+  maxOutputTokens: number,
 ): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -201,13 +421,13 @@ async function callOpenAiCompatibleProvider(
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
     ],
-    temperature: 0.9,
+    temperature: 0.85,
   };
 
   if (spec.useMaxCompletionTokens) {
-    payload.max_completion_tokens = 360;
+    payload.max_completion_tokens = maxOutputTokens;
   } else {
-    payload.max_tokens = 360;
+    payload.max_tokens = maxOutputTokens;
   }
 
   if (spec.supportsJsonResponseFormat) {
@@ -263,6 +483,7 @@ export async function runProviderWaterfall<T>(
   systemPrompt: string,
   userPrompt: string,
   validate: (parsed: unknown) => T | null,
+  maxOutputTokens = 360,
 ): Promise<{ result: T; providerId: string } | null> {
   const allProviders = getConfiguredProviders();
   const now = Date.now();
@@ -294,8 +515,10 @@ export async function runProviderWaterfall<T>(
     try {
       const raw =
         spec.kind === 'gemini'
-          ? await callGeminiProvider(spec, systemPrompt, userPrompt, attemptTimeoutMs)
-          : await callOpenAiCompatibleProvider(spec, systemPrompt, userPrompt, attemptTimeoutMs);
+          ? await callGeminiProvider(spec, systemPrompt, userPrompt, attemptTimeoutMs, maxOutputTokens)
+          : spec.kind === 'anthropic'
+            ? await callAnthropicProvider(spec, systemPrompt, userPrompt, attemptTimeoutMs, maxOutputTokens)
+            : await callOpenAiCompatibleProvider(spec, systemPrompt, userPrompt, attemptTimeoutMs, maxOutputTokens);
 
       const parsed = extractJsonObject(raw);
       const validated = validate(parsed);

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Gavel,
   Scale,
@@ -10,8 +11,12 @@ import {
   MessageSquareQuote,
   Mic,
   Eye,
+  Copy,
+  Check,
+  Radio,
+  Hourglass,
 } from 'lucide-react';
-import type { PlayerRoast, PlayerSlot, ReactionKey, Room, Turn } from '../shared/types';
+import type { PlayerRoast, PlayerSlot, ReactionKey, Room, Turn } from '../../../shared/types';
 import type { MemeAvailabilityReport } from '../lib/memeMap';
 import type { AppCopy, ScriptMode } from '../lib/copy';
 import { MemeOverlay } from './MemeOverlay';
@@ -32,6 +37,9 @@ interface CourtroomProps {
   scriptMode: ScriptMode;
   copy: AppCopy;
   assetReport: MemeAvailabilityReport | null;
+  sessionMode?: 'local' | 'online';
+  localSlot?: PlayerSlot | null;
+  partnerConnected?: boolean;
   onToggleMute: () => void;
   onToggleTts: () => void;
   onListeningChange: (listening: boolean) => void;
@@ -59,6 +67,9 @@ export function Courtroom({
   scriptMode,
   copy,
   assetReport,
+  sessionMode = 'local',
+  localSlot = null,
+  partnerConnected = false,
   onToggleMute,
   onToggleTts,
   onListeningChange,
@@ -66,13 +77,31 @@ export function Courtroom({
   onRequestVerdict,
   onReset,
 }: CourtroomProps) {
+  const [copiedInvite, setCopiedInvite] = useState(false);
+
   const p1Done = turns.some((t) => t.player === 'player1');
   const p2Done = turns.some((t) => t.player === 'player2');
   const bothDone = p1Done && p2Done;
   const activeSlot: PlayerSlot = p1Done ? 'player2' : 'player1';
   const activeName = activeSlot === 'player1' ? room.player1Name : room.player2Name;
+  const canSubmitTurn = sessionMode === 'local' || localSlot === activeSlot;
+  const canRequestVerdict = sessionMode === 'local' || localSlot === 'player1';
   const latestTurn = turns.length > 0 ? turns[turns.length - 1] : null;
   const progressStep = bothDone ? 2 : p1Done ? 2 : 1;
+
+  const handleCopyInvite = async () => {
+    const inviteTarget =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/?room=${room.joinCode}`
+        : room.joinCode;
+    try {
+      await navigator.clipboard.writeText(inviteTarget);
+      setCopiedInvite(true);
+      window.setTimeout(() => setCopiedInvite(false), 2000);
+    } catch {
+      setCopiedInvite(false);
+    }
+  };
 
   const judgeStatusText = isBuffering
     ? copy.court.judgeBuffering
@@ -101,6 +130,31 @@ export function Courtroom({
                 <span className="inline-block rounded-md border border-[#3a1d4c] bg-[#120718] px-2 py-0.5 text-[10px] font-bold text-[#c7b3d6]">
                   {copy.court.fallbackBadge}
                 </span>
+              )}
+              {sessionMode === 'online' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyInvite()}
+                    className="inline-flex items-center gap-1 rounded-md border border-[#0b0410] bg-[#22e6ff] px-2 py-0.5 text-[11px] font-extrabold text-[#120718] cursor-pointer"
+                  >
+                    {copiedInvite ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    <span>
+                      {copy.court.roomCodeLabel}: {room.joinCode} ·{' '}
+                      {copiedInvite ? copy.court.copiedRoomCode : copy.court.copyRoomCode}
+                    </span>
+                  </button>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold ${
+                      partnerConnected
+                        ? 'border-[#6fffb0]/60 bg-[#6fffb0]/15 text-[#8affc1]'
+                        : 'border-[#ff9f1c]/50 bg-[#ff9f1c]/15 text-[#ffd89b]'
+                    }`}
+                  >
+                    <Radio className="w-3 h-3" />
+                    {partnerConnected ? copy.court.partnerLive : copy.court.partnerWaiting}
+                  </span>
+                </>
               )}
             </div>
             <h2 className="mt-1.5 text-sm sm:text-base font-extrabold text-[#fff6e5] leading-snug break-words">
@@ -330,16 +384,27 @@ export function Courtroom({
 
       {/* Turn Input OR Verdict Trigger */}
       {!bothDone ? (
-        <TurnInput
-          playerSlot={activeSlot}
-          playerName={activeName}
-          isSubmitting={isBuffering}
-          scriptMode={scriptMode}
-          copy={copy}
-          onSubmit={onSubmitTurn}
-          onListeningChange={onListeningChange}
-        />
-      ) : (
+        canSubmitTurn ? (
+          <TurnInput
+            playerSlot={activeSlot}
+            playerName={activeName}
+            isSubmitting={isBuffering}
+            scriptMode={scriptMode}
+            copy={copy}
+            onSubmit={onSubmitTurn}
+            onListeningChange={onListeningChange}
+          />
+        ) : (
+          <div className="rounded-3xl border-[3px] border-[#3a1d4c] bg-[#1e0d28] p-5 shadow-[5px_5px_0_#0b0410] text-center space-y-2">
+            <div className="inline-flex items-center justify-center w-11 h-11 rounded-2xl border-2 border-[#0b0410] bg-[#2c143a] text-[#ffd21f]">
+              <Hourglass className="w-5 h-5 animate-pulse" />
+            </div>
+            <p className="text-sm sm:text-base font-extrabold text-[#fff6e5]">
+              {copy.court.waitingForOpponentTurn(activeName)}
+            </p>
+          </div>
+        )
+      ) : canRequestVerdict ? (
         <div className="rounded-3xl border-[3px] border-[#ffd21f] bg-[#2a1238] p-4 shadow-[5px_5px_0_#0b0410] text-center space-y-3">
           <p className="text-sm sm:text-base font-bold text-[#f2e4fc]">
             {copy.court.judgeVerdictPrep}
@@ -354,6 +419,15 @@ export function Courtroom({
             <span>{isBuffering ? copy.court.submitting : copy.court.verdictTrigger}</span>
             <ChevronRight className="w-5 h-5" />
           </button>
+        </div>
+      ) : (
+        <div className="rounded-3xl border-[3px] border-[#ffd21f] bg-[#2a1238] p-5 shadow-[5px_5px_0_#0b0410] text-center space-y-2">
+          <div className="inline-flex items-center justify-center w-11 h-11 rounded-2xl border-2 border-[#0b0410] bg-[#ffd21f] text-[#120718]">
+            <Gavel className="w-5 h-5 animate-bounce" />
+          </div>
+          <p className="text-sm sm:text-base font-extrabold text-[#fff6e5]">
+            {copy.court.waitingForHostVerdict}
+          </p>
         </div>
       )}
 
