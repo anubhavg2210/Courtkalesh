@@ -1,8 +1,21 @@
-node_modules
-dist
-dist-ssr
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+
+# Local environment secrets (never commit)
 *.local
 .env
 .env.*
 !.env.example
+
+# Netlify local state
+.netlify/
+
+# Logs & OS junk
+*.log
+npm-debug.log*
 .DS_Store
+Thumbs.db
