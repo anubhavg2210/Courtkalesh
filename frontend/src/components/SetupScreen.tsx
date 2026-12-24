@@ -9,24 +9,38 @@ import {
   AlertCircle,
   Loader2,
   KeyRound,
+  Copy,
+  Check,
+  Radio,
+  Tag,
+  Link2,
 } from 'lucide-react';
+import type { RoomLobbyInfo } from '../../../shared/types';
 import { DEFAULT_PLAYER_NAMES, SAMPLE_CASES } from '../../../shared/mockJudge';
-import { isValidJoinCode, normalizeJoinCode } from '../lib/realtime';
+import { isValidJoinCode, normalizeJoinCode, type RealtimeChannelStatus } from '../lib/realtime';
 import type { AppCopy, ScriptMode } from '../lib/copy';
 
 interface SetupScreenProps {
   scriptMode: ScriptMode;
   copy: AppCopy;
   realtimeAvailable: boolean;
+  realtimeStatus?: RealtimeChannelStatus;
+  realtimeError?: string | null;
   initialJoinCode?: string;
+  createdLobby?: RoomLobbyInfo | null;
+  partnerConnected?: boolean;
+  partnerName?: string;
   waitingForCode?: string | null;
+  waitingLobbyInfo?: RoomLobbyInfo | null;
+  onCreateOnlineRoom: (roomTag: string) => void;
+  onLeaveOnlineLobby: () => void;
   onStart: (data: {
     player1Name: string;
     player2Name: string;
     caseText: string;
     mode: 'local' | 'online';
   }) => void;
-  onJoinOnlineRoom: (joinCode: string) => void;
+  onJoinOnlineRoom: (joinCode: string, guestName?: string) => void;
   onCancelJoin: () => void;
   missingAssetCount: number;
 }
@@ -35,8 +49,16 @@ export function SetupScreen({
   scriptMode,
   copy,
   realtimeAvailable,
+  realtimeStatus = 'disabled',
+  realtimeError = null,
   initialJoinCode = '',
+  createdLobby = null,
+  partnerConnected = false,
+  partnerName,
   waitingForCode = null,
+  waitingLobbyInfo = null,
+  onCreateOnlineRoom,
+  onLeaveOnlineLobby,
   onStart,
   onJoinOnlineRoom,
   onCancelJoin,
@@ -52,13 +74,35 @@ export function SetupScreen({
     scriptMode === 'roman' ? SAMPLE_CASES[2].textRoman : SAMPLE_CASES[2].textHi
   );
   const [playMode, setPlayMode] = useState<'local' | 'online'>(
-    hasInitialInvite ? 'online' : 'local'
+    createdLobby || hasInitialInvite ? 'online' : 'local'
   );
   const [onlineAction, setOnlineAction] = useState<'create' | 'join'>(
-    hasInitialInvite ? 'join' : 'create'
+    hasInitialInvite && !createdLobby ? 'join' : 'create'
   );
+  const [roomTagInput, setRoomTagInput] = useState('');
   const [joinCodeInput, setJoinCodeInput] = useState(normalizedInitialCode);
+  const [guestNameInput, setGuestNameInput] = useState('');
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (createdLobby) {
+      setPlayMode('online');
+      setOnlineAction('create');
+    }
+  }, [createdLobby]);
+
+  // Auto-fill Player 2 name when guest joins with their display name (if host hasn't customized it)
+  useEffect(() => {
+    const cleanGuest = partnerName?.trim();
+    if (!cleanGuest) return;
+    const hiDefaultP2 = DEFAULT_PLAYER_NAMES.devanagari.player2;
+    const romanDefaultP2 = DEFAULT_PLAYER_NAMES.roman.player2;
+    setPlayer2Name((prev) =>
+      prev === hiDefaultP2 || prev === romanDefaultP2 || !prev.trim() ? cleanGuest : prev
+    );
+  }, [partnerName]);
 
   // Sync untouched default names & sample case when switching Hindi / Hinglish
   useEffect(() => {
@@ -92,6 +136,28 @@ export function SetupScreen({
     setError(null);
   };
 
+  const handleCopyCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      setCopiedCode(false);
+    }
+  };
+
+  const handleCopyLink = async (code: string) => {
+    const link =
+      typeof window !== 'undefined' ? `${window.location.origin}/?room=${code}` : code;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      setCopiedLink(false);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -102,7 +168,18 @@ export function SetupScreen({
         return;
       }
       setError(null);
-      onJoinOnlineRoom(code);
+      onJoinOnlineRoom(code, guestNameInput.trim() || undefined);
+      return;
+    }
+
+    if (playMode === 'online' && onlineAction === 'create' && !createdLobby) {
+      const tag = roomTagInput.trim();
+      if (!tag) {
+        setError(copy.setup.validationRoomTag);
+        return;
+      }
+      setError(null);
+      onCreateOnlineRoom(tag.slice(0, 30));
       return;
     }
 
@@ -134,12 +211,28 @@ export function SetupScreen({
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl border-[3px] border-[#0b0410] bg-[#22e6ff] text-[#120718] shadow-[3px_3px_0_#0b0410]">
             <Loader2 className="w-7 h-7 animate-spin" />
           </div>
+
+          {waitingLobbyInfo?.roomTag && (
+            <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0b0410] bg-[#ff2e88] px-3 py-1 text-xs font-extrabold text-[#120718]">
+              <Tag className="w-3.5 h-3.5" />
+              <span>{waitingLobbyInfo.roomTag}</span>
+            </div>
+          )}
+
           <h2 className="font-display text-2xl font-extrabold text-[#ffd21f]">
             {copy.setup.waitingHostTitle(waitingForCode)}
           </h2>
           <p className="text-sm font-semibold text-[#e0cef0] leading-relaxed">
             {copy.setup.waitingHostDesc}
           </p>
+
+          {realtimeStatus === 'error' && (
+            <div className="rounded-xl border-2 border-[#ff2e88] bg-[#ff2e88]/15 px-3 py-2 text-xs font-bold text-[#ffb0d0] text-left">
+              {copy.setup.realtimeErrorDesc}
+              {realtimeError ? ` (${realtimeError})` : ''}
+            </div>
+          )}
+
           <button
             type="button"
             onClick={onCancelJoin}
@@ -153,6 +246,8 @@ export function SetupScreen({
   }
 
   const isJoiningOnline = playMode === 'online' && onlineAction === 'join';
+  const isCreatingLobbyStep1 = playMode === 'online' && onlineAction === 'create' && !createdLobby;
+  const showCaseAndPlayers = playMode === 'local' || (playMode === 'online' && onlineAction === 'create' && Boolean(createdLobby));
 
   return (
     <section className="w-full max-w-2xl mx-auto">
@@ -185,6 +280,7 @@ export function SetupScreen({
             <button
               type="button"
               onClick={() => {
+                if (createdLobby) onLeaveOnlineLobby();
                 setPlayMode('local');
                 setError(null);
               }}
@@ -282,6 +378,7 @@ export function SetupScreen({
             <button
               type="button"
               onClick={() => {
+                if (createdLobby) onLeaveOnlineLobby();
                 setOnlineAction('join');
                 setError(null);
               }}
@@ -296,29 +393,149 @@ export function SetupScreen({
           </div>
         )}
 
-        {isJoiningOnline ? (
-          <div className="rounded-2xl border-2 border-[#22e6ff] bg-[#102436] p-4 space-y-2.5">
+        {/* Step 1 of Create Room: Ask ONLY Room Tag */}
+        {isCreatingLobbyStep1 && (
+          <div className="rounded-2xl border-2 border-[#ff2e88] bg-[#2a1030] p-4 space-y-2.5">
             <label
-              htmlFor="join-code"
-              className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#5ceeff]"
+              htmlFor="room-tag"
+              className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#ff70ae]"
             >
-              <KeyRound className="w-4 h-4" />
-              <span>{copy.setup.joinCodeLabel}</span>
+              <Tag className="w-4 h-4" />
+              <span>{copy.setup.roomTagLabel}</span>
             </label>
             <input
-              id="join-code"
+              id="room-tag"
               type="text"
-              maxLength={4}
-              value={joinCodeInput}
+              maxLength={30}
+              value={roomTagInput}
               onChange={(e) => {
-                setJoinCodeInput(normalizeJoinCode(e.target.value));
+                setRoomTagInput(e.target.value);
                 if (error) setError(null);
               }}
-              placeholder={copy.setup.joinCodePlaceholder}
-              className="w-full min-h-[54px] rounded-xl border-2 border-[#0b0410] bg-[#0b1522] px-4 py-2 text-center font-display text-2xl font-extrabold tracking-[0.35em] text-[#ffd21f] placeholder:text-[#4e6b80] placeholder:tracking-normal placeholder:text-base focus:outline-none focus:border-[#22e6ff]"
+              placeholder={copy.setup.roomTagPlaceholder}
+              className="w-full min-h-[48px] rounded-xl border-2 border-[#0b0410] bg-[#120718] px-3.5 py-2.5 text-base font-bold text-[#fff6e5] placeholder:text-[#866e96] focus:outline-none focus:border-[#ff2e88]"
             />
           </div>
-        ) : (
+        )}
+
+        {/* Step 2 of Create Room: Live 4-digit Room Code Card */}
+        {playMode === 'online' && onlineAction === 'create' && createdLobby && (
+          <div className="rounded-2xl border-[3px] border-[#22e6ff] bg-[#102436] p-4 shadow-[4px_4px_0_#0b0410] space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#0b0410] bg-[#ff2e88] px-2.5 py-0.5 text-xs font-extrabold text-[#120718]">
+                <Tag className="w-3 h-3" />
+                <span>{createdLobby.roomTag}</span>
+              </div>
+              <button
+                type="button"
+                onClick={onLeaveOnlineLobby}
+                className="text-xs font-bold text-[#9df3ff] underline hover:text-white cursor-pointer"
+              >
+                {copy.setup.changeRoom}
+              </button>
+            </div>
+
+            <div className="text-center space-y-1.5">
+              <p className="text-xs font-extrabold uppercase tracking-wide text-[#e0cef0]">
+                {copy.setup.roomReadyTitle}
+              </p>
+              <div className="inline-block rounded-2xl border-[3px] border-[#0b0410] bg-[#0b1522] px-6 py-2 font-display text-4xl font-extrabold tracking-[0.35em] text-[#ffd21f] shadow-[3px_3px_0_#0b0410]">
+                {createdLobby.joinCode}
+              </div>
+              <p className="text-xs text-[#c7b3d6]">{copy.setup.roomCodeHint}</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => void handleCopyCode(createdLobby.joinCode)}
+                className="min-h-[40px] rounded-xl border-2 border-[#0b0410] bg-[#ffd21f] px-3 py-1.5 text-xs font-extrabold text-[#120718] flex items-center justify-center gap-1.5 cursor-pointer shadow-[2px_2px_0_#0b0410]"
+              >
+                {copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedCode ? copy.setup.copiedCode : copy.setup.copyCode}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleCopyLink(createdLobby.joinCode)}
+                className="min-h-[40px] rounded-xl border-2 border-[#0b0410] bg-[#22e6ff] px-3 py-1.5 text-xs font-extrabold text-[#120718] flex items-center justify-center gap-1.5 cursor-pointer shadow-[2px_2px_0_#0b0410]"
+              >
+                {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                <span>{copiedLink ? copy.setup.copiedInvite : copy.setup.copyInvite}</span>
+              </button>
+            </div>
+
+            {realtimeStatus === 'error' ? (
+              <div className="rounded-xl border border-[#ff2e88] bg-[#ff2e88]/15 px-3 py-2 text-xs font-bold text-[#ffb0d0]">
+                {copy.setup.realtimeErrorDesc}
+                {realtimeError ? ` (${realtimeError})` : ''}
+              </div>
+            ) : (
+              <div
+                className={`rounded-xl border px-3 py-2 text-xs font-bold flex items-center gap-2 ${
+                  partnerConnected
+                    ? 'border-[#6fffb0]/60 bg-[#6fffb0]/15 text-[#8affc1]'
+                    : 'border-[#ffd21f]/50 bg-[#ffd21f]/10 text-[#ffe68a]'
+                }`}
+              >
+                <Radio className={`w-3.5 h-3.5 shrink-0 ${partnerConnected ? '' : 'animate-pulse'}`} />
+                <span>
+                  {partnerConnected
+                    ? copy.setup.partnerJoinedLobby(partnerName)
+                    : copy.setup.partnerWaitingLobby(createdLobby.joinCode)}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Join Room (Guest): 4-digit Code + Optional Name */}
+        {isJoiningOnline && (
+          <div className="rounded-2xl border-2 border-[#22e6ff] bg-[#102436] p-4 space-y-3">
+            <div>
+              <label
+                htmlFor="join-code"
+                className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#5ceeff] mb-2"
+              >
+                <KeyRound className="w-4 h-4" />
+                <span>{copy.setup.joinCodeLabel}</span>
+              </label>
+              <input
+                id="join-code"
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
+                value={joinCodeInput}
+                onChange={(e) => {
+                  setJoinCodeInput(normalizeJoinCode(e.target.value));
+                  if (error) setError(null);
+                }}
+                placeholder={copy.setup.joinCodePlaceholder}
+                className="w-full min-h-[54px] rounded-xl border-2 border-[#0b0410] bg-[#0b1522] px-4 py-2 text-center font-display text-3xl font-extrabold tracking-[0.35em] text-[#ffd21f] placeholder:text-[#4e6b80] placeholder:tracking-normal placeholder:text-base focus:outline-none focus:border-[#22e6ff]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="guest-name"
+                className="block text-xs font-extrabold uppercase tracking-wide text-[#9df3ff] mb-1.5"
+              >
+                {copy.setup.guestNameLabel}
+              </label>
+              <input
+                id="guest-name"
+                type="text"
+                maxLength={24}
+                value={guestNameInput}
+                onChange={(e) => setGuestNameInput(e.target.value)}
+                placeholder={copy.setup.guestNamePlaceholder}
+                className="w-full min-h-[44px] rounded-xl border-2 border-[#0b0410] bg-[#0b1522] px-3 py-2 text-sm font-bold text-[#fff6e5] placeholder:text-[#6f8ba0] focus:outline-none focus:border-[#22e6ff]"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Players + Case Input (Pass & Play OR Step 2 after Host created room) */}
+        {showCaseAndPlayers && (
           <>
             {/* Fighter Select Row: Player 1 VS Player 2 */}
             <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-3 items-center">
@@ -430,7 +647,13 @@ export function SetupScreen({
           className="w-full min-h-[56px] rounded-2xl border-[3px] border-[#0b0410] bg-gradient-to-r from-[#ff2e88] via-[#ff5c4d] to-[#ffd21f] px-6 py-3.5 text-lg sm:text-xl font-display font-extrabold text-[#120718] shadow-[5px_5px_0_#0b0410] hover:brightness-105 active:translate-y-1 active:shadow-[1px_1px_0_#0b0410] transition flex items-center justify-center gap-2.5 cursor-pointer"
         >
           <Gavel className="w-5 h-5" />
-          <span>{isJoiningOnline ? copy.setup.joinRoomButton : copy.setup.startButton}</span>
+          <span>
+            {isJoiningOnline
+              ? copy.setup.joinRoomButton
+              : isCreatingLobbyStep1
+                ? copy.setup.createRoomButton
+                : copy.setup.startButton}
+          </span>
         </button>
 
         {/* Subtle media readiness pill */}

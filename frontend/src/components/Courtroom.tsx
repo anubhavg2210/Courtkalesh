@@ -140,6 +140,7 @@ export function Courtroom({
                   >
                     {copiedInvite ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                     <span>
+                      {room.roomTag ? `${room.roomTag} · ` : ''}
                       {copy.court.roomCodeLabel}: {room.joinCode} ·{' '}
                       {copiedInvite ? copy.court.copiedRoomCode : copy.court.copyRoomCode}
                     </span>

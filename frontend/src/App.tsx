@@ -5,6 +5,7 @@ import type {
   ReactionKey,
   RealtimeEvent,
   Room,
+  RoomLobbyInfo,
   Turn,
   Verdict,
 } from '../../shared/types';
@@ -22,6 +23,7 @@ import {
   joinRoomChannel,
   normalizeJoinCode,
   type PresenceParticipant,
+  type RealtimeChannelStatus,
   type RoomChannelHandle,
 } from './lib/realtime';
 import {
@@ -51,8 +53,12 @@ export default function App() {
 
   const [sessionMode, setSessionMode] = useState<'local' | 'online'>('local');
   const [localSlot, setLocalSlot] = useState<PlayerSlot | null>(null);
+  const [createdLobby, setCreatedLobby] = useState<RoomLobbyInfo | null>(null);
+  const [waitingLobbyInfo, setWaitingLobbyInfo] = useState<RoomLobbyInfo | null>(null);
   const [waitingForCode, setWaitingForCode] = useState<string | null>(null);
   const [participants, setParticipants] = useState<PresenceParticipant[]>([]);
+  const [realtimeStatus, setRealtimeStatus] = useState<RealtimeChannelStatus>('disabled');
+  const [realtimeError, setRealtimeError] = useState<string | null>(null);
 
   const [isBuffering, setIsBuffering] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -65,14 +71,17 @@ export default function App() {
   const [ttsEnabled, setTtsEnabled] = useState(false);
   const [assetReport, setAssetReport] = useState<MemeAvailabilityReport | null>(null);
 
+  const lobbyRef = useRef<RoomLobbyInfo | null>(null);
   const roomRef = useRef<Room | null>(null);
   const turnsRef = useRef<Turn[]>([]);
   const verdictRef = useRef<Verdict | null>(null);
   const channelRef = useRef<RoomChannelHandle | null>(null);
-  const pendingOpenRoomRef = useRef<Room | null>(null);
+  const channelSubscribedRef = useRef(false);
+  const pendingEventsRef = useRef<RealtimeEvent[]>([]);
   const ttsEnabledRef = useRef(ttsEnabled);
   const mutedRef = useRef(muted);
 
+  lobbyRef.current = createdLobby;
   roomRef.current = room;
   turnsRef.current = turns;
   verdictRef.current = verdict;
@@ -85,15 +94,18 @@ export default function App() {
   const initialJoinCode = getInitialRoomCodeFromUrl();
 
   const teardownChannel = () => {
-    pendingOpenRoomRef.current = null;
+    channelSubscribedRef.current = false;
+    pendingEventsRef.current = [];
     if (channelRef.current) {
       void channelRef.current.leave();
       channelRef.current = null;
     }
     setParticipants([]);
+    setRealtimeStatus('disabled');
+    setRealtimeError(null);
   };
 
-  // Audit local public/memes/ files on mount & preload core visuals
+  // Audit local frontend/public/memes/ files on mount & preload core visuals
   useEffect(() => {
     let cancelled = false;
     void auditMemeAssets().then((report) => {
@@ -127,6 +139,8 @@ export default function App() {
   const resetLocalState = () => {
     stopMemeAudio();
     stopAccessibilityFallback();
+    setCreatedLobby(null);
+    setWaitingLobbyInfo(null);
     setRoom(null);
     setTurns([]);
     setVerdict(null);
@@ -138,15 +152,18 @@ export default function App() {
   };
 
   const handleRealtimeEvent = (event: RealtimeEvent) => {
+    if (event.type === 'ROOM_CREATED') {
+      setWaitingLobbyInfo(event.payload);
+      return;
+    }
+
     if (event.type === 'CASE_OPENED') {
       const incomingRoom = event.payload;
       const isNewSession = roomRef.current?.id !== incomingRoom.id;
-      roomRef.current = incomingRoom;
       setRoom(incomingRoom);
       setWaitingForCode(null);
+      setWaitingLobbyInfo(null);
       if (isNewSession) {
-        turnsRef.current = [];
-        verdictRef.current = null;
         setTurns([]);
         setVerdict(null);
         setIsBuffering(false);
@@ -160,25 +177,12 @@ export default function App() {
     if (event.type === 'TURN_SUBMITTED') {
       const incomingTurn = event.payload;
       const alreadyExists = turnsRef.current.some(
-        (t) =>
-          (t.roomId === incomingTurn.roomId && t.player === incomingTurn.player) ||
-          (t.player === incomingTurn.player && t.submittedAt === incomingTurn.submittedAt)
+        (t) => t.player === incomingTurn.player && t.submittedAt === incomingTurn.submittedAt
       );
       if (alreadyExists) return;
 
-      turnsRef.current = [...turnsRef.current, incomingTurn];
-      setTurns((prev) => {
-        if (
-          prev.some(
-            (t) =>
-              (t.roomId === incomingTurn.roomId && t.player === incomingTurn.player) ||
-              (t.player === incomingTurn.player && t.submittedAt === incomingTurn.submittedAt)
-          )
-        ) {
-          return prev;
-        }
-        return [...prev, incomingTurn];
-      });
+      const updatedTurns = [...turnsRef.current, incomingTurn];
+      setTurns(updatedTurns);
       setIsBuffering(false);
       setRoom((prev) =>
         prev
@@ -190,7 +194,7 @@ export default function App() {
           : prev
       );
 
-      triggerReaction(incomingTurn.reactionKey, incomingTurn.judgeLine ?? '');
+      triggerReaction(incomingTurn.reactionKey);
       if (ttsEnabledRef.current && !mutedRef.current) {
         const summary = incomingTurn.judgeRoasts.map((r) => r.line).join(' ');
         speakAccessibilityFallback(summary, true);
@@ -200,7 +204,6 @@ export default function App() {
 
     if (event.type === 'VERDICT_READY') {
       const incomingVerdict = event.payload;
-      verdictRef.current = incomingVerdict;
       setVerdict(incomingVerdict);
       setRoom((prev) => (prev ? { ...prev, status: 'verdict' } : prev));
       setIsBuffering(false);
@@ -228,6 +231,7 @@ export default function App() {
     displayName?: string
   ): RoomChannelHandle => {
     teardownChannel();
+    setRealtimeError(null);
 
     const handle = joinRoomChannel(joinCode, {
       playerSlot: slot,
@@ -235,6 +239,7 @@ export default function App() {
       getHostState:
         slot === 'player1'
           ? () => ({
+              lobby: lobbyRef.current,
               room: roomRef.current,
               turns: turnsRef.current,
               verdict: verdictRef.current,
@@ -243,11 +248,19 @@ export default function App() {
       onPresenceSync: (present) => {
         setParticipants(present);
       },
-      onStatusChange: (status) => {
-        if (status === 'subscribed' && pendingOpenRoomRef.current) {
-          const toPublish = pendingOpenRoomRef.current;
-          pendingOpenRoomRef.current = null;
-          void handle.broadcast({ type: 'CASE_OPENED', payload: toPublish });
+      onStatusChange: (status, err) => {
+        channelSubscribedRef.current = status === 'subscribed';
+        setRealtimeStatus(status);
+        if (err?.message) {
+          setRealtimeError(err.message);
+        }
+        if (status === 'subscribed') {
+          setRealtimeError(null);
+          const queued = pendingEventsRef.current;
+          pendingEventsRef.current = [];
+          for (const evt of queued) {
+            void handle.broadcast(evt);
+          }
         }
       },
       onEvent: handleRealtimeEvent,
@@ -255,6 +268,15 @@ export default function App() {
 
     channelRef.current = handle;
     return handle;
+  };
+
+  const publishEvent = (event: RealtimeEvent) => {
+    if (!channelRef.current) return;
+    if (channelSubscribedRef.current) {
+      void channelRef.current.broadcast(event);
+    } else {
+      pendingEventsRef.current.push(event);
+    }
   };
 
   const handleToggleMute = () => {
@@ -278,6 +300,32 @@ export default function App() {
     });
   };
 
+  const handleCreateOnlineRoom = (roomTag: string) => {
+    if (!realtimeAvailable) return;
+    const code = generateJoinCode();
+    const lobby: RoomLobbyInfo = { joinCode: code, roomTag };
+    lobbyRef.current = lobby;
+    setCreatedLobby(lobby);
+    setSessionMode('online');
+    setLocalSlot('player1');
+    setRoom(null);
+    setTurns([]);
+    setVerdict(null);
+    pendingEventsRef.current = [{ type: 'ROOM_CREATED', payload: lobby }];
+    connectOnlineChannel(code, 'player1', 'Host');
+  };
+
+  const handleLeaveOnlineLobby = () => {
+    if (channelRef.current && realtimeStatus === 'subscribed') {
+      void channelRef.current.broadcast({ type: 'GAME_RESET' });
+    }
+    teardownChannel();
+    lobbyRef.current = null;
+    setCreatedLobby(null);
+    setSessionMode('local');
+    setLocalSlot(null);
+  };
+
   const handleStartCourt = (data: {
     player1Name: string;
     player2Name: string;
@@ -285,9 +333,11 @@ export default function App() {
     mode: 'local' | 'online';
   }) => {
     const useOnline = data.mode === 'online' && realtimeAvailable;
+    const joinCode = createdLobby?.joinCode || generateJoinCode();
     const newRoom: Room = {
       id: makeLocalId('room'),
-      joinCode: generateJoinCode(),
+      joinCode,
+      roomTag: createdLobby?.roomTag,
       status: 'p1_turn',
       player1Name: data.player1Name,
       player2Name: data.player2Name,
@@ -296,9 +346,11 @@ export default function App() {
       createdAt: new Date().toISOString(),
     };
 
+    roomRef.current = newRoom;
     setTurns([]);
     setVerdict(null);
     setWaitingForCode(null);
+    setWaitingLobbyInfo(null);
     setIsBuffering(false);
     setIsListening(false);
     setUsedFallbackLast(false);
@@ -308,25 +360,32 @@ export default function App() {
     if (useOnline) {
       setSessionMode('online');
       setLocalSlot('player1');
-      pendingOpenRoomRef.current = newRoom;
-      connectOnlineChannel(newRoom.joinCode, 'player1', newRoom.player1Name);
+      if (channelRef.current) {
+        publishEvent({ type: 'CASE_OPENED', payload: newRoom });
+      } else {
+        pendingEventsRef.current = [{ type: 'CASE_OPENED', payload: newRoom }];
+        connectOnlineChannel(newRoom.joinCode, 'player1', newRoom.player1Name);
+      }
     } else {
       teardownChannel();
+      setCreatedLobby(null);
       setSessionMode('local');
       setLocalSlot(null);
     }
   };
 
-  const handleJoinOnlineRoom = (joinCode: string) => {
+  const handleJoinOnlineRoom = (joinCode: string, guestName?: string) => {
     if (!realtimeAvailable) return;
     const clean = normalizeJoinCode(joinCode);
     setSessionMode('online');
     setLocalSlot('player2');
+    setCreatedLobby(null);
+    setWaitingLobbyInfo(null);
     setRoom(null);
     setTurns([]);
     setVerdict(null);
     setWaitingForCode(clean);
-    connectOnlineChannel(clean, 'player2', 'Player 2');
+    connectOnlineChannel(clean, 'player2', guestName?.trim() || undefined);
   };
 
   const handleCancelJoin = () => {
@@ -366,7 +425,6 @@ export default function App() {
       submittedAt: new Date().toISOString(),
       judgeRoasts: data.roasts,
       reactionKey: data.reactionKey,
-      judgeLine: data.judgeLine,
     };
 
     setTurns((prev) => [...prev, newTurn]);
@@ -458,25 +516,20 @@ export default function App() {
     }
   };
 
-  const handleResetToSetup = async () => {
-    const channel = channelRef.current;
-    channelRef.current = null;
-    if (sessionMode === 'online' && localSlot === 'player1' && channel) {
-      await channel.broadcast({ type: 'GAME_RESET' });
+  const handleResetToSetup = () => {
+    if (sessionMode === 'online' && localSlot === 'player1' && channelRef.current) {
+      void channelRef.current.broadcast({ type: 'GAME_RESET' });
     }
-    if (channel) {
-      void channel.leave();
-    }
-    pendingOpenRoomRef.current = null;
-    setParticipants([]);
+    teardownChannel();
     setSessionMode('local');
     setLocalSlot(null);
     resetLocalState();
   };
 
-  const partnerConnected =
-    sessionMode === 'online' &&
-    participants.some((p) => p.playerSlot && p.playerSlot !== localSlot);
+  const partnerParticipant = participants.find(
+    (p) => p.playerSlot && p.playerSlot !== localSlot
+  );
+  const partnerConnected = sessionMode === 'online' && Boolean(partnerParticipant);
 
   const currentStatus = room?.status ?? 'setup';
 
@@ -486,7 +539,7 @@ export default function App() {
       <header className="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-3 pb-2 flex items-center justify-between gap-2">
         <button
           type="button"
-          onClick={() => void handleResetToSetup()}
+          onClick={handleResetToSetup}
           className="inline-flex items-center gap-2.5 text-left group cursor-pointer"
         >
           <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl border-[3px] border-[#0b0410] bg-[#ffd21f] text-[#120718] shadow-[3px_3px_0_#0b0410] group-hover:-rotate-3 transition">
@@ -537,8 +590,16 @@ export default function App() {
             scriptMode={scriptMode}
             copy={copy}
             realtimeAvailable={realtimeAvailable}
+            realtimeStatus={realtimeStatus}
+            realtimeError={realtimeError}
             initialJoinCode={initialJoinCode}
+            createdLobby={createdLobby}
+            partnerConnected={partnerConnected}
+            partnerName={partnerParticipant?.displayName}
             waitingForCode={waitingForCode}
+            waitingLobbyInfo={waitingLobbyInfo}
+            onCreateOnlineRoom={handleCreateOnlineRoom}
+            onLeaveOnlineLobby={handleLeaveOnlineLobby}
             onStart={handleStartCourt}
             onJoinOnlineRoom={handleJoinOnlineRoom}
             onCancelJoin={handleCancelJoin}
@@ -570,7 +631,7 @@ export default function App() {
             onListeningChange={setIsListening}
             onSubmitTurn={(transcript) => void handleSubmitTurn(transcript)}
             onRequestVerdict={() => void handleRequestVerdict()}
-            onReset={() => void handleResetToSetup()}
+            onReset={handleResetToSetup}
           />
         )}
 
@@ -586,7 +647,7 @@ export default function App() {
             canReplay={sessionMode === 'local' || localSlot === 'player1'}
             onToggleMute={handleToggleMute}
             onReplaySameCase={handleReplaySameCase}
-            onNewCase={() => void handleResetToSetup()}
+            onNewCase={handleResetToSetup}
           />
         )}
       </main>

@@ -27,12 +27,28 @@ export interface AppCopy {
     onlineUnavailableDesc: string;
     createRoomTab: string;
     joinRoomTab: string;
+    roomTagLabel: string;
+    roomTagPlaceholder: string;
+    createRoomButton: string;
+    validationRoomTag: string;
+    roomReadyTitle: string;
+    roomCodeHint: string;
+    copyCode: string;
+    copiedCode: string;
+    copyInvite: string;
+    copiedInvite: string;
+    changeRoom: string;
+    partnerJoinedLobby: (name?: string) => string;
+    partnerWaitingLobby: (code: string) => string;
     joinCodeLabel: string;
     joinCodePlaceholder: string;
+    guestNameLabel: string;
+    guestNamePlaceholder: string;
     joinRoomButton: string;
     validationJoinCode: string;
     waitingHostTitle: (code: string) => string;
     waitingHostDesc: string;
+    realtimeErrorDesc: string;
     cancelJoin: string;
     startButton: string;
     validationName: string;
@@ -123,18 +139,35 @@ const DEVANAGARI_COPY: AppCopy = {
     modeLabel: 'खेलने का तरीक़ा',
     passAndPlay: 'एक फ़ोन (Pass & Play)',
     passAndPlayDesc: 'एक ही फ़ोन पर बारी-बारी से बयान दो',
-    onlineRoom: 'ऑनलाइन रूम (4-अक्षर कोड)',
+    onlineRoom: 'ऑनलाइन रूम (4-अंक कोड)',
     onlineRoomBadge: '2 फ़ोन लाइव',
-    onlineRoomDesc: 'रूम कोड बनाओ और दूसरे फ़ोन पर जुड़ो',
+    onlineRoomDesc: 'रूम बनाओ और कोड दूसरे फ़ोन पर शेयर करो',
     onlineUnavailableDesc: 'दो फ़ोन मोड के लिए .env में Supabase keys जोड़ें',
     createRoomTab: 'नया रूम (Host)',
     joinRoomTab: 'कोड से जुड़ो (Guest)',
-    joinCodeLabel: '4-अक्षर का रूम कोड',
-    joinCodePlaceholder: 'जैसे: KLSH',
-    joinRoomButton: 'कोर्ट में शामिल हों',
-    validationJoinCode: 'कृपया सही 4-अक्षर का रूम कोड डालें।',
+    roomTagLabel: 'रूम टैग / नाम',
+    roomTagPlaceholder: 'जैसे: रूम 302 या मैगी कलेश',
+    createRoomButton: 'रूम बनाओ (4-अंक कोड पाओ)',
+    validationRoomTag: 'कृपया पहले एक छोटा रूम टैग लिखें।',
+    roomReadyTitle: 'रूम तैयार है! यह कोड शेयर करें:',
+    roomCodeHint: 'रूममेट दूसरे फ़ोन में "कोड से जुड़ो" खोलकर यह 4-अंक का कोड डाले।',
+    copyCode: 'कोड कॉपी',
+    copiedCode: 'कॉपी!',
+    copyInvite: 'लिंक कॉपी',
+    copiedInvite: 'लिंक कॉपी!',
+    changeRoom: 'रूम बदलें',
+    partnerJoinedLobby: (name) =>
+      name ? `${name} जुड़ गए! अब नीचे आज का कलेश लिखो।` : 'रूममेट जुड़ गया! अब आज का कलेश लिखो।',
+    partnerWaitingLobby: (code) => `कोड ${code} पर रूममेट के जुड़ने का इंतज़ार... (चाहो तो केस अभी लिख लो)`,
+    joinCodeLabel: '4-अंक का रूम कोड',
+    joinCodePlaceholder: 'जैसे: 4829',
+    guestNameLabel: 'आपका नाम (वैकल्पिक)',
+    guestNamePlaceholder: 'जैसे: रोहित',
+    joinRoomButton: 'रूम में जुड़ो',
+    validationJoinCode: 'कृपया सही 4-अंक का रूम कोड डालें।',
     waitingHostTitle: (code) => `रूम ${code} से जुड़ गए!`,
-    waitingHostDesc: 'होस्ट के अदालत शुरू करने का इंतज़ार हो रहा है...',
+    waitingHostDesc: 'होस्ट के कलेश लिखकर अदालत शुरू करने का इंतज़ार हो रहा है...',
+    realtimeErrorDesc: 'Supabase कनेक्शन में दिक्कत आ रही है — .env में Supabase URL/key चेक करें।',
     cancelJoin: 'वापस जाएं',
     startButton: 'अदालत शुरू करो',
     validationName: 'दोनों खिलाड़ियों के नाम लिखना ज़रूरी है।',
@@ -225,18 +258,35 @@ const ROMAN_COPY: AppCopy = {
     modeLabel: 'Khelne ka tareeka',
     passAndPlay: 'Ek Phone (Pass & Play)',
     passAndPlayDesc: 'Ek hi phone par baari-baari se bayaan do',
-    onlineRoom: 'Online Room (4-letter code)',
+    onlineRoom: 'Online Room (4-digit code)',
     onlineRoomBadge: '2 Phones Live',
-    onlineRoomDesc: 'Host room banao aur doosre phone se join karo',
+    onlineRoomDesc: 'Room banao aur 4-digit code roommate ko do',
     onlineUnavailableDesc: '2-phone sync ke liye .env mein Supabase keys add karein',
     createRoomTab: 'Create Room (Host)',
     joinRoomTab: 'Join Code (Guest)',
-    joinCodeLabel: '4-letter Room Code',
-    joinCodePlaceholder: 'e.g. KLSH',
-    joinRoomButton: 'Court Join Karo',
-    validationJoinCode: '4-letter ka valid room code enter karein.',
+    roomTagLabel: 'Room Tag',
+    roomTagPlaceholder: 'e.g. Room 302 or Hostel Kalesh',
+    createRoomButton: 'Create Room (Get 4-Digit Code)',
+    validationRoomTag: 'Pehle ek chhota Room Tag likho bhai!',
+    roomReadyTitle: 'Room ban gaya! Yeh 4-digit code share karo:',
+    roomCodeHint: 'Roommate apne phone pe "Join Code" mein yeh code daal kar join kar sakta hai.',
+    copyCode: 'Copy Code',
+    copiedCode: 'Copied!',
+    copyInvite: 'Copy Link',
+    copiedInvite: 'Link Copied!',
+    changeRoom: 'Change Room',
+    partnerJoinedLobby: (name) =>
+      name ? `${name} room mein aa gaya! Ab neeche kalesh likho.` : 'Roommate join ho gaya! Ab neeche kalesh likho.',
+    partnerWaitingLobby: (code) => `Code ${code} pe roommate ka wait ho raha hai... (aap tab tak kalesh likh sakte ho)`,
+    joinCodeLabel: '4-digit Room Code',
+    joinCodePlaceholder: 'e.g. 4829',
+    guestNameLabel: 'Aapka Naam (Optional)',
+    guestNamePlaceholder: 'e.g. Rohit',
+    joinRoomButton: 'Join Room',
+    validationJoinCode: '4-digit ka valid room code enter karein.',
     waitingHostTitle: (code) => `Room ${code} connected!`,
-    waitingHostDesc: 'Host ke court open karne ka wait ho raha hai...',
+    waitingHostDesc: 'Host ab kalesh likh rahe hain — court shuru hone ka wait ho raha hai...',
+    realtimeErrorDesc: 'Supabase realtime connection fail hua — .env mein Supabase URL/key check karein.',
     cancelJoin: 'Cancel',
     startButton: 'Court shuru karo',
     validationName: 'Dono players ke naam likhna zaroori hai.',

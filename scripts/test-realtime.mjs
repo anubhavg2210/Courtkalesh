@@ -219,15 +219,61 @@ try {
     }
   });
 
-  await test('generateJoinCode and normalizeJoinCode enforce 4-char uppercase codes', async () => {
+  await test('generateJoinCode and normalizeJoinCode enforce 4-digit numeric and 4-char codes', async () => {
     for (let i = 0; i < 20; i += 1) {
       const code = generateJoinCode();
-      assert.match(code, /^[A-Z]{4}$/);
+      assert.match(code, /^[0-9]{4}$/);
       assert.equal(isValidJoinCode(code), true);
     }
+    assert.equal(normalizeJoinCode(' 48-2 9x '), '4829');
     assert.equal(normalizeJoinCode(' kl-s h99 '), 'KLSH');
-    assert.equal(getRoomChannelName(' klsh '), 'court-kalesh:KLSH');
+    assert.equal(getRoomChannelName(' 4829 '), 'court-kalesh:4829');
     assert.equal(isValidJoinCode('ab'), false);
+  });
+
+  await test('Host lobby syncs ROOM_CREATED before CASE_OPENED when Guest joins early', async () => {
+    const hub = createMockHub();
+    const hostClient = hub.makeClient('host');
+    const guestClient = hub.makeClient('guest');
+
+    const lobbySnapshot = {
+      lobby: { joinCode: '4829', roomTag: 'Room 302' },
+      room: null,
+      turns: [],
+      verdict: null,
+    };
+
+    const guestEvents = [];
+    let hostSubscribed = false;
+
+    const hostHandle = joinRoomChannel('4829', {
+      client: hostClient,
+      presenceKey: 'p1',
+      playerSlot: 'player1',
+      displayName: 'Host',
+      getHostState: () => lobbySnapshot,
+      onStatusChange: (status) => {
+        if (status === 'subscribed') hostSubscribed = true;
+      },
+    });
+    await waitUntil(() => hostSubscribed, 2000, 'lobby host subscribed');
+
+    const guestHandle = joinRoomChannel('4829', {
+      client: guestClient,
+      presenceKey: 'p2',
+      playerSlot: 'player2',
+      displayName: 'Rohit',
+      onEvent: (e) => guestEvents.push(e),
+    });
+
+    await waitUntil(
+      () => guestEvents.some((e) => e.type === 'ROOM_CREATED' && e.payload.roomTag === 'Room 302'),
+      2000,
+      'guest received ROOM_CREATED lobby info',
+    );
+
+    await leaveRoomChannel(guestHandle);
+    await leaveRoomChannel(hostHandle);
   });
 
   await test('Two clients exchange CASE_OPENED, TURN_SUBMITTED, VERDICT_READY, SYNC_REQUEST, and GAME_RESET + late-joiner sync', async () => {

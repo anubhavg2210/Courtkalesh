@@ -13,6 +13,7 @@ export type RoomStatus = 'setup' | 'p1_turn' | 'p2_turn' | 'verdict';
 export interface Room {
   id: string;
   joinCode: string;
+  roomTag?: string;
   status: RoomStatus;
   player1Name: string;
   player2Name: string;
@@ -74,7 +75,14 @@ export interface VerdictResponse {
   reactionKey: 'verdict_win' | 'verdict_lose';
 }
 
+export interface RoomLobbyInfo {
+  joinCode: string;
+  roomTag: string;
+  hostName?: string;
+}
+
 export type RealtimeEvent =
+  | { type: 'ROOM_CREATED'; payload: RoomLobbyInfo }
   | { type: 'CASE_OPENED'; payload: Room }
   | { type: 'TURN_SUBMITTED'; payload: Turn }
   | { type: 'VERDICT_READY'; payload: Verdict }
