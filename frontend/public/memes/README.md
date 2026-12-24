@@ -1,4 +1,4 @@
-# `public/memes/` — Real Meme Media Checklist
+# `frontend/public/memes/` — Real Meme Media Checklist
 
 ## Audio Mapped (9 real clips present!)
 
@@ -23,4 +23,4 @@
 - `verdict_win.gif`
 - `verdict_lose.gif`
 
-All `.mpeg` files in this folder were verified as MPEG Layer III (MP3) audio and are URL-encoded cleanly by `src/lib/memeMap.ts`. Any missing file is still reported explicitly inside the app's dev missing-asset notice — zero emojis, fake images, or synthetic voices are substituted.
+All `.mpeg` files in this folder were verified as MPEG Layer III (MP3) audio and are URL-encoded cleanly by `frontend/src/lib/memeMap.ts`. Any missing file is still reported explicitly inside the app's dev missing-asset notice — zero emojis, fake images, or synthetic voices are substituted.

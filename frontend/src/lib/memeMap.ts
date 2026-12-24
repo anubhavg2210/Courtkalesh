@@ -1,4 +1,4 @@
-import type { ReactionKey } from '../shared/types';
+import type { ReactionKey } from '../../../shared/types';
 import type { ScriptMode } from './copy';
 
 export interface MemeAudioClip {

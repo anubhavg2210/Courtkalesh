@@ -33,6 +33,7 @@ export interface Turn {
   submittedAt: string;
   judgeRoasts: PlayerRoast[]; // must contain both players
   reactionKey: ReactionKey;
+  judgeLine?: string;
 }
 
 export interface Verdict {
@@ -77,4 +78,5 @@ export type RealtimeEvent =
   | { type: 'CASE_OPENED'; payload: Room }
   | { type: 'TURN_SUBMITTED'; payload: Turn }
   | { type: 'VERDICT_READY'; payload: Verdict }
-  | { type: 'GAME_RESET' };
+  | { type: 'GAME_RESET' }
+  | { type: 'SYNC_REQUEST'; payload: { requester: PlayerSlot } };

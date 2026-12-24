@@ -1,0 +1,130 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
+import http from 'node:http';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+
+const backendDir = dirname(fileURLToPath(import.meta.url));
+const rootDir = resolve(backendDir, '..');
+
+function loadRootEnv() {
+  const envPath = join(rootDir, '.env');
+  if (!existsSync(envPath)) return;
+
+  const lines = readFileSync(envPath, 'utf8').split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eqIndex = line.indexOf('=');
+    if (eqIndex <= 0) continue;
+
+    const key = line.slice(0, eqIndex).trim();
+    let value = line.slice(eqIndex + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    if (process.env[key] === undefined) {
+      process.env[key] = value;
+    }
+  }
+}
+
+loadRootEnv();
+
+const cacheDir = join(rootDir, 'node_modules', '.cache', 'court-kalesh-backend');
+await mkdir(cacheDir, { recursive: true });
+const bundlePath = join(cacheDir, 'judge-handlers.mjs');
+
+await build({
+  stdin: {
+    contents: `
+      export { default as roastHandler } from './backend/judge/roast.ts';
+      export { default as verdictHandler } from './backend/judge/verdict.ts';
+    `,
+    resolveDir: rootDir,
+    loader: 'ts',
+  },
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  outfile: bundlePath,
+});
+
+const { roastHandler, verdictHandler } = await import(
+  `${pathToFileURL(bundlePath).href}?t=${Date.now()}`
+);
+
+function createApiResponseAdapter(nodeRes) {
+  const wrapper = {
+    status(code) {
+      nodeRes.statusCode = code;
+      return wrapper;
+    },
+    setHeader(name, value) {
+      nodeRes.setHeader(name, value);
+    },
+    json(payload) {
+      if (!nodeRes.hasHeader('Content-Type')) {
+        nodeRes.setHeader('Content-Type', 'application/json; charset=utf-8');
+      }
+      nodeRes.end(JSON.stringify(payload));
+    },
+    end(body) {
+      nodeRes.end(body);
+    },
+  };
+  return wrapper;
+}
+
+const port = Number(process.env.API_PORT || 3001);
+const host = process.env.API_HOST || '127.0.0.1';
+
+const server = http.createServer(async (req, res) => {
+  const urlPath = (req.url || '/').split('?')[0];
+
+  if (urlPath === '/api/health') {
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  const adaptedRes = createApiResponseAdapter(res);
+
+  try {
+    if (urlPath === '/api/judge/roast') {
+      await roastHandler(req, adaptedRes);
+      return;
+    }
+    if (urlPath === '/api/judge/verdict') {
+      await verdictHandler(req, adaptedRes);
+      return;
+    }
+
+    res.statusCode = 404;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify({ error: 'API route not found.' }));
+  } catch (err) {
+    if (!res.writableEnded) {
+      res.statusCode = 500;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify({ error: 'Internal backend error.' }));
+    }
+    console.error('[backend]', err);
+  }
+});
+
+server.listen(port, host, () => {
+  console.log(`[backend] Judge API listening on http://${host}:${port}`);
+});
+
+function shutdown() {
+  server.close(() => process.exit(0));
+}
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

@@ -9,7 +9,7 @@ import {
   Play,
   Disc3,
 } from 'lucide-react';
-import type { ReactionKey } from '../shared/types';
+import type { ReactionKey } from '../../../shared/types';
 import {
   GAVEL_AUDIO,
   MEME_MAP,
@@ -173,7 +173,7 @@ export function MemeOverlay({
                   {lastPlayedTitle}
                 </p>
                 <p className="text-[10px] text-[#7dd8e8] truncate">
-                  public/memes/{spec.audioFilename}
+                  frontend/public/memes/{spec.audioFilename}
                 </p>
               </div>
             </div>
@@ -242,7 +242,7 @@ export function MemeOverlay({
                     key={file}
                     className="rounded-md border border-[#ff2e88]/60 bg-[#ff2e88]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#ff8fbc]"
                   >
-                    public/memes/{file}
+                    frontend/public/memes/{file}
                   </code>
                 ))}
               </div>

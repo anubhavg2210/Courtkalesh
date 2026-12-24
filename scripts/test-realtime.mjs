@@ -11,7 +11,7 @@ const tempDir = await mkdtemp(join(cacheRoot, 'ck-realtime-'));
 const outfile = join(tempDir, 'realtime.mjs');
 
 await build({
-  entryPoints: ['src/lib/realtime.ts'],
+  entryPoints: ['frontend/src/lib/realtime.ts'],
   bundle: true,
   platform: 'node',
   format: 'esm',
@@ -24,9 +24,10 @@ const {
   generateJoinCode,
   normalizeJoinCode,
   isValidJoinCode,
-  createRoomChannel,
-  broadcastEvent,
-  subscribeToEvents,
+  getRoomChannelName,
+  joinRoomChannel,
+  broadcastRealtimeEvent,
+  subscribeToRealtimeEvents,
   leaveRoomChannel,
 } = await import(pathToFileURL(outfile).href);
 
@@ -157,32 +158,30 @@ const sampleRoom = {
   player2Name: 'Kabir',
   currentTurn: 'player1',
   caseText: 'Last Maggi kisne khayi?',
-  language: 'hi-en',
   createdAt: '2026-12-25T00:00:00.000Z',
 };
 
 const sampleTurn1 = {
   roomId: 'room-1',
   player: 'player1',
-  speakerName: 'Rohan',
   transcript: 'Main toh so raha tha bhai!',
   submittedAt: '2026-12-25T00:01:00.000Z',
-  judgeLine: 'Rohan ki neend badi selective hai.',
-  roasts: [
-    { player: 'Rohan', text: 'Rohan, CCTV dekh le kya?' },
-    { player: 'Kabir', text: 'Kabir, tum bhi ready raho.' },
+  judgeRoasts: [
+    { player: 'player1', line: 'Rohan, CCTV dekh le kya?' },
+    { player: 'player2', line: 'Kabir, tum bhi ready raho.' },
   ],
   reactionKey: 'weak_excuse',
+  judgeLine: 'Rohan ki neend badi selective hai.',
 };
 
 const sampleVerdict = {
   roomId: 'room-1',
-  winner: 'Kabir',
+  winner: 'player2',
   ruling: 'Rohan ke haath mein masala packet mila.',
   punishment: 'Rohan sabke liye adrak wali chai banayega.',
   roasts: [
-    { player: 'Kabir', text: 'Kabir jeeta, par zyada mat udo.' },
-    { player: 'Rohan', text: 'Rohan chai chadhayo.' },
+    { player: 'player1', line: 'Rohan chai chadhayo.' },
+    { player: 'player2', line: 'Kabir jeeta, par zyada mat udo.' },
   ],
   reactionKey: 'verdict_win',
   createdAt: '2026-12-25T00:02:00.000Z',
@@ -196,7 +195,7 @@ async function test(name, fn) {
 }
 
 try {
-  await test('isRealtimeConfigured returns false safely without env vars', async () => {
+  await test('isRealtimeConfigured returns false safely without env vars and returns disabled handle', async () => {
     const prevUrl = process.env.VITE_SUPABASE_URL;
     const prevKey = process.env.VITE_SUPABASE_ANON_KEY;
     delete process.env.VITE_SUPABASE_URL;
@@ -204,9 +203,16 @@ try {
 
     try {
       assert.equal(isRealtimeConfigured(), false);
-      assert.equal(createRoomChannel('KLSH'), null);
-      assert.equal(await broadcastEvent(null, { type: 'GAME_RESET' }), false);
-      await leaveRoomChannel(null);
+      const statuses = [];
+      const disabledHandle = joinRoomChannel('KLSH', {
+        client: null,
+        onStatusChange: (s) => statuses.push(s),
+      });
+      assert.equal(disabledHandle.isEnabled, false);
+      assert.equal(disabledHandle.channelName, 'court-kalesh:KLSH');
+      assert.deepEqual(statuses, ['disabled']);
+      assert.equal(await broadcastRealtimeEvent(disabledHandle, { type: 'GAME_RESET' }), false);
+      await leaveRoomChannel(disabledHandle);
     } finally {
       if (prevUrl !== undefined) process.env.VITE_SUPABASE_URL = prevUrl;
       if (prevKey !== undefined) process.env.VITE_SUPABASE_ANON_KEY = prevKey;
@@ -220,6 +226,7 @@ try {
       assert.equal(isValidJoinCode(code), true);
     }
     assert.equal(normalizeJoinCode(' kl-s h99 '), 'KLSH');
+    assert.equal(getRoomChannelName(' klsh '), 'court-kalesh:KLSH');
     assert.equal(isValidJoinCode('ab'), false);
   });
 
@@ -228,7 +235,7 @@ try {
     const hostClient = hub.makeClient('host');
     const guestClient = hub.makeClient('guest');
 
-    let hostSnapshot = {
+    const hostSnapshot = {
       room: { ...sampleRoom, status: 'p2_turn', currentTurn: 'player2' },
       turns: [sampleTurn1],
       verdict: null,
@@ -238,26 +245,31 @@ try {
     const guestEvents = [];
     const hostPresent = [];
 
-    const hostChannel = createRoomChannel(' klsh ', { client: hostClient, presenceKey: 'p1' });
-    assert.equal(hostChannel.topic, 'court-kalesh:KLSH');
-    assert.deepEqual(hostChannel.options.config.broadcast, { self: false, ack: true });
-
     let hostSubscribed = false;
-    subscribeToEvents(hostChannel, (e) => hostEvents.push(e), {
-      player: 'player1',
+    const hostChannel = joinRoomChannel(' klsh ', {
+      client: hostClient,
+      presenceKey: 'p1',
+      playerSlot: 'player1',
+      displayName: 'Rohan',
       getHostState: () => hostSnapshot,
-      onPresenceChange: (players) => hostPresent.push(players),
+      onEvent: (e) => hostEvents.push(e),
+      onPresenceSync: (players) => hostPresent.push(players),
       onStatusChange: (status) => {
-        if (status === 'SUBSCRIBED') hostSubscribed = true;
+        if (status === 'subscribed') hostSubscribed = true;
       },
     });
+    assert.equal(hostChannel.channelName, 'court-kalesh:KLSH');
+    assert.equal(hostChannel.isEnabled, true);
     await waitUntil(() => hostSubscribed, 2000, 'host subscribed');
 
     // Late joiner (Player 2) connects AFTER Host already opened court & Turn 1 finished
-    const guestChannel = createRoomChannel('KLSH', { client: guestClient, presenceKey: 'p2' });
-    subscribeToEvents(guestChannel, (e) => guestEvents.push(e), {
-      player: 'player2',
+    const guestChannel = joinRoomChannel('KLSH', {
+      client: guestClient,
+      presenceKey: 'p2',
+      playerSlot: 'player2',
+      displayName: 'Kabir',
     });
+    const unsubscribeGuest = subscribeToRealtimeEvents(guestChannel, (e) => guestEvents.push(e));
 
     await waitUntil(
       () =>
@@ -268,14 +280,16 @@ try {
       'late-joiner state sync',
     );
 
-    assert.ok(hostPresent.some((list) => list.includes('player2')));
+    assert.ok(
+      hostPresent.some((list) => list.some((participant) => participant.playerSlot === 'player2')),
+    );
 
     // Exchange VERDICT_READY & GAME_RESET
     assert.equal(
-      await broadcastEvent(hostChannel, { type: 'VERDICT_READY', payload: sampleVerdict }),
+      await broadcastRealtimeEvent(hostChannel, { type: 'VERDICT_READY', payload: sampleVerdict }),
       true,
     );
-    assert.equal(await broadcastEvent(guestChannel, { type: 'GAME_RESET' }), true);
+    assert.equal(await broadcastRealtimeEvent(guestChannel, { type: 'GAME_RESET' }), true);
 
     await waitUntil(
       () =>
@@ -285,8 +299,9 @@ try {
       'verdict and reset events',
     );
 
-    await leaveRoomChannel(guestChannel, guestClient);
-    await leaveRoomChannel(hostChannel, hostClient);
+    unsubscribeGuest();
+    await leaveRoomChannel(guestChannel);
+    await leaveRoomChannel(hostChannel);
     assert.deepEqual(guestClient.removed, ['court-kalesh:KLSH']);
     assert.deepEqual(hostClient.removed, ['court-kalesh:KLSH']);
   });
@@ -311,20 +326,25 @@ try {
         verdict: null,
       };
 
-      const ch1 = createRoomChannel(code, { client: c1, presenceKey: 'host-p1' });
-      const ch2 = createRoomChannel(code, { client: c2, presenceKey: 'guest-p2' });
-
-      subscribeToEvents(ch1, (e) => hostEvents.push(e), {
-        player: 'player1',
+      const ch1 = joinRoomChannel(code, {
+        client: c1,
+        presenceKey: 'host-p1',
+        playerSlot: 'player1',
+        displayName: 'Rohan',
         getHostState: () => hostSnapshot,
+        onEvent: (e) => hostEvents.push(e),
         onStatusChange: (status) => {
-          if (status === 'SUBSCRIBED') hostReady = true;
+          if (status === 'subscribed') hostReady = true;
         },
       });
       await waitUntil(() => hostReady, 8000, 'live host subscribe');
 
-      subscribeToEvents(ch2, (e) => guestEvents.push(e), {
-        player: 'player2',
+      const ch2 = joinRoomChannel(code, {
+        client: c2,
+        presenceKey: 'guest-p2',
+        playerSlot: 'player2',
+        displayName: 'Kabir',
+        onEvent: (e) => guestEvents.push(e),
       });
 
       await waitUntil(
@@ -336,8 +356,8 @@ try {
         'live late-joiner sync',
       );
 
-      await broadcastEvent(ch1, { type: 'VERDICT_READY', payload: sampleVerdict });
-      await broadcastEvent(ch2, { type: 'GAME_RESET' });
+      await broadcastRealtimeEvent(ch1, { type: 'VERDICT_READY', payload: sampleVerdict });
+      await broadcastRealtimeEvent(ch2, { type: 'GAME_RESET' });
 
       await waitUntil(
         () =>
@@ -347,14 +367,14 @@ try {
         'live verdict and reset',
       );
 
-      await leaveRoomChannel(ch2, c2);
-      await leaveRoomChannel(ch1, c1);
+      await leaveRoomChannel(ch2);
+      await leaveRoomChannel(ch1);
       await c2.realtime?.disconnect?.();
       await c1.realtime?.disconnect?.();
     });
   } else {
     console.log(
-      'SKIPPED: Live Supabase test (set VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY in .env to verify live WebSocket sync)',
+      'SKIPPED: Live Supabase test (run with node --env-file=.env scripts/test-realtime.mjs to verify live WebSocket sync)',
     );
   }
 
