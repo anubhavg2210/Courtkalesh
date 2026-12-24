@@ -1,8 +1,14 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
-import type { PlayerSlot, RealtimeEvent, Room, Turn, Verdict } from '../../../shared/types';
+import type {
+  PlayerSlot,
+  RealtimeEvent,
+  Room,
+  RoomLobbyInfo,
+  Turn,
+  Verdict,
+} from '../../../shared/types';
 
 const BROADCAST_EVENT_NAME = 'court_event';
-const JOIN_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // Excludes I and O for clear voice sharing
 const JOIN_CODE_LENGTH = 4;
 const LATE_SYNC_DEBOUNCE_MS = 400;
 
@@ -21,6 +27,7 @@ export type RealtimeChannelStatus =
   | 'closed';
 
 export interface HostSyncSnapshot {
+  lobby?: RoomLobbyInfo | null;
   room: Room | null;
   turns: Turn[];
   verdict: Verdict | null;
@@ -48,6 +55,7 @@ export interface RoomChannelHandle {
 }
 
 const VALID_EVENT_TYPES = new Set<RealtimeEvent['type']>([
+  'ROOM_CREATED',
   'CASE_OPENED',
   'TURN_SUBMITTED',
   'VERDICT_READY',
@@ -107,12 +115,8 @@ export function getSupabaseClient(): SupabaseClient | null {
 }
 
 export function generateJoinCode(): string {
-  let code = '';
-  for (let i = 0; i < JOIN_CODE_LENGTH; i += 1) {
-    const idx = Math.floor(Math.random() * JOIN_CODE_ALPHABET.length);
-    code += JOIN_CODE_ALPHABET[idx];
-  }
-  return code;
+  const num = Math.floor(1000 + Math.random() * 9000);
+  return String(num);
 }
 
 export function normalizeJoinCode(joinCode: string): string {
@@ -234,15 +238,21 @@ export function joinRoomChannel(
     if (now - lastHostSyncAt < LATE_SYNC_DEBOUNCE_MS) return;
 
     const snapshot = options.getHostState();
-    if (!snapshot.room || snapshot.room.status === 'setup') return;
-
-    lastHostSyncAt = now;
-    await sendEvent({ type: 'CASE_OPENED', payload: snapshot.room });
-    for (const turn of snapshot.turns) {
-      await sendEvent({ type: 'TURN_SUBMITTED', payload: turn });
+    if (snapshot.room && snapshot.room.status !== 'setup') {
+      lastHostSyncAt = now;
+      await sendEvent({ type: 'CASE_OPENED', payload: snapshot.room });
+      for (const turn of snapshot.turns) {
+        await sendEvent({ type: 'TURN_SUBMITTED', payload: turn });
+      }
+      if (snapshot.verdict) {
+        await sendEvent({ type: 'VERDICT_READY', payload: snapshot.verdict });
+      }
+      return;
     }
-    if (snapshot.verdict) {
-      await sendEvent({ type: 'VERDICT_READY', payload: snapshot.verdict });
+
+    if (snapshot.lobby) {
+      lastHostSyncAt = now;
+      await sendEvent({ type: 'ROOM_CREATED', payload: snapshot.lobby });
     }
   };
 
@@ -306,6 +316,24 @@ export function joinRoomChannel(
       }
     } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
       options.onStatusChange?.('error', err);
+      const cfg = readPublicSupabaseConfig();
+      if (cfg && typeof fetch === 'function') {
+        void fetch(`${cfg.url}/auth/v1/settings`, {
+          headers: { apikey: cfg.anonKey },
+        })
+          .then((res) => {
+            if (!active) return;
+            if (res.status === 401 || res.status === 403) {
+              options.onStatusChange?.(
+                'error',
+                new Error(
+                  `Invalid Supabase API key (HTTP ${res.status}) for ${new URL(cfg.url).host}`,
+                ),
+              );
+            }
+          })
+          .catch(() => {});
+      }
     } else if (status === 'CLOSED') {
       options.onStatusChange?.('closed', err);
     }
