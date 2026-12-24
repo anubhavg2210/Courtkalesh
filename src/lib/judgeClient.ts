@@ -67,7 +67,10 @@ function isValidVerdictResponse(data: unknown): data is VerdictResponse {
   );
 }
 
-async function postJsonWithTimeout(url: string, body: unknown): Promise<unknown> {
+async function postJsonWithTimeout(
+  url: string,
+  body: unknown
+): Promise<{ data: unknown; sourceHeader: string | null }> {
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), JUDGE_TIMEOUT_MS);
   try {
@@ -82,7 +85,9 @@ async function postJsonWithTimeout(url: string, body: unknown): Promise<unknown>
     if (!response.ok) {
       throw new Error(`Judge API responded with ${response.status}`);
     }
-    return await response.json();
+    const sourceHeader = response.headers.get('x-judge-source');
+    const data = await response.json();
+    return { data, sourceHeader };
   } finally {
     window.clearTimeout(timeoutId);
   }
@@ -98,12 +103,12 @@ export async function requestJudgeRoast(
   scriptMode: JudgeScriptMode = 'roman'
 ): Promise<JudgeCallResult<RoastResponse>> {
   try {
-    const raw = await postJsonWithTimeout('/api/judge/roast', payload);
+    const { data: raw, sourceHeader } = await postJsonWithTimeout('/api/judge/roast', payload);
     if (isValidRoastResponse(raw)) {
-      return { data: raw, usedFallback: false };
+      return { data: raw, usedFallback: sourceHeader === 'fallback' };
     }
   } catch {
-    // Silent fallback to deterministic local mock judge so demo never stalls
+    // Fallback to deterministic local mock judge so demo never stalls
   }
   return {
     data: getMockRoast(payload, scriptMode),
@@ -116,12 +121,12 @@ export async function requestJudgeVerdict(
   scriptMode: JudgeScriptMode = 'roman'
 ): Promise<JudgeCallResult<VerdictResponse>> {
   try {
-    const raw = await postJsonWithTimeout('/api/judge/verdict', payload);
+    const { data: raw, sourceHeader } = await postJsonWithTimeout('/api/judge/verdict', payload);
     if (isValidVerdictResponse(raw)) {
-      return { data: raw, usedFallback: false };
+      return { data: raw, usedFallback: sourceHeader === 'fallback' };
     }
   } catch {
-    // Silent fallback to deterministic local mock judge so demo never stalls
+    // Fallback to deterministic local mock judge so demo never stalls
   }
   return {
     data: getMockVerdict(payload, scriptMode),

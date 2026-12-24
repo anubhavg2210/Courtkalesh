@@ -154,7 +154,7 @@ const DEVANAGARI_COPY: AppCopy = {
     missingAudio: 'ऑडियो फ़ाइल गायब',
     playClip: 'क्लिप दोबारा चलाओ',
     judgeNoteLabel: 'जज की टिप्पणी',
-    fallbackBadge: 'लोकल जज मोड',
+    fallbackBadge: 'Mock/Demo',
   },
   verdict: {
     badge: 'अंतिम फ़ैसला',
@@ -239,7 +239,7 @@ const ROMAN_COPY: AppCopy = {
     missingAudio: 'Audio file missing',
     playClip: 'Clip replay karo',
     judgeNoteLabel: 'Judge line',
-    fallbackBadge: 'Local judge mode',
+    fallbackBadge: 'Mock/Demo',
   },
   verdict: {
     badge: 'Final Faisla',

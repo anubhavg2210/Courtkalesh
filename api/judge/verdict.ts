@@ -17,7 +17,7 @@ const MAX_CASE_LENGTH = 220;
 const MAX_NAME_LENGTH = 40;
 const MAX_TRANSCRIPT_LENGTH = 220;
 const MAX_TURNS = 6;
-const MAX_LINE_LENGTH = 260;
+const MAX_LINE_LENGTH = 320;
 
 const VALID_REACTION_KEYS = new Set<ReactionKey>([
   'court_open',
@@ -42,25 +42,27 @@ type ApiResponse = {
   end: (body?: string) => void;
 };
 
-type LlmProviderConfig = {
+type ProviderCandidate = {
   provider: string;
   apiKey: string;
   model: string;
   baseUrl?: string;
+  keyEnvName: string;
 };
 
-const VERDICT_SYSTEM_PROMPT = `You are Judge Kalesh, a dramatic and witty Indian mock-courtroom judge delivering the final verdict for a petty roommate dispute.
-Language: short, casual Roman Hindi / Hinglish by default (only use Devanagari Hindi if explicitly requested in scriptInstruction). Use familiar desi slang where it improves the joke.
+const VERDICT_SYSTEM_PROMPT = `You are Judge Kalesh, a sharp, funny, dramatic Indian mock-courtroom judge delivering the final verdict for a petty roommate dispute.
+Language: natural, casual Roman Hinglish by default (use Devanagari Hindi ONLY if scriptInstruction explicitly requests Devanagari).
 
-Rules:
-1. Roast weak logic and harmless roommate habits only. Never attack identity, caste, religion, appearance, body, health, sexuality, trauma, or real vulnerability.
-2. Pick one winner ("player1" or "player2") based on the arguments, even if both are silly.
-3. Give a short, dramatic ruling (1 sentence).
-4. Punishment MUST be silly, safe, and reversible household task (make chai, replace chips, wash two plates, fill water bottles).
-5. Return one short final roast for EACH of the two players (under 18 words each).
-6. Never threaten, humiliate, or create a real-world legal claim.
-7. Return strict JSON only. Do not add markdown, code fences, or extra commentary.
-8. reactionKey must be "verdict_win" or "verdict_lose". The frontend plays the real local meme voice mapped to that key.
+CRITICAL GROUNDING RULES:
+1. Analyze caseText and EVERY turn statement from BOTH players before deciding.
+2. Pick one winner ("player1" or "player2") with a concrete, funny reason referencing what the players ACTUALLY said (who gave the better logic vs weaker excuse).
+3. Write a short, dramatic ruling (1 sentence) grounded in their actual arguments.
+4. NEVER invent or fabricate statements a player did not make.
+5. Punishment MUST be a silly, safe, reversible household task (make chai, replace chips, wash two plates, fill water bottles, stay away from AC remote).
+6. Return TWO DISTINCT, personalized final roasts — one for player1 and one for player2 — each referring to their actual statement or habit from the case (under 22 words each).
+7. Roast arguments and harmless roommate habits only. Never attack identity, caste, religion, appearance, body, health, sexuality, trauma, or personal vulnerability.
+8. Return STRICT JSON only — no markdown, no code fences, no extra text.
+9. reactionKey must be "verdict_win" or "verdict_lose".
 
 Required JSON schema:
 {
@@ -117,7 +119,10 @@ function parseVerdictRequest(
 
   const caseText = cleanText(raw.caseText, MAX_CASE_LENGTH);
   if (!caseText) {
-    return { ok: false, error: `caseText must be a non-empty string up to ${MAX_CASE_LENGTH} characters.` };
+    return {
+      ok: false,
+      error: `caseText must be a non-empty string up to ${MAX_CASE_LENGTH} characters.`,
+    };
   }
 
   if (!isPlainObject(raw.playerNames)) {
@@ -127,7 +132,10 @@ function parseVerdictRequest(
   const player1 = cleanText(raw.playerNames.player1, MAX_NAME_LENGTH);
   const player2 = cleanText(raw.playerNames.player2, MAX_NAME_LENGTH);
   if (!player1 || !player2) {
-    return { ok: false, error: `player1 and player2 names must be non-empty strings up to ${MAX_NAME_LENGTH} characters.` };
+    return {
+      ok: false,
+      error: `player1 and player2 names must be non-empty strings up to ${MAX_NAME_LENGTH} characters.`,
+    };
   }
 
   if (!Array.isArray(raw.turns) || raw.turns.length < 1 || raw.turns.length > MAX_TURNS) {
@@ -215,35 +223,84 @@ function normalizeVerdictResponse(raw: unknown): VerdictResponse | null {
 function stripJsonFences(text: string): string {
   const trimmed = text.trim();
   const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  return fenced ? fenced[1].trim() : trimmed;
+  if (fenced) return fenced[1].trim();
+  const firstBrace = trimmed.indexOf('{');
+  const lastBrace = trimmed.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    return trimmed.slice(firstBrace, lastBrace + 1);
+  }
+  return trimmed;
 }
 
-function getProviderConfig(): LlmProviderConfig | null {
-  const apiKey = process.env.LLM_API_KEY?.trim() ?? '';
-  if (!apiKey) return null;
+function getProviderCandidates(): ProviderCandidate[] {
+  const candidates: ProviderCandidate[] = [];
 
-  const provider = (process.env.LLM_PROVIDER?.trim().toLowerCase() || 'openai');
-  const configuredModel = process.env.LLM_MODEL?.trim();
-  const baseUrl = process.env.LLM_BASE_URL?.trim();
+  const explicitKey = process.env.LLM_API_KEY?.trim();
+  if (explicitKey) {
+    const provider = process.env.LLM_PROVIDER?.trim().toLowerCase() || 'openai';
+    const defaultModels: Record<string, string> = {
+      openai: 'gpt-4o-mini',
+      gemini: 'gemini-2.5-flash',
+      anthropic: 'claude-3-5-haiku-latest',
+      groq: 'llama-3.3-70b-versatile',
+      openrouter: 'openai/gpt-4o-mini',
+      openai_compatible: 'gpt-4o-mini',
+    };
+    candidates.push({
+      provider,
+      apiKey: explicitKey,
+      model: process.env.LLM_MODEL?.trim() || defaultModels[provider] || 'gpt-4o-mini',
+      baseUrl: process.env.LLM_BASE_URL?.trim(),
+      keyEnvName: 'LLM_API_KEY',
+    });
+  }
 
-  const defaultModels: Record<string, string> = {
-    openai: 'gpt-4o-mini',
-    gemini: 'gemini-2.0-flash',
-    anthropic: 'claude-3-5-haiku-latest',
-    groq: 'llama-3.3-70b-versatile',
-    openai_compatible: 'gpt-4o-mini',
-  };
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  const primaryGeminiModel = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+  const fallbackGeminiModel = process.env.GEMINI_FALLBACK_MODEL?.trim();
+  if (geminiKey) {
+    candidates.push({
+      provider: 'gemini',
+      apiKey: geminiKey,
+      model: primaryGeminiModel,
+      keyEnvName: 'GEMINI_API_KEY',
+    });
+  }
 
-  return {
-    provider,
-    apiKey,
-    model: configuredModel || defaultModels[provider] || 'gpt-4o-mini',
-    baseUrl,
-  };
+  const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
+  if (openRouterKey) {
+    candidates.push({
+      provider: 'openrouter',
+      apiKey: openRouterKey,
+      model: process.env.OPENROUTER_MODEL?.trim() || 'openai/gpt-4o-mini',
+      keyEnvName: 'OPENROUTER_API_KEY',
+    });
+  }
+
+  if (geminiKey && fallbackGeminiModel && fallbackGeminiModel !== primaryGeminiModel) {
+    candidates.push({
+      provider: 'gemini',
+      apiKey: geminiKey,
+      model: fallbackGeminiModel,
+      keyEnvName: 'GEMINI_API_KEY',
+    });
+  }
+
+  const groqKey = process.env.GROQ_API_KEY?.trim();
+  if (groqKey) {
+    candidates.push({
+      provider: 'groq',
+      apiKey: groqKey,
+      model: process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile',
+      keyEnvName: 'GROQ_API_KEY',
+    });
+  }
+
+  return candidates;
 }
 
 async function callProviderJson(
-  config: LlmProviderConfig,
+  config: ProviderCandidate,
   systemPrompt: string,
   userPrompt: string,
   signal: AbortSignal
@@ -262,7 +319,7 @@ async function callProviderJson(
         generationConfig: {
           responseMimeType: 'application/json',
           temperature: 0.8,
-          maxOutputTokens: 380,
+          maxOutputTokens: 600,
         },
       }),
       signal,
@@ -288,7 +345,7 @@ async function callProviderJson(
       },
       body: JSON.stringify({
         model: config.model,
-        max_tokens: 380,
+        max_tokens: 600,
         temperature: 0.8,
         system: systemPrompt,
         messages: [{ role: 'user', content: userPrompt }],
@@ -311,10 +368,12 @@ async function callProviderJson(
     endpoint = 'https://api.openai.com/v1/chat/completions';
   } else if (config.provider === 'groq') {
     endpoint = 'https://api.groq.com/openai/v1/chat/completions';
+  } else if (config.provider === 'openrouter') {
+    endpoint = 'https://openrouter.ai/api/v1/chat/completions';
   } else if (config.provider === 'openai_compatible' && config.baseUrl) {
     endpoint = `${config.baseUrl.replace(/\/+$/, '')}/chat/completions`;
   } else {
-    throw new Error(`Unsupported LLM_PROVIDER: ${config.provider}`);
+    throw new Error(`Unsupported LLM provider: ${config.provider}`);
   }
 
   const response = await fetch(endpoint, {
@@ -326,7 +385,7 @@ async function callProviderJson(
     body: JSON.stringify({
       model: config.model,
       temperature: 0.8,
-      max_tokens: 380,
+      max_tokens: 600,
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: systemPrompt },
@@ -392,7 +451,7 @@ function buildVerdictUserPrompt(request: VerdictRequest, scriptMode: JudgeScript
   const scriptInstruction =
     scriptMode === 'devanagari'
       ? 'Write ruling, punishment, and both final roasts in short natural Hindi (Devanagari).'
-      : 'Write ruling, punishment, and both final roasts in short, casual Roman Hindi / Hinglish.';
+      : 'Write ruling, punishment, and both final roasts in short, casual Roman Hinglish.';
 
   return JSON.stringify({
     caseText: request.caseText,
@@ -434,33 +493,66 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
   const requestData = parsed.data;
   const scriptMode = detectScriptMode(requestData);
-  const config = getProviderConfig();
+  const candidates = getProviderCandidates();
 
-  if (!config) {
+  if (candidates.length === 0) {
+    res.setHeader('X-Judge-Source', 'fallback');
+    res.setHeader('X-Judge-Reason', 'no_api_key');
     res.status(200).json(getMockVerdict(requestData, scriptMode));
     return;
   }
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), LLM_TIMEOUT_MS);
+  const userPrompt = buildVerdictUserPrompt(requestData, scriptMode);
+
+  // Race configured providers concurrently within the strict 4-second server timeout.
+  const raceCandidates = candidates.slice(0, 3);
+  const attemptReasons: string[] = [];
 
   try {
-    const rawModelJson = await callProviderJson(
-      config,
-      VERDICT_SYSTEM_PROMPT,
-      buildVerdictUserPrompt(requestData, scriptMode),
-      controller.signal
+    const winner = await Promise.any(
+      raceCandidates.map(async (candidate) => {
+        try {
+          const rawModelJson = await callProviderJson(
+            candidate,
+            VERDICT_SYSTEM_PROMPT,
+            userPrompt,
+            controller.signal
+          );
+          const validated = normalizeVerdictResponse(rawModelJson);
+          if (!validated) {
+            attemptReasons.push(`${candidate.provider}:invalid_json`);
+            throw new Error('invalid_model_json');
+          }
+          return { candidate, validated };
+        } catch (err) {
+          const reason =
+            err instanceof Error && err.name === 'AbortError'
+              ? 'timeout'
+              : err instanceof Error
+                ? err.message.replace(/[^a-zA-Z0-9_ :-]/g, '').slice(0, 32)
+                : 'error';
+          attemptReasons.push(`${candidate.provider}:${reason}`);
+          throw err;
+        }
+      })
     );
-    const validated = normalizeVerdictResponse(rawModelJson);
-    if (validated) {
-      res.status(200).json(validated);
-      return;
-    }
+
+    controller.abort();
+    res.setHeader('X-Judge-Source', 'live');
+    res.setHeader('X-Judge-Provider', winner.candidate.provider);
+    res.setHeader('X-Judge-Model', winner.candidate.model);
+    res.status(200).json(winner.validated);
+    return;
   } catch {
-    // Provider error, timeout, or invalid JSON -> safe deterministic fallback with HTTP 200
+    res.setHeader('X-Judge-Source', 'fallback');
+    res.setHeader(
+      'X-Judge-Reason',
+      (attemptReasons.join('|') || 'timeout').slice(0, 96)
+    );
+    res.status(200).json(getMockVerdict(requestData, scriptMode));
   } finally {
     clearTimeout(timeoutId);
   }
-
-  res.status(200).json(getMockVerdict(requestData, scriptMode));
 }
