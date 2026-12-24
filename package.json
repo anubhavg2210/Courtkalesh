@@ -8,7 +8,8 @@
     "dev:netlify": "netlify dev",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test:judge": "node scripts/test-judge.mjs"
+    "test:judge": "node scripts/test-judge.mjs",
+    "test:realtime": "node scripts/test-realtime.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
