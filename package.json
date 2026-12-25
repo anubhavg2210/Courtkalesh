@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.mjs",
+    "start": "node backend/dev-server.mjs",
     "dev:frontend": "vite --config frontend/vite.config.ts",
     "dev:backend": "node backend/dev-server.mjs",
     "build": "tsc -b && vite build --config frontend/vite.config.ts",

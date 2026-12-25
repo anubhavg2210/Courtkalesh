@@ -23,7 +23,7 @@ Courtkalesh/
 │   │   ├── _providers.ts       # Groq, Gemini (primary+fallback), Cerebras, OpenRouter failover
 │   │   ├── roast.ts            # POST /api/judge/roast
 │   │   └── verdict.ts          # POST /api/judge/verdict
-│   ├── dev-server.mjs          # Local Node HTTP server (:3001) loading root .env
+│   ├── dev-server.mjs          # Node server for the built web app and API
 │   └── tsconfig.json
 ├── shared/                     # Shared TypeScript contracts & deterministic fallback judge
 │   ├── mockJudge.ts
@@ -39,6 +39,7 @@ Courtkalesh/
 │   └── test-realtime.mjs
 ├── .env.example
 ├── package.json
+├── render.yaml                 # Render Web Service blueprint (repository root)
 ├── tsconfig.json
 └── vercel.json
 ```
@@ -59,3 +60,15 @@ Courtkalesh/
    npm run build
    npm test
    ```
+
+## Render Deployment
+
+The repository root is the single Render service root. Keep Render's **Root Directory** empty; `backend/` is a source folder, not a separate npm project. The root `render.yaml` configures a Node web service with these commands:
+
+```text
+Build: npm install && npm run build
+Start: npm start
+Health check: /api/health
+```
+
+`npm start` serves both the built frontend and `/api/judge/*` from one origin and listens on Render's `PORT`. Add provider secrets such as `GEMINI_API_KEY` in Render's Environment settings; do not commit `.env` files. For Supabase realtime, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` there as build-time environment variables.
