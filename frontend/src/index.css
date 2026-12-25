@@ -1,21 +1,39 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Noto Sans Devanagari", "Space Grotesk", system-ui, sans-serif;
+  --font-sans: "Space Grotesk", "Noto Sans Devanagari", system-ui, sans-serif;
   --font-display: "Baloo 2", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-editorial: "Space Grotesk", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
   html,
   body {
     overflow-x: hidden;
-    background-color: #120718;
-    color: #fff6e5;
+    background-color: #0a080d;
+    color: #f8f5f0;
     font-family: var(--font-sans);
   }
 }
 
-/* Bold arcade poster backdrop inspired by desi street-fighter parodies */
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-editorial {
+  font-family: var(--font-editorial);
+}
+
+.font-mono-label {
+  font-family: var(--font-mono);
+}
+
+/* Bold arcade backdrop preserved for interactive courtroom screens */
 .kalesh-bg {
   background-color: #120718;
   background-image:
@@ -31,12 +49,291 @@
     );
 }
 
-.font-display {
-  font-family: var(--font-display);
+/* Underground courtroom comic landing page backdrop */
+.landing-surface {
+  background-color: #0a080d;
+  background-image:
+    radial-gradient(circle at 75% 18%, rgba(255, 63, 145, 0.14), transparent 34%),
+    radial-gradient(circle at 18% 22%, rgba(255, 216, 77, 0.08), transparent 32%),
+    radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: auto, auto, 22px 22px;
+}
+
+.paper-card {
+  background-color: #f3e8d2;
+  background-image:
+    radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.45), transparent 55%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(10, 8, 13, 0.02) 0px,
+      rgba(10, 8, 13, 0.02) 1px,
+      transparent 1px,
+      transparent 22px
+    );
+  color: #16111c;
+}
+
+.brush-highlight {
+  position: relative;
+  display: inline-block;
+  z-index: 1;
+}
+
+.brush-highlight::before {
+  content: "";
+  position: absolute;
+  inset: 4% -3% 2% -2%;
+  z-index: -1;
+  background: #ffd84d;
+  transform: rotate(-1.2deg) skewX(-6deg);
+  clip-path: polygon(1% 8%, 99% 0%, 97% 92%, 3% 100%, 0% 45%);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45);
+}
+
+/* Hero Staggered Entrance Sequence */
+@keyframes heroFadeDown {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes heroFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes heroClipLine {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 100% 0);
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 -12% 0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes heroJudgeEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(44px, 12px, 0) scale(0.92) rotate(3deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(-4px, -2px, 0) scale(1.01) rotate(-0.8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes gavelFlash {
+  0% {
+    opacity: 0;
+    transform: scale(0.45) rotate(-18deg);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.16) rotate(4deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35) rotate(8deg);
+  }
+}
+
+@keyframes judgeIdleFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0) rotate(-0.6deg);
+  }
+}
+
+@keyframes floatScrap {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-4deg);
+  }
+  50% {
+    transform: translate3d(6px, -10px, 0) rotate(5deg);
+  }
+}
+
+@keyframes spotlightDrift {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 0.98;
+    transform: translate3d(-12px, 8px, 0) scale(1.04);
+  }
+}
+
+@keyframes tickerMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.anim-hero-nav {
+  animation: heroFadeDown 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-hero-badge {
+  animation: heroFadeUp 420ms cubic-bezier(0.22, 1, 0.36, 1) 70ms both;
+}
+
+.anim-hero-line-1 {
+  animation: heroClipLine 520ms cubic-bezier(0.22, 1, 0.36, 1) 130ms both;
+}
+
+.anim-hero-line-2 {
+  animation: heroClipLine 520ms cubic-bezier(0.22, 1, 0.36, 1) 230ms both;
+}
+
+.anim-hero-line-3 {
+  animation: heroClipLine 540ms cubic-bezier(0.22, 1, 0.36, 1) 330ms both;
+}
+
+.anim-hero-copy {
+  animation: heroFadeUp 480ms cubic-bezier(0.22, 1, 0.36, 1) 420ms both;
+}
+
+.anim-hero-cta {
+  animation: heroFadeUp 480ms cubic-bezier(0.22, 1, 0.36, 1) 500ms both;
+}
+
+.anim-hero-meta {
+  animation: heroFadeUp 460ms cubic-bezier(0.22, 1, 0.36, 1) 600ms both;
+}
+
+.anim-hero-judge {
+  animation:
+    heroJudgeEnter 680ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both,
+    judgeIdleFloat 5.5s ease-in-out 1.1s infinite;
+}
+
+.anim-gavel-flash {
+  animation: gavelFlash 760ms cubic-bezier(0.16, 1, 0.3, 1) 540ms both;
+}
+
+.anim-float-scrap {
+  animation: floatScrap 6.5s ease-in-out infinite;
+}
+
+.anim-spotlight {
+  animation: spotlightDrift 9s ease-in-out infinite;
+}
+
+.ticker-track {
+  display: flex;
+  width: max-content;
+  animation: tickerMarquee 26s linear infinite;
+  will-change: transform;
+}
+
+.ticker-wrapper:hover .ticker-track {
+  animation-play-state: paused;
+}
+
+/* Scroll-triggered Reveal System */
+[data-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  transition:
+    opacity 580ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 580ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+[data-reveal="mask"] {
+  opacity: 0;
+  clip-path: inset(0 0 100% 0);
+  transform: translate3d(0, 14px, 0);
+  transition:
+    opacity 600ms cubic-bezier(0.22, 1, 0.36, 1),
+    clip-path 600ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+[data-reveal="paper"] {
+  opacity: 0;
+  transform: translate3d(32px, 24px, 0) rotate(2deg);
+  transition:
+    opacity 640ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 640ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+[data-reveal].is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) rotate(0deg);
+}
+
+[data-reveal="mask"].is-visible {
+  opacity: 1;
+  clip-path: inset(0 0 -12% 0);
+  transform: translate3d(0, 0, 0);
+}
+
+[data-reveal="paper"].is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) rotate(0.8deg);
+}
+
+.brush-underline {
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1) 180ms;
+}
+
+.is-visible .brush-underline,
+.brush-underline.is-visible {
+  transform: scaleX(1);
+}
+
+.stamp-impact {
+  opacity: 0;
+  transform: scale(1.8) rotate(-18deg);
+  transition:
+    opacity 360ms ease-out 260ms,
+    transform 460ms cubic-bezier(0.2, 1.35, 0.4, 1) 260ms;
+}
+
+.is-visible .stamp-impact {
+  opacity: 1;
+  transform: scale(1) rotate(-8deg);
 }
 
 /* Respect reduced-motion preference globally */
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {
@@ -44,5 +341,19 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .ticker-track {
+    animation: none !important;
+  }
+
+  [data-reveal],
+  [data-reveal="mask"],
+  [data-reveal="paper"],
+  .brush-underline,
+  .stamp-impact {
+    opacity: 1 !important;
+    clip-path: none !important;
+    transform: none !important;
   }
 }

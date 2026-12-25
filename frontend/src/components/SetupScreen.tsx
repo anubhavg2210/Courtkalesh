@@ -27,6 +27,7 @@ interface SetupScreenProps {
   realtimeStatus?: RealtimeChannelStatus;
   realtimeError?: string | null;
   initialJoinCode?: string;
+  initialCaseText?: string | null;
   createdLobby?: RoomLobbyInfo | null;
   partnerConnected?: boolean;
   partnerName?: string;
@@ -52,6 +53,7 @@ export function SetupScreen({
   realtimeStatus = 'disabled',
   realtimeError = null,
   initialJoinCode = '',
+  initialCaseText = null,
   createdLobby = null,
   partnerConnected = false,
   partnerName,
@@ -71,7 +73,8 @@ export function SetupScreen({
   const [player1Name, setPlayer1Name] = useState(defaults.player1);
   const [player2Name, setPlayer2Name] = useState(defaults.player2);
   const [caseText, setCaseText] = useState(
-    scriptMode === 'roman' ? SAMPLE_CASES[2].textRoman : SAMPLE_CASES[2].textHi
+    initialCaseText?.trim() ||
+      (scriptMode === 'roman' ? SAMPLE_CASES[2].textRoman : SAMPLE_CASES[2].textHi)
   );
   const [playMode, setPlayMode] = useState<'local' | 'online'>(
     createdLobby || hasInitialInvite ? 'online' : 'local'
@@ -85,6 +88,12 @@ export function SetupScreen({
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialCaseText?.trim()) {
+      setCaseText(initialCaseText.trim());
+    }
+  }, [initialCaseText]);
 
   useEffect(() => {
     if (createdLobby) {

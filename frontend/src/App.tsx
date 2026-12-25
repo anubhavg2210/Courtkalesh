@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Scale, Languages } from 'lucide-react';
+import { Scale, Languages, ArrowLeft } from 'lucide-react';
 import type {
   PlayerSlot,
   ReactionKey,
@@ -20,6 +20,7 @@ import {
 import {
   generateJoinCode,
   isRealtimeConfigured,
+  isValidJoinCode,
   joinRoomChannel,
   normalizeJoinCode,
   type PresenceParticipant,
@@ -34,6 +35,7 @@ import {
 import { SetupScreen } from './components/SetupScreen';
 import { Courtroom } from './components/Courtroom';
 import { VerdictCard } from './components/VerdictCard';
+import { LandingPage } from './components/landing/LandingPage';
 
 function makeLocalId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -95,6 +97,12 @@ function buildVerdictVoiceSpeech(
 }
 
 export default function App() {
+  const initialJoinCode = getInitialRoomCodeFromUrl();
+  const [showLanding, setShowLanding] = useState<boolean>(
+    () => !isValidJoinCode(initialJoinCode)
+  );
+  const [prefilledCaseText, setPrefilledCaseText] = useState<string | null>(null);
+
   const [scriptMode, setScriptMode] = useState<ScriptMode>('roman');
   const [room, setRoom] = useState<Room | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -154,7 +162,14 @@ export default function App() {
   const copy = getCopy(scriptMode);
   const ttsSupported = isSpeechSynthesisSupported();
   const realtimeAvailable = isRealtimeConfigured();
-  const initialJoinCode = getInitialRoomCodeFromUrl();
+
+  const handleEnterGame = (prefill?: string) => {
+    setPrefilledCaseText(prefill ?? null);
+    setShowLanding(false);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
   const teardownChannel = () => {
     channelSubscribedRef.current = false;
@@ -702,27 +717,44 @@ export default function App() {
 
   const currentStatus = room?.status ?? 'setup';
 
+  if (showLanding && currentStatus === 'setup' && !createdLobby && !waitingForCode) {
+    return <LandingPage onStartCase={handleEnterGame} />;
+  }
+
   return (
     <div className="kalesh-bg min-h-screen w-full overflow-x-hidden flex flex-col">
       {/* Top Arcade Brand Bar */}
       <header className="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-3 pb-2 flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={handleResetToSetup}
-          className="inline-flex items-center gap-2.5 text-left group cursor-pointer"
-        >
-          <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl border-[3px] border-[#0b0410] bg-[#ffd21f] text-[#120718] shadow-[3px_3px_0_#0b0410] group-hover:-rotate-3 transition">
-            <Scale className="w-5 h-5" />
-          </span>
-          <span className="leading-tight">
-            <span className="block font-display text-lg sm:text-xl font-extrabold text-[#fff6e5] tracking-tight">
-              {copy.brand}
+        <div className="flex items-center gap-2.5">
+          {currentStatus === 'setup' && !createdLobby && !waitingForCode && (
+            <button
+              type="button"
+              onClick={() => setShowLanding(true)}
+              className="inline-flex items-center gap-1 rounded-xl border-2 border-[#0b0410] bg-[#1e0d28] px-2.5 py-2 text-xs font-extrabold text-[#f0e2fa] hover:border-[#FFD84D] hover:text-[#FFD84D] shadow-[2px_2px_0_#0b0410] cursor-pointer"
+              title="Back to landing page"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Home</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleResetToSetup}
+            className="inline-flex items-center gap-2.5 text-left group cursor-pointer"
+          >
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl border-[3px] border-[#0b0410] bg-[#ffd21f] text-[#120718] shadow-[3px_3px_0_#0b0410] group-hover:-rotate-3 transition">
+              <Scale className="w-5 h-5" />
             </span>
-            <span className="hidden sm:block text-[11px] font-semibold text-[#c7b3d6]">
-              {copy.tagline}
+            <span className="leading-tight">
+              <span className="block font-display text-lg sm:text-xl font-extrabold text-[#fff6e5] tracking-tight">
+                {copy.brand}
+              </span>
+              <span className="hidden sm:block text-[11px] font-semibold text-[#c7b3d6]">
+                {copy.tagline}
+              </span>
             </span>
-          </span>
-        </button>
+          </button>
+        </div>
 
         {/* Roman Hinglish (default) / Devanagari Toggle */}
         <div className="inline-flex items-center rounded-xl border-2 border-[#0b0410] bg-[#1e0d28] p-0.5 shadow-[3px_3px_0_#0b0410]">
@@ -762,6 +794,7 @@ export default function App() {
             realtimeStatus={realtimeStatus}
             realtimeError={realtimeError}
             initialJoinCode={initialJoinCode}
+            initialCaseText={prefilledCaseText}
             createdLobby={createdLobby}
             partnerConnected={partnerConnected}
             partnerName={partnerParticipant?.displayName}
