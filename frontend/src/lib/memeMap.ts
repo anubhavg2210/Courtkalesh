@@ -6,6 +6,7 @@ export interface MemeAudioClip {
   path: string;
   label: string;
   volume: number;
+  maxDurationMs?: number;
 }
 
 export interface MemeAssetSpec {
@@ -16,6 +17,7 @@ export interface MemeAssetSpec {
   audioFilename: string;
   audioTitle: string;
   alternateAudio?: MemeAudioClip[];
+  maxAudioDurationMs?: number;
   labelHi: string;
   labelRoman: string;
   captionHi: string;
@@ -69,6 +71,7 @@ export const MEME_MAP: Record<ReactionKey, MemeAssetSpec> = {
     audioPath: memeUrl('memekosh.com_kya-bak-rahe-ho.mp3'),
     audioFilename: 'memekosh.com_kya-bak-rahe-ho.mp3',
     audioTitle: 'Yeh kya bak rahe ho?',
+    maxAudioDurationMs: 15000,
     alternateAudio: [
       {
         filename: 'fahhh_KcgAXfs.mp3',
@@ -132,14 +135,6 @@ export const MEME_MAP: Record<ReactionKey, MemeAssetSpec> = {
     audioPath: memeUrl('memekosh.com_itni-khushi.mp3'),
     audioFilename: 'memekosh.com_itni-khushi.mp3',
     audioTitle: 'Itni khushi mujhe aaj tak nahi hui',
-    alternateAudio: [
-      {
-        filename: 'udta-hi-firu-ft-modi.mp3',
-        path: memeUrl('udta-hi-firu-ft-modi.mp3'),
-        label: 'Udta hi phiru',
-        volume: 0.68,
-      },
-    ],
     labelHi: 'जीत का जश्न',
     labelRoman: 'Verdict Win',
     captionHi: 'आज के लिए घर में न्याय ज़िंदा है।',
@@ -320,6 +315,7 @@ export function playMemeAudio(
   muted: boolean,
   onUnavailable?: () => void,
   onEnded?: () => void,
+  maxDurationMs = MAX_CLIP_WAIT_MS,
 ): void {
   activeAudioGeneration += 1;
   const gen = activeAudioGeneration;
@@ -352,7 +348,7 @@ export function playMemeAudio(
       if (gen !== activeAudioGeneration) return;
       audio.pause();
       finish();
-    }, MAX_CLIP_WAIT_MS);
+    }, Math.max(100, maxDurationMs));
 
     audio.addEventListener('ended', finish, { once: true });
     audio.addEventListener(

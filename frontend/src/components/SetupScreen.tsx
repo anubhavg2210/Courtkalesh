@@ -43,7 +43,6 @@ interface SetupScreenProps {
   }) => void;
   onJoinOnlineRoom: (joinCode: string, guestName?: string) => void;
   onCancelJoin: () => void;
-  missingAssetCount: number;
 }
 
 export function SetupScreen({
@@ -64,7 +63,6 @@ export function SetupScreen({
   onStart,
   onJoinOnlineRoom,
   onCancelJoin,
-  missingAssetCount,
 }: SetupScreenProps) {
   const defaults = DEFAULT_PLAYER_NAMES[scriptMode];
   const normalizedInitialCode = normalizeJoinCode(initialJoinCode);
@@ -665,14 +663,6 @@ export function SetupScreen({
           </span>
         </button>
 
-        {/* Subtle media readiness pill */}
-        {missingAssetCount > 0 && (
-          <p className="text-center text-[11px] font-semibold text-[#c7b3d6]">
-            {scriptMode === 'roman'
-              ? `Real meme audio loaded! Visuals/gavel pending: ${missingAssetCount}/15 files missing in frontend/public/memes/.`
-              : `असली मीम ऑडियो तैयार है! अभी frontend/public/memes/ में ${missingAssetCount}/15 विज़ुअल/गैवल फ़ाइलें बाकी हैं।`}
-          </p>
-        )}
       </form>
     </section>
   );

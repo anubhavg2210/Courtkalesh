@@ -17,11 +17,12 @@ import {
   Lock,
   MessageCircleQuestion,
 } from 'lucide-react';
-import type { PlayerRoast, PlayerSlot, ReactionKey, Room, Turn } from '../../../shared/types';
+import type { JudgeSource, PlayerRoast, PlayerSlot, ReactionKey, Room, Turn } from '../../../shared/types';
 import type { MemeAvailabilityReport } from '../lib/memeMap';
 import type { AppCopy, ScriptMode } from '../lib/copy';
 import { MemeOverlay } from './MemeOverlay';
 import { TurnInput } from './TurnInput';
+import { JudgeStatusLight } from './JudgeStatusLight';
 
 const MAX_DEBATE_TURNS = 6;
 
@@ -34,7 +35,7 @@ interface CourtroomProps {
   activeReaction: ReactionKey;
   reactionTriggerId: number;
   activeJudgeLine: string;
-  usedFallbackLast: boolean;
+  judgeSource: JudgeSource | null;
   muted: boolean;
   ttsEnabled: boolean;
   ttsSupported: boolean;
@@ -66,7 +67,7 @@ export function Courtroom({
   activeReaction,
   reactionTriggerId,
   activeJudgeLine,
-  usedFallbackLast,
+  judgeSource,
   muted,
   ttsEnabled,
   ttsSupported,
@@ -171,11 +172,7 @@ export function Courtroom({
               <span className="inline-block rounded-md border border-[#0b0410] bg-[#ffd21f] px-2 py-0.5 text-[11px] font-extrabold text-[#120718]">
                 {copy.court.roundProgress(progressStep)}
               </span>
-              {usedFallbackLast && (
-                <span className="inline-block rounded-md border border-[#3a1d4c] bg-[#120718] px-2 py-0.5 text-[10px] font-bold text-[#c7b3d6]">
-                  {copy.court.fallbackBadge}
-                </span>
-              )}
+              <JudgeStatusLight source={judgeSource} />
               {sessionMode === 'online' && (
                 <>
                   <button

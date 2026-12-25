@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AlertTriangle,
   Film,
   Volume2,
   RotateCw,
-  ChevronDown,
-  ChevronUp,
   Play,
   Disc3,
 } from 'lucide-react';
@@ -52,6 +49,7 @@ function getAvailableClips(
       path: spec.audioPath,
       label: spec.audioTitle,
       volume: spec.volume,
+      maxDurationMs: spec.maxAudioDurationMs,
     },
     ...(spec.alternateAudio ?? []),
   ].filter((clip) => assetReport?.available[clip.filename] !== false);
@@ -80,7 +78,6 @@ export function MemeOverlay({
 
   const [visualFailed, setVisualFailed] = useState(false);
   const [audioFailed, setAudioFailed] = useState(false);
-  const [showAllMissing, setShowAllMissing] = useState(false);
   const [lastPlayedTitle, setLastPlayedTitle] = useState(spec.audioTitle);
 
   const onSpeechReadyRef = useRef(onSpeechReady);
@@ -139,6 +136,7 @@ export function MemeOverlay({
         muted,
         () => setAudioFailed(true),
         notifySpeechReady,
+        triggerClip!.maxDurationMs,
       );
       return;
     }
@@ -156,15 +154,18 @@ export function MemeOverlay({
     triggerClip?.volume,
   ]);
 
-  const activeMissingFiles: string[] = [];
-  if (isVisualMissing) activeMissingFiles.push(spec.visualFilename);
-  if (isAudioMissing) activeMissingFiles.push(spec.audioFilename);
-
   const handlePlayPrimary = () => {
     if (muted || isAudioMissing) return;
     if (!triggerClip) return;
     setLastPlayedTitle(triggerClip.label);
-    playMemeAudio(triggerClip.path, triggerClip.volume, muted, () => setAudioFailed(true));
+    playMemeAudio(
+      triggerClip.path,
+      triggerClip.volume,
+      muted,
+      () => setAudioFailed(true),
+      undefined,
+      triggerClip.maxDurationMs,
+    );
   };
 
   const handlePlayAlternate = (path: string, volume: number, title: string) => {
@@ -172,9 +173,6 @@ export function MemeOverlay({
     setLastPlayedTitle(title);
     playMemeAudio(path, volume, muted);
   };
-
-  const totalMissingCount = assetReport?.missing.length ?? 0;
-  const totalRequiredCount = assetReport?.totalRequired ?? 15;
 
   return (
     <div
@@ -189,9 +187,6 @@ export function MemeOverlay({
           <span className="inline-block rounded-md border border-[#0b0410] bg-[#ffd21f] px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-[#120718] truncate">
             {label}
           </span>
-          <code className="hidden sm:inline text-[10px] text-[#c7b3d6] bg-[#120718] px-1.5 py-0.5 rounded border border-[#3a1d4c]">
-            {reactionKey}
-          </code>
         </div>
 
         {!isAudioMissing && !muted && !isJudgeSpeaking && (
@@ -221,9 +216,6 @@ export function MemeOverlay({
               <div className="min-w-0">
                 <p className="text-[11px] font-extrabold text-[#fff6e5] truncate">
                   {lastPlayedTitle}
-                </p>
-                <p className="text-[10px] text-[#7dd8e8] truncate">
-                  frontend/public/memes/{triggerClip?.filename ?? spec.audioFilename}
                 </p>
               </div>
             </div>
@@ -262,7 +254,7 @@ export function MemeOverlay({
       )}
 
       {/* Actual meme visual frame — never substitutes emoji or fake art */}
-      {!isVisualMissing ? (
+      {!isVisualMissing && (
         <div className="relative rounded-xl border-2 border-[#0b0410] bg-[#120718] overflow-hidden">
           <img
             src={spec.visualPath}
@@ -275,66 +267,6 @@ export function MemeOverlay({
               <div className="h-full w-1/2 bg-[#ffd21f] animate-pulse" />
             </div>
           )}
-        </div>
-      ) : (
-        <div className="rounded-xl border-2 border-dashed border-[#ff9f1c]/70 bg-[#14081c] p-2.5 text-left">
-          <div className="flex items-start gap-2">
-            <div className="rounded-lg border border-[#ff9f1c]/60 bg-[#ff9f1c]/15 p-1 shrink-0">
-              <AlertTriangle className="w-3.5 h-3.5 text-[#ff9f1c]" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-extrabold text-[#ffd21f]">
-                {copy.court.missingAssetsTitle}
-              </p>
-              <div className="mt-1.5 flex flex-wrap gap-1">
-                {activeMissingFiles.map((file) => (
-                  <code
-                    key={file}
-                    className="rounded-md border border-[#ff2e88]/60 bg-[#ff2e88]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#ff8fbc]"
-                  >
-                    frontend/public/memes/{file}
-                  </code>
-                ))}
-              </div>
-              {totalMissingCount > activeMissingFiles.length && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllMissing((prev) => !prev)}
-                  className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-[#22e6ff] hover:underline cursor-pointer"
-                >
-                  {showAllMissing ? (
-                    <ChevronUp className="w-3 h-3" />
-                  ) : (
-                    <ChevronDown className="w-3 h-3" />
-                  )}
-                  {totalMissingCount} / {totalRequiredCount} missing files
-                </button>
-              )}
-              {showAllMissing && assetReport && (
-                <div className="mt-1.5 flex flex-wrap gap-1 pt-1.5 border-t border-[#3a1d4c]">
-                  {assetReport.missing.map((file) => (
-                    <code
-                      key={file}
-                      className="rounded bg-[#0f0514] px-1.5 py-0.5 text-[10px] text-[#d8c6e6] border border-[#3a1d4c]"
-                    >
-                      {file}
-                    </code>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* If visual exists but audio is missing, still report audio filename explicitly */}
-      {!isVisualMissing && isAudioMissing && (
-        <div className="mt-2 flex items-center gap-1.5 rounded-lg border border-[#ff9f1c]/50 bg-[#ff9f1c]/10 px-2 py-1 text-[11px] text-[#ffd89b]">
-          <Volume2 className="w-3.5 h-3.5 shrink-0 text-[#ff9f1c]" />
-          <span className="truncate">
-            {copy.court.missingAudio}:{' '}
-            {spec.audioFilename}
-          </span>
         </div>
       )}
 

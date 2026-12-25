@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Scale, Languages, ArrowLeft } from 'lucide-react';
 import type {
   PlayerSlot,
+  JudgeSource,
   ReactionKey,
   RealtimeEvent,
   Room,
@@ -94,7 +95,7 @@ export default function App() {
   const [activeReaction, setActiveReaction] = useState<ReactionKey>('court_open');
   const [reactionTriggerId, setReactionTriggerId] = useState(0);
   const [activeJudgeLine, setActiveJudgeLine] = useState('');
-  const [usedFallbackLast, setUsedFallbackLast] = useState(false);
+  const [judgeSource, setJudgeSource] = useState<JudgeSource | null>(null);
 
   const [muted, setMuted] = useState(false);
   // Voice model enabled by default so Judge speaks roasts and cross-exam prompts aloud after meme clips end
@@ -247,7 +248,7 @@ export default function App() {
     setWaitingForCode(null);
     setIsBuffering(false);
     setIsListening(false);
-    setUsedFallbackLast(false);
+    setJudgeSource(null);
     setActiveJudgeLine('');
   };
 
@@ -292,7 +293,9 @@ export default function App() {
       scriptModeRef.current,
     );
     verdictRef.current = finalVerdict;
-    setUsedFallbackLast(usedFallback);
+    const verdictSource: JudgeSource = usedFallback ? 'fallback' : 'live';
+    setJudgeSource(verdictSource);
+    finalVerdict.judgeSource = verdictSource;
     setVerdict(finalVerdict);
     setRoom((prev) => (prev ? { ...prev, status: 'verdict' } : prev));
     setIsBuffering(false);
@@ -322,7 +325,7 @@ export default function App() {
         setVerdict(null);
         setIsBuffering(false);
         setIsListening(false);
-        setUsedFallbackLast(false);
+        setJudgeSource(null);
         triggerReaction(
           'court_open',
           '',
@@ -334,6 +337,7 @@ export default function App() {
 
     if (event.type === 'TURN_SUBMITTED') {
       const incomingTurn = event.payload;
+      setJudgeSource(incomingTurn.judgeSource ?? null);
       const alreadyExists = turnsRef.current.some(
         (t) => t.player === incomingTurn.player && t.submittedAt === incomingTurn.submittedAt
       );
@@ -385,6 +389,7 @@ export default function App() {
 
     if (event.type === 'VERDICT_READY') {
       const incomingVerdict = event.payload;
+      setJudgeSource(incomingVerdict.judgeSource ?? null);
       if (roomRef.current) {
         pendingVerdictSpeechRef.current = buildVerdictVoiceSpeech(
           incomingVerdict,
@@ -542,7 +547,7 @@ export default function App() {
     setWaitingLobbyInfo(null);
     setIsBuffering(false);
     setIsListening(false);
-    setUsedFallbackLast(false);
+    setJudgeSource(null);
     setRoom(newRoom);
     triggerReaction('court_open', '', buildCourtOpenSpeech(newRoom, scriptMode));
 
@@ -627,6 +632,7 @@ export default function App() {
       judgeLine: data.judgeLine,
       handoffPrompt: data.handoffPrompt,
       reactionKey: data.reactionKey,
+      judgeSource: usedFallback ? 'fallback' : 'live',
     };
 
     const updatedTurns = [...turns, newTurn];
@@ -634,7 +640,7 @@ export default function App() {
 
     turnsRef.current = updatedTurns;
     setTurns(updatedTurns);
-    setUsedFallbackLast(usedFallback);
+    setJudgeSource(usedFallback ? 'fallback' : 'live');
     setIsBuffering(false);
     setRoom((prev) =>
       prev
@@ -685,7 +691,7 @@ export default function App() {
     setVerdict(null);
     setIsBuffering(false);
     setIsListening(false);
-    setUsedFallbackLast(false);
+    setJudgeSource(null);
     const replayedRoom: Room = {
       ...room,
       id: makeLocalId('room'),
@@ -807,7 +813,6 @@ export default function App() {
             onStart={handleStartCourt}
             onJoinOnlineRoom={handleJoinOnlineRoom}
             onCancelJoin={handleCancelJoin}
-            missingAssetCount={assetReport?.missing.length ?? 0}
           />
         )}
 
@@ -821,7 +826,7 @@ export default function App() {
             activeReaction={activeReaction}
             reactionTriggerId={reactionTriggerId}
             activeJudgeLine={activeJudgeLine}
-            usedFallbackLast={usedFallbackLast}
+            judgeSource={judgeSource}
             muted={muted}
             ttsEnabled={ttsEnabled}
             ttsSupported={ttsSupported}
@@ -851,7 +856,7 @@ export default function App() {
             scriptMode={scriptMode}
             copy={copy}
             assetReport={assetReport}
-            usedFallbackLast={usedFallbackLast}
+            judgeSource={judgeSource}
             canReplay={sessionMode === 'local' || localSlot === 'player1'}
             sessionMode={sessionMode}
             localSlot={localSlot}

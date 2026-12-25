@@ -12,10 +12,11 @@ import {
   VolumeX,
   Lock,
 } from 'lucide-react';
-import type { PlayerSlot, ReactionKey, Room, Verdict } from '../../../shared/types';
+import type { JudgeSource, PlayerSlot, ReactionKey, Room, Verdict } from '../../../shared/types';
 import type { MemeAvailabilityReport } from '../lib/memeMap';
 import type { AppCopy, ScriptMode } from '../lib/copy';
 import { MemeOverlay } from './MemeOverlay';
+import { JudgeStatusLight } from './JudgeStatusLight';
 
 interface VerdictCardProps {
   room: Room;
@@ -24,7 +25,7 @@ interface VerdictCardProps {
   scriptMode: ScriptMode;
   copy: AppCopy;
   assetReport: MemeAvailabilityReport | null;
-  usedFallbackLast: boolean;
+  judgeSource: JudgeSource | null;
   canReplay?: boolean;
   sessionMode?: 'local' | 'online';
   localSlot?: PlayerSlot | null;
@@ -42,7 +43,7 @@ export function VerdictCard({
   scriptMode,
   copy,
   assetReport,
-  usedFallbackLast,
+  judgeSource,
   canReplay = true,
   sessionMode = 'local',
   localSlot = null,
@@ -111,11 +112,7 @@ export function VerdictCard({
               <Gavel className="w-3.5 h-3.5" />
               {copy.verdict.badge}
             </span>
-            {usedFallbackLast && (
-              <span className="inline-block rounded-md border border-[#3a1d4c] bg-[#120718] px-2 py-0.5 text-[10px] font-bold text-[#c7b3d6]">
-                {copy.court.fallbackBadge}
-              </span>
-            )}
+            <JudgeStatusLight source={judgeSource} />
           </div>
 
           <button
