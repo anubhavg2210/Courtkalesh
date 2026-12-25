@@ -57,10 +57,11 @@ export interface AppCopy {
   };
   court: {
     caseBanner: string;
-    roundProgress: (step: number, total: number) => string;
+    roundProgress: (step: number) => string;
     judgeName: string;
     judgeReady: string;
     judgeBuffering: string;
+    judgeSpeaking: string;
     judgeListening: string;
     judgeRoastDone: string;
     judgeVerdictPrep: string;
@@ -81,7 +82,11 @@ export interface AppCopy {
     emptyTranscript: string;
     timelineTitle: string;
     statementLabel: string;
-    roastSectionTitle: string;
+    privateRoastTitle: (name: string) => string;
+    privateRoastBadge: string;
+    handoffBannerTitle: string;
+    maxTurnsReached: string;
+    continueHint: string;
     verdictTrigger: string;
     waitingForHostVerdict: string;
     waitingForOpponentTurn: (name: string) => string;
@@ -176,19 +181,20 @@ const DEVANAGARI_COPY: AppCopy = {
   },
   court: {
     caseBanner: 'मुक़दमा',
-    roundProgress: (step, total) => `बयान ${step} / ${total}`,
+    roundProgress: (step) => `पॉइंट #${step}`,
     judgeName: 'जज कलेश',
     judgeReady: 'गवाह तैयार है — ऑर्डर, ऑर्डर!',
     judgeBuffering: 'जज साहब चाय पीकर फ़ैसला सोच रहे हैं...',
+    judgeSpeaking: 'जज कलेश बोल रहे हैं...',
     judgeListening: 'माइक चालू है... अपनी सफ़ाई बोलो!',
-    judgeRoastDone: 'दोनों को रोस्ट मिल गया — अगली बारी!',
-    judgeVerdictPrep: 'दोनों के बयान हो गए — अब अंतिम फ़ैसला!',
+    judgeRoastDone: 'पॉइंट नोट हो गया — अगली बारी!',
+    judgeVerdictPrep: 'दोनों के पॉइंट आ गए — बहस जारी रखो या अंतिम फ़ैसला सुनो!',
     activeSpeaker: 'आपकी बारी',
     waitingTurn: 'इंतज़ार',
     doneTurn: 'बयान दर्ज',
     turnPrompt: (name) => `${name}, कटघरे में बोलो या लिखो:`,
     transcriptPlaceholder: (name) => `${name} का बयान यहाँ टाइप करें या माइक दबाकर बोलें...`,
-    submitTurn: 'बयान दर्ज करो',
+    submitTurn: 'पॉइंट दर्ज करो',
     submitting: 'जज सुन रहे हैं...',
     micStart: 'बोलो',
     micStop: 'रोको',
@@ -199,9 +205,13 @@ const DEVANAGARI_COPY: AppCopy = {
     charLimit: (used, max) => `${used}/${max}`,
     emptyTranscript: 'कम से कम छोटा-सा बयान तो लिखो भाई!',
     timelineTitle: 'अदालत की कार्यवाही',
-    statementLabel: 'का बयान',
-    roastSectionTitle: 'जज का डबल रोस्ट',
-    verdictTrigger: 'अंतिम फ़ैसला सुनाओ',
+    statementLabel: 'का पॉइंट',
+    privateRoastTitle: (name) => `${name} का प्राइवेट रोस्ट`,
+    privateRoastBadge: 'सिर्फ़ आपके लिए (दूसरा खिलाड़ी नहीं देख सकता)',
+    handoffBannerTitle: 'जज का अगला सवाल',
+    maxTurnsReached: 'बहस चरम पर है — अब अंतिम फ़ैसला सुनाने का वक्त आ गया!',
+    continueHint: 'या ऊपर माइक/बॉक्स से बहस जारी रखें',
+    verdictTrigger: 'विजेता व घरेलू सज़ा सुनाओ',
     waitingForHostVerdict: 'दोनों बयान दर्ज हो गए — होस्ट अंतिम फ़ैसला सुना रहे हैं...',
     waitingForOpponentTurn: (name) => `${name} कटघरे में अपना बयान लिख/बोल रहे हैं...`,
     roomCodeLabel: 'रूम',
@@ -295,19 +305,20 @@ const ROMAN_COPY: AppCopy = {
   },
   court: {
     caseBanner: 'Case',
-    roundProgress: (step, total) => `Turn ${step} / ${total}`,
+    roundProgress: (step) => `Point #${step}`,
     judgeName: 'Judge Kalesh',
     judgeReady: 'Gawah taiyaar hai — Order, Order!',
-    judgeBuffering: 'Judge sahab chai peekar faisla soch rahe hain...',
-    judgeListening: 'Mic chalu hai... apni safai bolo!',
-    judgeRoastDone: 'Dono ko roast mil gaya — agli baari!',
-    judgeVerdictPrep: 'Dono bayaan ho gaye — ab final faisla!',
+    judgeBuffering: 'Judge sahab chai peekar reply soch rahe hain...',
+    judgeSpeaking: 'Judge Kalesh bol rahe hain...',
+    judgeListening: 'Mic chalu hai... apna point bolo!',
+    judgeRoastDone: 'Point note ho gaya — ab agle player ki baari!',
+    judgeVerdictPrep: 'Bahas garm hai! Aage reply karo ya final faisla & gharelu saza suno.',
     activeSpeaker: 'Aapki baari',
     waitingTurn: 'Wait',
-    doneTurn: 'Done',
+    doneTurn: 'Noted',
     turnPrompt: (name) => `${name}, katghare mein bolo ya likho:`,
-    transcriptPlaceholder: (name) => `${name} ka bayaan yahan type karein ya mic dabakar bolein...`,
-    submitTurn: 'Bayaan submit karo',
+    transcriptPlaceholder: (name) => `${name} ka point yahan type karein ya mic dabakar bolein...`,
+    submitTurn: 'Point submit karo',
     submitting: 'Judge sun rahe hain...',
     micStart: 'Bolo',
     micStop: 'Roko',
@@ -316,11 +327,15 @@ const ROMAN_COPY: AppCopy = {
     micDenied: 'Mic permission denied — neeche type karke bayaan do.',
     micError: 'Awaaz saaf nahi aayi — phir se try karo ya type karo.',
     charLimit: (used, max) => `${used}/${max}`,
-    emptyTranscript: 'Kam se kam chhota-sa bayaan toh likho bhai!',
+    emptyTranscript: 'Kam se kam chhota-sa point toh likho bhai!',
     timelineTitle: 'Court proceedings',
-    statementLabel: 'ka bayaan',
-    roastSectionTitle: 'Judge ka double roast',
-    verdictTrigger: 'Final faisla sunao',
+    statementLabel: 'ka point',
+    privateRoastTitle: (name) => `${name}'s Private Roast`,
+    privateRoastBadge: 'Private — doosre player ko nahi dikhega',
+    handoffBannerTitle: 'Judge ka agla sawal',
+    maxTurnsReached: 'Bahas wild ho gayi — ab final winner aur gharelu saza ka time!',
+    continueHint: 'Ya upar mic/box se aage bahas continue karo',
+    verdictTrigger: 'Finalise Winner & Gharelu Saza',
     waitingForHostVerdict: 'Dono bayaan ho gaye — Host final faisla drop kar rahe hain...',
     waitingForOpponentTurn: (name) => `${name} apni safai likh/bol rahe hain...`,
     roomCodeLabel: 'Room',

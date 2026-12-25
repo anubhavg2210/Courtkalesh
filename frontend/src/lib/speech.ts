@@ -140,30 +140,82 @@ export function startHindiRecognition(
   };
 }
 
-/**
- * Optional accessibility fallback only. Never used as the primary meme reaction voice.
- */
-export function speakAccessibilityFallback(text: string, enabled: boolean): void {
-  if (!enabled || !isSpeechSynthesisSupported()) return;
+function pickBestIndianVoice(): SpeechSynthesisVoice | null {
+  if (!isSpeechSynthesisSupported()) return null;
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices.length) return null;
+  return (
+    voices.find((v) => v.lang.toLowerCase() === 'hi-in') ??
+    voices.find((v) => v.lang.toLowerCase() === 'en-in') ??
+    voices.find((v) => v.lang.toLowerCase().startsWith('hi')) ??
+    voices.find((v) => /india|hindi/i.test(v.name)) ??
+    null
+  );
+}
+
+export interface SpeakJudgeOptions {
+  enabled?: boolean;
+  muted?: boolean;
+  rate?: number;
+  onStart?: () => void;
+  onEnd?: () => void;
+}
+
+export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): void {
+  const { enabled = true, muted = false, rate = 1.03, onStart, onEnd } = options;
+  const clean = text.trim();
+  if (!enabled || muted || !clean || !isSpeechSynthesisSupported()) {
+    onEnd?.();
+    return;
+  }
+
   try {
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'hi-IN';
-    utterance.rate = 1.02;
+    const utterance = new SpeechSynthesisUtterance(clean);
+    const voice = pickBestIndianVoice();
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    } else {
+      utterance.lang = 'hi-IN';
+    }
+    utterance.rate = rate;
     utterance.pitch = 1.0;
+
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      onEnd?.();
+    };
+
+    utterance.onstart = () => onStart?.();
+    utterance.onend = finish;
+    utterance.onerror = finish;
     window.speechSynthesis.speak(utterance);
   } catch {
-    // Graceful no-op
+    onEnd?.();
   }
 }
 
-export function stopAccessibilityFallback(): void {
+/**
+ * Optional accessibility fallback wrapper around speakJudgeVoice.
+ */
+export function speakAccessibilityFallback(text: string, enabled: boolean): void {
+  speakJudgeVoice(text, { enabled });
+}
+
+export function stopJudgeVoice(): void {
   if (!isSpeechSynthesisSupported()) return;
   try {
     window.speechSynthesis.cancel();
   } catch {
     // Graceful no-op
   }
+}
+
+export function stopAccessibilityFallback(): void {
+  stopJudgeVoice();
 }
 
 const DEVANAGARI_RE = /[\u0900-\u097F]/;

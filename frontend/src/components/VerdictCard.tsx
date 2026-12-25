@@ -10,8 +10,9 @@ import {
   Sparkles,
   Volume2,
   VolumeX,
+  Lock,
 } from 'lucide-react';
-import type { ReactionKey, Room, Verdict } from '../../../shared/types';
+import type { PlayerSlot, ReactionKey, Room, Verdict } from '../../../shared/types';
 import type { MemeAvailabilityReport } from '../lib/memeMap';
 import type { AppCopy, ScriptMode } from '../lib/copy';
 import { MemeOverlay } from './MemeOverlay';
@@ -25,6 +26,9 @@ interface VerdictCardProps {
   assetReport: MemeAvailabilityReport | null;
   usedFallbackLast: boolean;
   canReplay?: boolean;
+  sessionMode?: 'local' | 'online';
+  localSlot?: PlayerSlot | null;
+  onMemeEnded?: (triggerId: number) => void;
   onToggleMute: () => void;
   onReplaySameCase: () => void;
   onNewCase: () => void;
@@ -39,6 +43,9 @@ export function VerdictCard({
   assetReport,
   usedFallbackLast,
   canReplay = true,
+  sessionMode = 'local',
+  localSlot = null,
+  onMemeEnded,
   onToggleMute,
   onReplaySameCase,
   onNewCase,
@@ -59,8 +66,9 @@ export function VerdictCard({
     `${scriptMode === 'devanagari' ? 'केस' : 'Case'}: ${room.caseText}`,
     `🏆 ${copy.verdict.winnerLabel}: ${winnerName}`,
     `🔨 ${copy.verdict.punishmentTitle} (${loserName}): ${verdict.punishment}`,
-    `• ${room.player1Name}: ${p1Roast}`,
-    `• ${room.player2Name}: ${p2Roast}`,
+    ...(sessionMode === 'online' && localSlot
+      ? [`• ${localSlot === 'player1' ? room.player1Name : room.player2Name}: ${localSlot === 'player1' ? p1Roast : p2Roast}`]
+      : [`• ${room.player1Name}: ${p1Roast}`, `• ${room.player2Name}: ${p2Roast}`]),
   ].join('\n');
 
   const handleShare = async () => {
@@ -165,6 +173,7 @@ export function VerdictCard({
             copy={copy}
             assetReport={assetReport}
             playGavel={triggerId === 1}
+            onClipEnded={onMemeEnded}
           />
         </div>
 
@@ -194,26 +203,61 @@ export function VerdictCard({
           </div>
         </div>
 
-        {/* Final Double Roast */}
+        {/* Private Roast on Online 2-phone mode; Final Roast summary in Pass & Play */}
         <div className="space-y-2">
-          <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#ffd21f]">
-            <Sparkles className="w-4 h-4" />
-            <span>{copy.verdict.finalRoastsTitle}</span>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#ffd21f]">
+              <Sparkles className="w-4 h-4" />
+              <span>
+                {sessionMode === 'online' && localSlot
+                  ? copy.court.privateRoastTitle(
+                      localSlot === 'player1' ? room.player1Name : room.player2Name
+                    )
+                  : copy.verdict.finalRoastsTitle}
+              </span>
+            </div>
+            {sessionMode === 'online' && localSlot && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#d4c2e2]">
+                <Lock className="w-3 h-3 text-[#ffd21f]" />
+                {copy.court.privateRoastBadge}
+              </span>
+            )}
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div className="rounded-2xl border-2 border-[#ff2e88] bg-[#2a1030] p-3">
-              <p className="text-xs font-extrabold text-[#ff70ae] mb-1">{room.player1Name}</p>
+          {sessionMode === 'online' && localSlot ? (
+            <div
+              className={`rounded-2xl border-2 p-3 ${
+                localSlot === 'player1'
+                  ? 'border-[#ff2e88] bg-[#2a1030]'
+                  : 'border-[#22e6ff] bg-[#102436]'
+              }`}
+            >
+              <p
+                className={`text-xs font-extrabold mb-1 ${
+                  localSlot === 'player1' ? 'text-[#ff70ae]' : 'text-[#5ceeff]'
+                }`}
+              >
+                {localSlot === 'player1' ? room.player1Name : room.player2Name}
+              </p>
               <p className="text-xs sm:text-sm font-semibold text-[#fff6e5] leading-relaxed">
-                {p1Roast}
+                {localSlot === 'player1' ? p1Roast : p2Roast}
               </p>
             </div>
-            <div className="rounded-2xl border-2 border-[#22e6ff] bg-[#102436] p-3">
-              <p className="text-xs font-extrabold text-[#5ceeff] mb-1">{room.player2Name}</p>
-              <p className="text-xs sm:text-sm font-semibold text-[#fff6e5] leading-relaxed">
-                {p2Roast}
-              </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="rounded-2xl border-2 border-[#ff2e88] bg-[#2a1030] p-3">
+                <p className="text-xs font-extrabold text-[#ff70ae] mb-1">{room.player1Name}</p>
+                <p className="text-xs sm:text-sm font-semibold text-[#fff6e5] leading-relaxed">
+                  {p1Roast}
+                </p>
+              </div>
+              <div className="rounded-2xl border-2 border-[#22e6ff] bg-[#102436] p-3">
+                <p className="text-xs font-extrabold text-[#5ceeff] mb-1">{room.player2Name}</p>
+                <p className="text-xs sm:text-sm font-semibold text-[#fff6e5] leading-relaxed">
+                  {p2Roast}
+                </p>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Share + Replay Actions */}

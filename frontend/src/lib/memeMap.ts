@@ -298,14 +298,42 @@ export function preloadMemeAssets(keys: ReactionKey[]): void {
 }
 
 let activeAudioEl: HTMLAudioElement | null = null;
+let activeAudioSafetyTimer: number | null = null;
+let activeAudioGeneration = 0;
+
+const MAX_CLIP_WAIT_MS = 4500;
+
+function clearActiveAudioTimer() {
+  if (activeAudioSafetyTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(activeAudioSafetyTimer);
+    activeAudioSafetyTimer = null;
+  }
+}
 
 export function playMemeAudio(
   path: string,
   volume: number,
   muted: boolean,
-  onUnavailable?: () => void
+  onUnavailable?: () => void,
+  onEnded?: () => void,
 ): void {
-  if (muted || typeof window === 'undefined') return;
+  activeAudioGeneration += 1;
+  const gen = activeAudioGeneration;
+  clearActiveAudioTimer();
+
+  if (muted || typeof window === 'undefined') {
+    onEnded?.();
+    return;
+  }
+
+  let finished = false;
+  const finish = () => {
+    if (finished || gen !== activeAudioGeneration) return;
+    finished = true;
+    clearActiveAudioTimer();
+    onEnded?.();
+  };
+
   try {
     if (activeAudioEl) {
       activeAudioEl.pause();
@@ -314,17 +342,33 @@ export function playMemeAudio(
     const audio = new Audio(path);
     audio.volume = Math.max(0, Math.min(1, volume));
     activeAudioEl = audio;
-    audio.addEventListener('error', () => onUnavailable?.(), { once: true });
+
+    activeAudioSafetyTimer = window.setTimeout(finish, MAX_CLIP_WAIT_MS);
+
+    audio.addEventListener('ended', finish, { once: true });
+    audio.addEventListener(
+      'error',
+      () => {
+        onUnavailable?.();
+        finish();
+      },
+      { once: true },
+    );
+
     void audio.play().catch(() => {
-      // Autoplay restriction or missing file — never block UI flow
+      // Autoplay restriction or missing file — never block UI/voice flow
       onUnavailable?.();
+      finish();
     });
   } catch {
     onUnavailable?.();
+    finish();
   }
 }
 
 export function stopMemeAudio(): void {
+  activeAudioGeneration += 1;
+  clearActiveAudioTimer();
   if (activeAudioEl) {
     try {
       activeAudioEl.pause();

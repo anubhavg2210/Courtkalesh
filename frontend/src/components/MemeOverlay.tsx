@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Film,
@@ -30,6 +30,7 @@ interface MemeOverlayProps {
   playGavel?: boolean;
   judgeLine?: string;
   compact?: boolean;
+  onClipEnded?: (triggerId: number) => void;
 }
 
 function getAvailableAlternates(
@@ -51,6 +52,7 @@ export function MemeOverlay({
   playGavel = false,
   judgeLine,
   compact = false,
+  onClipEnded,
 }: MemeOverlayProps) {
   const spec = MEME_MAP[reactionKey];
   const { label, caption } = getMemeText(spec, scriptMode);
@@ -59,6 +61,9 @@ export function MemeOverlay({
   const [audioFailed, setAudioFailed] = useState(false);
   const [showAllMissing, setShowAllMissing] = useState(false);
   const [lastPlayedTitle, setLastPlayedTitle] = useState(spec.audioTitle);
+
+  const onClipEndedRef = useRef(onClipEnded);
+  onClipEndedRef.current = onClipEnded;
 
   const reportKnowsVisual = assetReport?.available[spec.visualFilename];
   const reportKnowsAudio = assetReport?.available[spec.audioFilename];
@@ -76,7 +81,14 @@ export function MemeOverlay({
   }, [reactionKey, triggerId, spec.audioTitle]);
 
   useEffect(() => {
-    if (muted || triggerId <= 0) return;
+    if (triggerId <= 0) return;
+
+    const notifyEnded = () => onClipEndedRef.current?.(triggerId);
+
+    if (muted) {
+      const t = window.setTimeout(notifyEnded, 60);
+      return () => window.clearTimeout(t);
+    }
 
     const shouldPlayGavel = playGavel && reportKnowsGavel !== false;
     const shouldPlayClip = reportKnowsAudio !== false;
@@ -85,16 +97,33 @@ export function MemeOverlay({
       playMemeAudio(GAVEL_AUDIO.path, GAVEL_AUDIO.volume, muted);
       if (shouldPlayClip) {
         const timer = window.setTimeout(() => {
-          playMemeAudio(spec.audioPath, spec.volume, muted, () => setAudioFailed(true));
+          playMemeAudio(
+            spec.audioPath,
+            spec.volume,
+            muted,
+            () => setAudioFailed(true),
+            notifyEnded,
+          );
         }, 420);
         return () => window.clearTimeout(timer);
       }
-      return;
+      const timer = window.setTimeout(notifyEnded, 600);
+      return () => window.clearTimeout(timer);
     }
 
     if (shouldPlayClip) {
-      playMemeAudio(spec.audioPath, spec.volume, muted, () => setAudioFailed(true));
+      playMemeAudio(
+        spec.audioPath,
+        spec.volume,
+        muted,
+        () => setAudioFailed(true),
+        notifyEnded,
+      );
+      return;
     }
+
+    const timer = window.setTimeout(notifyEnded, 200);
+    return () => window.clearTimeout(timer);
   }, [
     triggerId,
     reactionKey,

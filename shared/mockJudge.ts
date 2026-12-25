@@ -267,6 +267,22 @@ function fillName(template: string, name: string): string {
   return template.replace('{name}', name);
 }
 
+export function buildDefaultHandoffPrompt(
+  request: RoastRequest,
+  mode: JudgeScriptMode = 'roman'
+): string {
+  const { playerNames, speaker, transcript } = request;
+  const listener: PlayerSlot = speaker === 'player1' ? 'player2' : 'player1';
+  const speakerName = playerNames[speaker];
+  const listenerName = playerNames[listener];
+  const cleanPoint = transcript.trim().replace(/\s+/g, ' ').slice(0, 90);
+
+  if (mode === 'devanagari') {
+    return `${speakerName} का पॉइंट नोट हो गया! ${listenerName}, ${speakerName} आपसे कह रहे हैं: "${cleanPoint}" — आपकी क्या राय है इस पर? बोलो!`;
+  }
+  return `${speakerName} ka point note ho gaya! ${listenerName}, ${speakerName} aapko yeh keh rahe hain: "${cleanPoint}" — aapki kya raai hai ispe? Bolo!`;
+}
+
 export function getMockRoast(
   request: RoastRequest,
   mode: JudgeScriptMode = 'roman'
@@ -299,6 +315,7 @@ export function getMockRoast(
   return {
     roasts,
     judgeLine: openers[seed % openers.length],
+    handoffPrompt: buildDefaultHandoffPrompt(request, mode),
     reactionKey,
   };
 }
@@ -308,8 +325,14 @@ export function getMockVerdict(
   mode: JudgeScriptMode = 'roman'
 ): VerdictResponse {
   const { caseText, playerNames, turns } = request;
-  const p1Turn = turns.find((t) => t.player === 'player1')?.transcript ?? '';
-  const p2Turn = turns.find((t) => t.player === 'player2')?.transcript ?? '';
+  const p1Turn = turns
+    .filter((t) => t.player === 'player1')
+    .map((t) => t.transcript)
+    .join(' ');
+  const p2Turn = turns
+    .filter((t) => t.player === 'player2')
+    .map((t) => t.transcript)
+    .join(' ');
 
   // Mild deterministic scoring: reward slightly clearer, non-empty reasoning with a hash tiebreak.
   const p1Score = Math.min(p1Turn.trim().length, 160) + (p1Turn.includes('?') ? 6 : 0);

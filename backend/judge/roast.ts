@@ -1,4 +1,8 @@
-import { getMockRoast, type JudgeScriptMode } from '../../shared/mockJudge';
+import {
+  buildDefaultHandoffPrompt,
+  getMockRoast,
+  type JudgeScriptMode,
+} from '../../shared/mockJudge';
 import type {
   PlayerRoast,
   PlayerSlot,
@@ -39,9 +43,10 @@ CRITICAL GROUNDING RULES:
    - If a player has NOT spoken yet, roast ONLY what is known (their name, their silent/waiting stance, or their role in the case) without pretending they made an argument or excuse.
 5. Roast weak logic and harmless roommate habits only. Never attack identity, caste, religion, appearance, body, health, sexuality, trauma, or real vulnerability.
 6. Keep each roast short and punchy (about 1 sentence / under 22 words). Keep judgeLine short too (under 18 words).
-7. Never threaten, humiliate, or create a real-world legal claim.
-8. Return strict JSON only. Do not add markdown, code fences, or extra commentary.
-9. Use only the allowed reactionKey enum: "court_open" | "poor_me" | "weak_excuse" | "contradiction" | "judge_buffering" | "verdict_win" | "verdict_lose". Prefer "poor_me", "weak_excuse", or "contradiction" for turn roasts. The frontend plays the real local meme voice mapped to that key; you do not generate or imitate voices.
+7. Also write handoffPrompt (1 conversational spoken sentence, under 28 words): tell speakerName their point is noted, tell nextSpeakerName by name what speakerName just accused/teased them about, and ask "aapki kya raai hai ispe?" so the debate continues naturally in voice.
+8. Never threaten, humiliate, or create a real-world legal claim.
+9. Return strict JSON only. Do not add markdown, code fences, or extra commentary.
+10. Use only the allowed reactionKey enum: "court_open" | "poor_me" | "weak_excuse" | "contradiction" | "judge_buffering" | "verdict_win" | "verdict_lose". Prefer "poor_me", "weak_excuse", or "contradiction" for turn roasts. The frontend plays the real local meme voice mapped to that key; you do not generate or imitate voices.
 
 Required JSON schema:
 {
@@ -50,6 +55,7 @@ Required JSON schema:
     { "player": "player2", "line": "string" }
   ],
   "judgeLine": "string",
+  "handoffPrompt": "string",
   "reactionKey": "weak_excuse"
 }`;
 
@@ -157,7 +163,11 @@ function detectScriptMode(request: RoastRequest, override?: JudgeScriptMode): Ju
   return /[\u0900-\u097F]/.test(sample) ? 'devanagari' : 'roman';
 }
 
-function normalizeRoastResponse(raw: unknown): RoastResponse | null {
+function normalizeRoastResponse(
+  raw: unknown,
+  requestData: RoastRequest,
+  scriptMode: JudgeScriptMode,
+): RoastResponse | null {
   if (!isPlainObject(raw)) return null;
   if (!Array.isArray(raw.roasts) || raw.roasts.length !== 2) return null;
 
@@ -174,13 +184,19 @@ function normalizeRoastResponse(raw: unknown): RoastResponse | null {
   const judgeLine = cleanText(raw.judgeLine, MAX_LINE_LENGTH);
   if (!p1Line || !p2Line || !judgeLine || !isSafeOutputText(judgeLine)) return null;
 
+  const rawHandoff = cleanText(raw.handoffPrompt, MAX_LINE_LENGTH);
+  const handoffPrompt =
+    rawHandoff && isSafeOutputText(rawHandoff)
+      ? rawHandoff
+      : buildDefaultHandoffPrompt(requestData, scriptMode);
+
   const reactionKey = isReactionKey(raw.reactionKey) ? raw.reactionKey : 'weak_excuse';
   const roasts: PlayerRoast[] = [
     { player: 'player1', line: p1Line },
     { player: 'player2', line: p2Line },
   ];
 
-  return { roasts, judgeLine, reactionKey };
+  return { roasts, judgeLine, handoffPrompt, reactionKey };
 }
 
 function buildRoastUserPrompt(request: RoastRequest, scriptMode: JudgeScriptMode): string {
@@ -188,6 +204,7 @@ function buildRoastUserPrompt(request: RoastRequest, scriptMode: JudgeScriptMode
   for (const turn of request.priorTurns) {
     spokenSet.add(turn.player);
   }
+  const nextSpeaker: PlayerSlot = request.speaker === 'player1' ? 'player2' : 'player1';
 
   const compactPrior = request.priorTurns.map((turn) => ({
     player: turn.player,
@@ -197,8 +214,8 @@ function buildRoastUserPrompt(request: RoastRequest, scriptMode: JudgeScriptMode
 
   const scriptInstruction =
     scriptMode === 'devanagari'
-      ? 'Write judgeLine and both roasts in short natural Hindi (Devanagari).'
-      : 'Write judgeLine and both roasts in short, casual Roman Hindi / Hinglish.';
+      ? 'Write judgeLine, handoffPrompt, and both roasts in short natural Hindi (Devanagari).'
+      : 'Write judgeLine, handoffPrompt, and both roasts in short, casual Roman Hindi / Hinglish.';
 
   return JSON.stringify({
     caseText: request.caseText,
@@ -209,6 +226,8 @@ function buildRoastUserPrompt(request: RoastRequest, scriptMode: JudgeScriptMode
     },
     speaker: request.speaker,
     speakerName: request.playerNames[request.speaker],
+    nextSpeaker,
+    nextSpeakerName: request.playerNames[nextSpeaker],
     transcript: request.transcript,
     ...(compactPrior.length > 0 ? { priorTurns: compactPrior } : {}),
     scriptInstruction,
@@ -252,8 +271,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const live = await runProviderWaterfall(
       JUDGE_SYSTEM_PROMPT,
       buildRoastUserPrompt(requestData, scriptMode),
-      normalizeRoastResponse,
-      320,
+      (parsed) => normalizeRoastResponse(parsed, requestData, scriptMode),
+      400,
     );
     if (live) {
       res.setHeader('X-Judge-Source', 'live');

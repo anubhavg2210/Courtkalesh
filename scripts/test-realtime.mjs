@@ -330,7 +330,14 @@ try {
       hostPresent.some((list) => list.some((participant) => participant.playerSlot === 'player2')),
     );
 
-    // Exchange VERDICT_READY & GAME_RESET
+    // Exchange VERDICT_REQUESTED, VERDICT_READY & GAME_RESET
+    assert.equal(
+      await broadcastRealtimeEvent(guestChannel, {
+        type: 'VERDICT_REQUESTED',
+        payload: { requestedBy: 'player2' },
+      }),
+      true,
+    );
     assert.equal(
       await broadcastRealtimeEvent(hostChannel, { type: 'VERDICT_READY', payload: sampleVerdict }),
       true,
@@ -339,6 +346,9 @@ try {
 
     await waitUntil(
       () =>
+        hostEvents.some(
+          (e) => e.type === 'VERDICT_REQUESTED' && e.payload.requestedBy === 'player2',
+        ) &&
         guestEvents.some((e) => e.type === 'VERDICT_READY') &&
         hostEvents.some((e) => e.type === 'GAME_RESET'),
       2000,
