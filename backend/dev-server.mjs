@@ -39,15 +39,10 @@ function loadEnvFile(envPath) {
 
 function loadRootEnv() {
   const rootEnv = join(rootDir, '.env');
-  const srcEnv = join(rootDir, 'src', '.env');
-  const loadedRoot = loadEnvFile(rootEnv);
-  const loadedSrc = loadEnvFile(srcEnv);
-  if (loadedRoot) {
-    console.log('[backend] Loaded env from .env');
-  } else if (loadedSrc) {
-    console.log('[backend] Loaded server env from src/.env (move to project root .env for Vite/deploy)');
+  if (loadEnvFile(rootEnv)) {
+    console.log('[backend] Loaded server env from .env');
   } else {
-    console.warn('[backend] No .env file found (.env or src/.env) — using Mock/Demo fallback');
+    console.warn('[backend] No root .env found — using Mock/Demo fallback');
   }
 }
 
@@ -126,7 +121,8 @@ const server = http.createServer(async (req, res) => {
   if (urlPath === '/api/health') {
     res.statusCode = 200;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.end(JSON.stringify({ ok: true }));
+    res.setHeader('Access-Control-Allow-Origin', process.env.ALLOWED_ORIGIN?.trim() || '*');
+    res.end(JSON.stringify({ ok: true, service: 'court-kalesh-backend' }));
     return;
   }
 
@@ -184,9 +180,15 @@ const server = http.createServer(async (req, res) => {
         try {
           body = await readFile(servedPath);
         } catch {
-          res.statusCode = 503;
-          res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-          res.end('Frontend build is missing. Run npm run build before starting.');
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(
+            JSON.stringify({
+              ok: true,
+              service: 'court-kalesh-backend',
+              endpoints: ['/api/health', '/api/judge/roast', '/api/judge/verdict'],
+            }),
+          );
           return;
         }
       } else {

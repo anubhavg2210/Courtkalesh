@@ -68,12 +68,10 @@ let cachedClient: SupabaseClient | null = null;
 let cachedConfigKey = '';
 
 function readPublicSupabaseConfig(): { url: string; anonKey: string } | null {
-  const rawUrl =
-    import.meta.env?.VITE_SUPABASE_URL ??
-    (typeof process !== 'undefined' ? process.env?.VITE_SUPABASE_URL : undefined);
-  const rawAnonKey =
-    import.meta.env?.VITE_SUPABASE_ANON_KEY ??
-    (typeof process !== 'undefined' ? process.env?.VITE_SUPABASE_ANON_KEY : undefined);
+  const nodeEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } })
+    .process?.env;
+  const rawUrl = import.meta.env?.VITE_SUPABASE_URL ?? nodeEnv?.VITE_SUPABASE_URL;
+  const rawAnonKey = import.meta.env?.VITE_SUPABASE_ANON_KEY ?? nodeEnv?.VITE_SUPABASE_ANON_KEY;
 
   const url = typeof rawUrl === 'string' ? rawUrl.trim() : '';
   const anonKey = typeof rawAnonKey === 'string' ? rawAnonKey.trim() : '';

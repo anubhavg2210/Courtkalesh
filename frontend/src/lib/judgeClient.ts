@@ -10,6 +10,12 @@ import type {
 
 const JUDGE_TIMEOUT_MS = 6000;
 
+function getApiUrl(path: string): string {
+  const rawBase = import.meta.env?.VITE_API_BASE_URL;
+  const base = typeof rawBase === 'string' ? rawBase.trim().replace(/\/+$/, '') : '';
+  return base ? `${base}${path}` : path;
+}
+
 const VALID_REACTION_KEYS = new Set<ReactionKey>([
   'court_open',
   'poor_me',
@@ -104,7 +110,7 @@ export async function requestJudgeRoast(
   scriptMode: JudgeScriptMode = 'roman'
 ): Promise<JudgeCallResult<RoastResponse>> {
   try {
-    const { data: raw, sourceHeader } = await postJsonWithTimeout('/api/judge/roast', {
+    const { data: raw, sourceHeader } = await postJsonWithTimeout(getApiUrl('/api/judge/roast'), {
       ...payload,
       scriptMode,
     });
@@ -125,7 +131,7 @@ export async function requestJudgeVerdict(
   scriptMode: JudgeScriptMode = 'roman'
 ): Promise<JudgeCallResult<VerdictResponse>> {
   try {
-    const { data: raw, sourceHeader } = await postJsonWithTimeout('/api/judge/verdict', {
+    const { data: raw, sourceHeader } = await postJsonWithTimeout(getApiUrl('/api/judge/verdict'), {
       ...payload,
       scriptMode,
     });
