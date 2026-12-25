@@ -206,6 +206,7 @@ try {
       assert.equal(res.json.roasts.length, 2);
       assert.equal(res.json.roasts[0].player, 'player1');
       assert.equal(res.json.roasts[1].player, 'player2');
+      assert.ok(typeof res.json.handoffPrompt === 'string' && res.json.handoffPrompt.includes('Kabir'));
       assert.doesNotMatch(res.json.judgeLine, /[\u0900-\u097F]/);
       assert.ok(['poor_me', 'weak_excuse', 'contradiction'].includes(res.json.reactionKey));
     } finally {
@@ -317,7 +318,7 @@ try {
       }
       if (u.includes('api.cerebras.ai')) {
         visited.push('cerebras');
-        assert.equal(body.max_completion_tokens, 320);
+        assert.equal(body.max_completion_tokens, 400);
         return new Response('overloaded', { status: 503 });
       }
       if (u.includes('openrouter.ai')) {
@@ -368,6 +369,7 @@ try {
       assert.equal(res.headers['X-Judge-Provider'], 'openrouter:openrouter/free');
       assert.equal(res.json.roasts[0].player, 'player1');
       assert.equal(res.json.roasts[1].player, 'player2');
+      assert.ok(typeof res.json.handoffPrompt === 'string' && res.json.handoffPrompt.includes('Kabir'));
 
       visited.length = 0;
       const res2 = await invoke(roastHandler, 'POST', {

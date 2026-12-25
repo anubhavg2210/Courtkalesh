@@ -58,6 +58,7 @@ const VALID_EVENT_TYPES = new Set<RealtimeEvent['type']>([
   'ROOM_CREATED',
   'CASE_OPENED',
   'TURN_SUBMITTED',
+  'VERDICT_REQUESTED',
   'VERDICT_READY',
   'GAME_RESET',
   'SYNC_REQUEST',

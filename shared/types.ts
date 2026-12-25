@@ -35,6 +35,7 @@ export interface Turn {
   judgeRoasts: PlayerRoast[]; // must contain both players
   reactionKey: ReactionKey;
   judgeLine?: string;
+  handoffPrompt?: string;
 }
 
 export interface Verdict {
@@ -58,6 +59,7 @@ export interface RoastRequest {
 export interface RoastResponse {
   roasts: PlayerRoast[]; // exactly one roast for each player
   judgeLine: string;
+  handoffPrompt?: string;
   reactionKey: ReactionKey;
 }
 
@@ -85,6 +87,7 @@ export type RealtimeEvent =
   | { type: 'ROOM_CREATED'; payload: RoomLobbyInfo }
   | { type: 'CASE_OPENED'; payload: Room }
   | { type: 'TURN_SUBMITTED'; payload: Turn }
+  | { type: 'VERDICT_REQUESTED'; payload: { requestedBy: PlayerSlot } }
   | { type: 'VERDICT_READY'; payload: Verdict }
   | { type: 'GAME_RESET' }
   | { type: 'SYNC_REQUEST'; payload: { requester: PlayerSlot } };

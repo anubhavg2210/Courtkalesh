@@ -15,6 +15,7 @@ const MAX_CHARS = 220;
 interface TurnInputProps {
   playerSlot: PlayerSlot;
   playerName: string;
+  turnNumber?: number;
   isSubmitting: boolean;
   scriptMode: ScriptMode;
   copy: AppCopy;
@@ -25,6 +26,7 @@ interface TurnInputProps {
 export function TurnInput({
   playerSlot,
   playerName,
+  turnNumber = 1,
   isSubmitting,
   scriptMode,
   copy,
@@ -67,7 +69,7 @@ export function TurnInput({
       onListeningChange?.(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playerSlot]);
+  }, [playerSlot, turnNumber]);
 
   useEffect(() => {
     if (isSubmitting) {

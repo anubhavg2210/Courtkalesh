@@ -10,11 +10,12 @@ import {
   ChevronRight,
   MessageSquareQuote,
   Mic,
-  Eye,
   Copy,
   Check,
   Radio,
   Hourglass,
+  Lock,
+  MessageCircleQuestion,
 } from 'lucide-react';
 import type { PlayerRoast, PlayerSlot, ReactionKey, Room, Turn } from '../../../shared/types';
 import type { MemeAvailabilityReport } from '../lib/memeMap';
@@ -22,10 +23,13 @@ import type { AppCopy, ScriptMode } from '../lib/copy';
 import { MemeOverlay } from './MemeOverlay';
 import { TurnInput } from './TurnInput';
 
+const MAX_DEBATE_TURNS = 6;
+
 interface CourtroomProps {
   room: Room;
   turns: Turn[];
   isBuffering: boolean;
+  isJudgeSpeaking?: boolean;
   isListening: boolean;
   activeReaction: ReactionKey;
   reactionTriggerId: number;
@@ -43,6 +47,7 @@ interface CourtroomProps {
   onToggleMute: () => void;
   onToggleTts: () => void;
   onListeningChange: (listening: boolean) => void;
+  onMemeEnded?: (triggerId: number) => void;
   onSubmitTurn: (transcript: string) => void;
   onRequestVerdict: () => void;
   onReset: () => void;
@@ -56,6 +61,7 @@ export function Courtroom({
   room,
   turns,
   isBuffering,
+  isJudgeSpeaking = false,
   isListening,
   activeReaction,
   reactionTriggerId,
@@ -73,6 +79,7 @@ export function Courtroom({
   onToggleMute,
   onToggleTts,
   onListeningChange,
+  onMemeEnded,
   onSubmitTurn,
   onRequestVerdict,
   onReset,
@@ -81,13 +88,27 @@ export function Courtroom({
 
   const p1Done = turns.some((t) => t.player === 'player1');
   const p2Done = turns.some((t) => t.player === 'player2');
-  const bothDone = p1Done && p2Done;
-  const activeSlot: PlayerSlot = p1Done ? 'player2' : 'player1';
+  const canFinalize = turns.length >= 2;
+  const canContinueDebate = turns.length < MAX_DEBATE_TURNS;
+  const activeSlot: PlayerSlot = turns.length % 2 === 0 ? 'player1' : 'player2';
   const activeName = activeSlot === 'player1' ? room.player1Name : room.player2Name;
-  const canSubmitTurn = sessionMode === 'local' || localSlot === activeSlot;
-  const canRequestVerdict = sessionMode === 'local' || localSlot === 'player1';
+  const canSubmitTurn =
+    canContinueDebate && (sessionMode === 'local' || localSlot === activeSlot);
   const latestTurn = turns.length > 0 ? turns[turns.length - 1] : null;
-  const progressStep = bothDone ? 2 : p1Done ? 2 : 1;
+  const progressStep = canContinueDebate ? turns.length + 1 : turns.length;
+
+  // Strict roast privacy: in 2-phone mode only show local player's roast; in 1-phone mode only show current turn speaker's roast.
+  const visibleRoastSlot: PlayerSlot | null = latestTurn
+    ? sessionMode === 'online' && localSlot
+      ? localSlot
+      : latestTurn.player
+    : null;
+  const visibleRoastName =
+    visibleRoastSlot === 'player1' ? room.player1Name : room.player2Name;
+  const visibleRoastLine =
+    latestTurn && visibleRoastSlot
+      ? getRoastForPlayer(latestTurn.judgeRoasts, visibleRoastSlot)
+      : '';
 
   const handleCopyInvite = async () => {
     const inviteTarget =
@@ -105,13 +126,15 @@ export function Courtroom({
 
   const judgeStatusText = isBuffering
     ? copy.court.judgeBuffering
-    : isListening
-      ? copy.court.judgeListening
-      : bothDone
-        ? copy.court.judgeVerdictPrep
-        : latestTurn
-          ? copy.court.judgeRoastDone
-          : copy.court.judgeReady;
+    : isJudgeSpeaking
+      ? copy.court.judgeSpeaking
+      : isListening
+        ? copy.court.judgeListening
+        : canFinalize
+          ? copy.court.judgeVerdictPrep
+          : latestTurn
+            ? copy.court.judgeRoastDone
+            : copy.court.judgeReady;
 
   return (
     <section className="w-full max-w-4xl mx-auto space-y-4">
@@ -124,7 +147,7 @@ export function Courtroom({
                 {copy.court.caseBanner}
               </span>
               <span className="inline-block rounded-md border border-[#0b0410] bg-[#ffd21f] px-2 py-0.5 text-[11px] font-extrabold text-[#120718]">
-                {copy.court.roundProgress(progressStep, 2)}
+                {copy.court.roundProgress(progressStep)}
               </span>
               {usedFallbackLast && (
                 <span className="inline-block rounded-md border border-[#3a1d4c] bg-[#120718] px-2 py-0.5 text-[10px] font-bold text-[#c7b3d6]">
@@ -188,7 +211,7 @@ export function Courtroom({
                   ttsEnabled ? 'bg-[#22e6ff] text-[#120718]' : 'bg-[#120718] text-[#b9a2ca]'
                 }`}
               >
-                {copy.court.ttsLabel}
+                {ttsEnabled ? copy.court.ttsOn : copy.court.ttsOff}
               </button>
             )}
 
@@ -217,7 +240,7 @@ export function Courtroom({
           />
           <div
             className={`h-2 rounded-full border border-[#0b0410] ${
-              bothDone ? 'bg-[#ffd21f] animate-pulse' : 'bg-[#120718]'
+              canFinalize ? 'bg-[#ffd21f] animate-pulse' : 'bg-[#120718]'
             }`}
           />
         </div>
@@ -228,7 +251,7 @@ export function Courtroom({
         {/* Player 1 Card */}
         <div
           className={`rounded-2xl border-[3px] p-3 flex flex-col justify-between transition shadow-[4px_4px_0_#0b0410] ${
-            !bothDone && activeSlot === 'player1'
+            canContinueDebate && activeSlot === 'player1'
               ? 'border-[#ff2e88] bg-[#2f1034] ring-2 ring-[#ff2e88]/40'
               : 'border-[#0b0410] bg-[#1e0d28]'
           }`}
@@ -237,20 +260,24 @@ export function Courtroom({
             <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl border-2 border-[#0b0410] bg-[#ff2e88] text-[#120718] font-display text-lg font-extrabold shrink-0">
               {room.player1Name.slice(0, 1).toUpperCase()}
             </span>
-            {p1Done ? (
+            {canContinueDebate && activeSlot === 'player1' ? (
+              <span className="inline-block rounded-md bg-[#ff2e88] px-1.5 py-0.5 text-[10px] font-extrabold text-[#120718] uppercase">
+                {copy.court.activeSpeaker}
+              </span>
+            ) : p1Done ? (
               <span className="inline-flex items-center gap-1 rounded-md bg-[#22e6ff]/15 border border-[#22e6ff]/50 px-1.5 py-0.5 text-[10px] font-bold text-[#7df1ff]">
                 <CheckCircle2 className="w-3 h-3" />
                 {copy.court.doneTurn}
               </span>
             ) : (
-              <span className="inline-block rounded-md bg-[#ff2e88] px-1.5 py-0.5 text-[10px] font-extrabold text-[#120718] uppercase">
-                {copy.court.activeSpeaker}
+              <span className="inline-block rounded-md bg-[#120718] border border-[#3a1d4c] px-1.5 py-0.5 text-[10px] font-bold text-[#b9a2ca]">
+                {copy.court.waitingTurn}
               </span>
             )}
           </div>
           <div className="mt-2.5">
             <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#ff70ae]">
-              Player 1
+              Player 1{localSlot === 'player1' ? ' (You)' : ''}
             </p>
             <p className="font-display text-lg font-extrabold text-[#fff6e5] truncate">
               {room.player1Name}
@@ -258,12 +285,14 @@ export function Courtroom({
           </div>
         </div>
 
-        {/* Center Judge Bench + Live Meme Reaction (full width on mobile below player cards) */}
+        {/* Center Judge Bench + Live Meme Reaction */}
         <div className="col-span-2 lg:col-span-1 order-3 lg:order-2 space-y-2.5">
           <div className="rounded-2xl border-[3px] border-[#0b0410] bg-gradient-to-b from-[#331746] to-[#1e0d28] p-3 text-center shadow-[4px_4px_0_#0b0410]">
             <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl border-2 border-[#0b0410] bg-[#ffd21f] text-[#120718] shadow-[2px_2px_0_#0b0410] mb-1.5">
               {isBuffering ? (
                 <Scale className="w-6 h-6 animate-bounce" />
+              ) : isJudgeSpeaking ? (
+                <Volume2 className="w-6 h-6 animate-pulse" />
               ) : (
                 <Gavel className="w-6 h-6" />
               )}
@@ -284,13 +313,14 @@ export function Courtroom({
             playGavel={activeReaction === 'court_open'}
             judgeLine={activeJudgeLine}
             compact
+            onClipEnded={onMemeEnded}
           />
         </div>
 
         {/* Player 2 Card */}
         <div
           className={`order-2 lg:order-3 rounded-2xl border-[3px] p-3 flex flex-col justify-between transition shadow-[4px_4px_0_#0b0410] ${
-            !bothDone && activeSlot === 'player2'
+            canContinueDebate && activeSlot === 'player2'
               ? 'border-[#22e6ff] bg-[#10263a] ring-2 ring-[#22e6ff]/40'
               : 'border-[#0b0410] bg-[#1e0d28]'
           }`}
@@ -299,14 +329,14 @@ export function Courtroom({
             <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl border-2 border-[#0b0410] bg-[#22e6ff] text-[#120718] font-display text-lg font-extrabold shrink-0">
               {room.player2Name.slice(0, 1).toUpperCase()}
             </span>
-            {p2Done ? (
+            {canContinueDebate && activeSlot === 'player2' ? (
+              <span className="inline-block rounded-md bg-[#22e6ff] px-1.5 py-0.5 text-[10px] font-extrabold text-[#120718] uppercase">
+                {copy.court.activeSpeaker}
+              </span>
+            ) : p2Done ? (
               <span className="inline-flex items-center gap-1 rounded-md bg-[#22e6ff]/15 border border-[#22e6ff]/50 px-1.5 py-0.5 text-[10px] font-bold text-[#7df1ff]">
                 <CheckCircle2 className="w-3 h-3" />
                 {copy.court.doneTurn}
-              </span>
-            ) : p1Done ? (
-              <span className="inline-block rounded-md bg-[#22e6ff] px-1.5 py-0.5 text-[10px] font-extrabold text-[#120718] uppercase">
-                {copy.court.activeSpeaker}
               </span>
             ) : (
               <span className="inline-block rounded-md bg-[#120718] border border-[#3a1d4c] px-1.5 py-0.5 text-[10px] font-bold text-[#b9a2ca]">
@@ -316,7 +346,7 @@ export function Courtroom({
           </div>
           <div className="mt-2.5">
             <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#5ceeff]">
-              Player 2
+              Player 2{localSlot === 'player2' ? ' (You)' : ''}
             </p>
             <p className="font-display text-lg font-extrabold text-[#fff6e5] truncate">
               {room.player2Name}
@@ -325,70 +355,60 @@ export function Courtroom({
         </div>
       </div>
 
-      {/* Latest Double Roast Cards (BOTH players roasted after EVERY turn) */}
+      {/* Private Roast Card (NEVER reveals the other player's roast) + Judge Handoff Question */}
       {latestTurn && !isBuffering && (
-        <div className="rounded-3xl border-[3px] border-[#ffd21f] bg-[#1b0b24] p-3.5 sm:p-4 shadow-[5px_5px_0_#0b0410] space-y-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-[#ffd21f]" />
-              <h3 className="font-display text-base font-extrabold text-[#ffd21f]">
-                {copy.court.roastSectionTitle}
-              </h3>
-            </div>
-            <span className="text-[11px] font-bold text-[#e0cef0]">
-              {latestTurn.player === 'player1' ? room.player1Name : room.player2Name}{' '}
-              {copy.court.statementLabel}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Roast for Player 1 */}
-            <div className="rounded-2xl border-2 border-[#ff2e88] bg-[#2a1030] p-3 shadow-[3px_3px_0_#0b0410]">
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-extrabold uppercase text-[#ff70ae]">
-                  {room.player1Name}
-                </span>
-                <span className="inline-flex items-center justify-center rounded px-1.5 py-0.5 bg-[#120718] text-[#ffb0d0]">
-                  {latestTurn.player === 'player1' ? (
-                    <Mic className="w-3 h-3" />
-                  ) : (
-                    <Eye className="w-3 h-3" />
-                  )}
+        <div className="space-y-3">
+          {visibleRoastLine && (
+            <div
+              className={`rounded-3xl border-[3px] p-3.5 sm:p-4 shadow-[5px_5px_0_#0b0410] space-y-2 ${
+                visibleRoastSlot === 'player1'
+                  ? 'border-[#ff2e88] bg-[#2a1030]'
+                  : 'border-[#22e6ff] bg-[#102436]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-[#ffd21f]" />
+                  <h3 className="font-display text-base font-extrabold text-[#ffd21f]">
+                    {copy.court.privateRoastTitle(visibleRoastName)}
+                  </h3>
+                </div>
+                <span className="inline-flex items-center gap-1 rounded-md border border-[#3a1d4c] bg-[#120718] px-2 py-0.5 text-[10px] font-bold text-[#d4c2e2]">
+                  <Lock className="w-3 h-3 text-[#ffd21f]" />
+                  <span>{copy.court.privateRoastBadge}</span>
                 </span>
               </div>
-              <p className="text-sm font-bold text-[#fff6e5] leading-relaxed">
-                {getRoastForPlayer(latestTurn.judgeRoasts, 'player1')}
+              <p className="text-sm sm:text-base font-bold text-[#fff6e5] leading-relaxed">
+                {visibleRoastLine}
               </p>
             </div>
+          )}
 
-            {/* Roast for Player 2 */}
-            <div className="rounded-2xl border-2 border-[#22e6ff] bg-[#102436] p-3 shadow-[3px_3px_0_#0b0410]">
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-extrabold uppercase text-[#5ceeff]">
-                  {room.player2Name}
-                </span>
-                <span className="inline-flex items-center justify-center rounded px-1.5 py-0.5 bg-[#0b1522] text-[#9df3ff]">
-                  {latestTurn.player === 'player2' ? (
-                    <Mic className="w-3 h-3" />
-                  ) : (
-                    <Eye className="w-3 h-3" />
-                  )}
-                </span>
+          {latestTurn.handoffPrompt && canContinueDebate && (
+            <div className="rounded-2xl border-2 border-[#ffd21f] bg-[#231030] p-3.5 shadow-[4px_4px_0_#0b0410] flex items-start gap-2.5">
+              <div className="rounded-xl border-2 border-[#0b0410] bg-[#ffd21f] p-2 text-[#120718] shrink-0">
+                <MessageCircleQuestion className="w-4 h-4" />
               </div>
-              <p className="text-sm font-bold text-[#fff6e5] leading-relaxed">
-                {getRoastForPlayer(latestTurn.judgeRoasts, 'player2')}
-              </p>
+              <div className="min-w-0">
+                <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#ffd21f]">
+                  {copy.court.handoffBannerTitle}
+                </p>
+                <p className="text-sm font-bold text-[#fff6e5] leading-snug mt-0.5">
+                  “{latestTurn.handoffPrompt}”
+                </p>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
-      {/* Turn Input OR Verdict Trigger */}
-      {!bothDone ? (
+      {/* Active Speaker Turn Input OR Waiting Card */}
+      {canContinueDebate ? (
         canSubmitTurn ? (
           <TurnInput
             playerSlot={activeSlot}
             playerName={activeName}
+            turnNumber={turns.length + 1}
             isSubmitting={isBuffering}
             scriptMode={scriptMode}
             copy={copy}
@@ -405,34 +425,32 @@ export function Courtroom({
             </p>
           </div>
         )
-      ) : canRequestVerdict ? (
-        <div className="rounded-3xl border-[3px] border-[#ffd21f] bg-[#2a1238] p-4 shadow-[5px_5px_0_#0b0410] text-center space-y-3">
-          <p className="text-sm sm:text-base font-bold text-[#f2e4fc]">
-            {copy.court.judgeVerdictPrep}
+      ) : (
+        <div className="rounded-2xl border-2 border-[#ff2e88] bg-[#2a1030] p-3.5 text-center">
+          <p className="text-sm font-extrabold text-[#ffd21f]">{copy.court.maxTurnsReached}</p>
+        </div>
+      )}
+
+      {/* Both Players Can Finalize Winner & Gharelu Saza Once Both Spoke */}
+      {canFinalize && (
+        <div className="rounded-3xl border-[3px] border-[#ffd21f] bg-[#2a1238] p-4 shadow-[5px_5px_0_#0b0410] text-center space-y-2.5">
+          <p className="text-xs sm:text-sm font-bold text-[#f2e4fc]">
+            {canContinueDebate ? copy.court.continueHint : copy.court.judgeVerdictPrep}
           </p>
           <button
             type="button"
             disabled={isBuffering}
             onClick={onRequestVerdict}
-            className="w-full min-h-[56px] rounded-2xl border-[3px] border-[#0b0410] bg-gradient-to-r from-[#ffd21f] via-[#ff7b00] to-[#ff2e88] px-6 py-3.5 text-lg sm:text-xl font-display font-extrabold text-[#120718] shadow-[5px_5px_0_#0b0410] hover:brightness-105 active:translate-y-1 active:shadow-[1px_1px_0_#0b0410] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            className="w-full min-h-[54px] rounded-2xl border-[3px] border-[#0b0410] bg-gradient-to-r from-[#ffd21f] via-[#ff7b00] to-[#ff2e88] px-6 py-3 text-base sm:text-lg font-display font-extrabold text-[#120718] shadow-[5px_5px_0_#0b0410] hover:brightness-105 active:translate-y-1 active:shadow-[1px_1px_0_#0b0410] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
           >
             <Gavel className="w-5 h-5" />
             <span>{isBuffering ? copy.court.submitting : copy.court.verdictTrigger}</span>
             <ChevronRight className="w-5 h-5" />
           </button>
         </div>
-      ) : (
-        <div className="rounded-3xl border-[3px] border-[#ffd21f] bg-[#2a1238] p-5 shadow-[5px_5px_0_#0b0410] text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-11 h-11 rounded-2xl border-2 border-[#0b0410] bg-[#ffd21f] text-[#120718]">
-            <Gavel className="w-5 h-5 animate-bounce" />
-          </div>
-          <p className="text-sm sm:text-base font-extrabold text-[#fff6e5]">
-            {copy.court.waitingForHostVerdict}
-          </p>
-        </div>
       )}
 
-      {/* Transcript Timeline */}
+      {/* Transcript Timeline (Statements only — keeps private roasts hidden) */}
       {turns.length > 0 && (
         <div className="rounded-2xl border-2 border-[#0b0410] bg-[#180a21] p-3.5 shadow-[3px_3px_0_#0b0410] space-y-2.5">
           <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#c7b3d6]">
@@ -456,11 +474,12 @@ export function Courtroom({
                         isP1Turn ? 'text-[#ff70ae]' : 'text-[#5ceeff]'
                       }`}
                     >
-                      #{idx + 1} · {speakerName}
+                      #{idx + 1} · {speakerName} {copy.court.statementLabel}
                     </span>
-                    <code className="text-[10px] rounded bg-[#120718] px-1.5 py-0.5 text-[#ffd21f] border border-[#3a1d4c]">
-                      {turn.reactionKey}
-                    </code>
+                    <span className="inline-flex items-center gap-1 text-[10px] rounded bg-[#120718] px-1.5 py-0.5 text-[#ffd21f] border border-[#3a1d4c]">
+                      <Mic className="w-2.5 h-2.5" />
+                      <code>{turn.reactionKey}</code>
+                    </span>
                   </div>
                   <p className="text-xs sm:text-sm text-[#fff6e5] font-medium">
                     “{turn.transcript}”
