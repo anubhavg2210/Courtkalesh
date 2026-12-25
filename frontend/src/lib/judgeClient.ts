@@ -8,7 +8,7 @@ import type {
   VerdictResponse,
 } from '../../../shared/types';
 
-const JUDGE_TIMEOUT_MS = 4500;
+const JUDGE_TIMEOUT_MS = 6000;
 
 const VALID_REACTION_KEYS = new Set<ReactionKey>([
   'court_open',
@@ -49,7 +49,8 @@ function isValidRoastResponse(data: unknown): data is RoastResponse {
     hasBothPlayerRoasts(candidate.roasts) &&
     typeof candidate.judgeLine === 'string' &&
     candidate.judgeLine.trim().length > 0 &&
-    isValidReactionKey(candidate.reactionKey)
+    isValidReactionKey(candidate.reactionKey) &&
+    (candidate.normalizedTranscript === undefined || typeof candidate.normalizedTranscript === 'string')
   );
 }
 

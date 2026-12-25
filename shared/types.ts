@@ -53,6 +53,8 @@ export interface RoastRequest {
   playerNames: { player1: string; player2: string };
   speaker: PlayerSlot;
   transcript: string;
+  voiceInput?: boolean;
+  voiceAlternatives?: string[];
   priorTurns: Turn[];
 }
 
@@ -61,6 +63,7 @@ export interface RoastResponse {
   judgeLine: string;
   handoffPrompt?: string;
   reactionKey: ReactionKey;
+  normalizedTranscript?: string;
 }
 
 export interface VerdictRequest {

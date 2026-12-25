@@ -27,25 +27,19 @@ function memeUrl(filename: string): string {
   return `/memes/${encodeURIComponent(filename)}`;
 }
 
-export const GAVEL_AUDIO = {
-  path: memeUrl('gavel.mp3'),
-  filename: 'gavel.mp3',
-  volume: 0.72,
-} as const;
-
 export const MEME_MAP: Record<ReactionKey, MemeAssetSpec> = {
   court_open: {
     key: 'court_open',
     visualPath: memeUrl('court_open.webp'),
     visualFilename: 'court_open.webp',
-    audioPath: memeUrl('carryminati abhi to ruko climax abhi bake hai.mpeg'),
-    audioFilename: 'carryminati abhi to ruko climax abhi bake hai.mpeg',
-    audioTitle: 'Abhi toh ruko, climax abhi baaki hai',
+    audioPath: memeUrl('Chaliye_Shuru_Karte_Hai_Meme_Video_Download_Memes_Download.mp4'),
+    audioFilename: 'Chaliye_Shuru_Karte_Hai_Meme_Video_Download_Memes_Download.mp4',
+    audioTitle: 'Chaliye, shuru karte hain',
     labelHi: 'अदालत शुरू',
     labelRoman: 'Court Open',
-    captionHi: 'अभी तो रुको, क्लाइमैक्स अभी बाकी है!',
-    captionRoman: 'Abhi toh ruko, climax abhi baaki hai!',
-    volume: 0.78,
+    captionHi: 'चलिए, अदालत शुरू करते हैं!',
+    captionRoman: 'Chaliye, adalat shuru karte hain!',
+    volume: 0.72,
   },
   poor_me: {
     key: 'poor_me',
@@ -77,10 +71,10 @@ export const MEME_MAP: Record<ReactionKey, MemeAssetSpec> = {
     audioTitle: 'Yeh kya bak rahe ho?',
     alternateAudio: [
       {
-        filename: 'arey sale .mpeg',
-        path: memeUrl('arey sale .mpeg'),
-        label: 'Arey saale!',
-        volume: 0.74,
+        filename: 'fahhh_KcgAXfs.mp3',
+        path: memeUrl('fahhh_KcgAXfs.mp3'),
+        label: 'Fahhh reaction',
+        volume: 0.62,
       },
     ],
     labelHi: 'कमज़ोर बहाना',
@@ -98,10 +92,10 @@ export const MEME_MAP: Record<ReactionKey, MemeAssetSpec> = {
     audioTitle: 'Dekh raha hai Binod?',
     alternateAudio: [
       {
-        filename: 'arey sale .mpeg',
-        path: memeUrl('arey sale .mpeg'),
-        label: 'Arey saale!',
-        volume: 0.74,
+        filename: 'are-baap-re-yaad-aya.mp3',
+        path: memeUrl('are-baap-re-yaad-aya.mp3'),
+        label: 'Are baap re, yaad aaya',
+        volume: 0.68,
       },
     ],
     labelHi: 'विरोधाभास पकड़ा गया',
@@ -117,6 +111,14 @@ export const MEME_MAP: Record<ReactionKey, MemeAssetSpec> = {
     audioPath: memeUrl('nana pakadkar laughing.mpeg'),
     audioFilename: 'nana pakadkar laughing.mpeg',
     audioTitle: 'Nana Patekar laughing',
+    alternateAudio: [
+      {
+        filename: 'Tarikh_Pe_Tarikh_Sunny_Deol_Meme_Video_Download.mp4',
+        path: memeUrl('Tarikh_Pe_Tarikh_Sunny_Deol_Meme_Video_Download.mp4'),
+        label: 'Tarikh pe tarikh',
+        volume: 0.58,
+      },
+    ],
     labelHi: 'जज बफ़रिंग',
     labelRoman: 'Judge Buffering',
     captionHi: 'कोर्ट को चाय और कॉन्टेक्स्ट दोनों चाहिए।',
@@ -130,6 +132,14 @@ export const MEME_MAP: Record<ReactionKey, MemeAssetSpec> = {
     audioPath: memeUrl('memekosh.com_itni-khushi.mp3'),
     audioFilename: 'memekosh.com_itni-khushi.mp3',
     audioTitle: 'Itni khushi mujhe aaj tak nahi hui',
+    alternateAudio: [
+      {
+        filename: 'udta-hi-firu-ft-modi.mp3',
+        path: memeUrl('udta-hi-firu-ft-modi.mp3'),
+        label: 'Udta hi phiru',
+        volume: 0.68,
+      },
+    ],
     labelHi: 'जीत का जश्न',
     labelRoman: 'Verdict Win',
     captionHi: 'आज के लिए घर में न्याय ज़िंदा है।',
@@ -145,10 +155,10 @@ export const MEME_MAP: Record<ReactionKey, MemeAssetSpec> = {
     audioTitle: 'Emotional Damage',
     alternateAudio: [
       {
-        filename: 'memekosh.com_depression-me-rehta-hu.mp3',
-        path: memeUrl('memekosh.com_depression-me-rehta-hu.mp3'),
-        label: 'Depression mein rehta hu',
-        volume: 0.75,
+        filename: 'capcut-explosion-sound.mp3',
+        path: memeUrl('capcut-explosion-sound.mp3'),
+        label: 'Verdict impact',
+        volume: 0.52,
       },
     ],
     labelHi: 'ख़त्म, बाय-बाय',
@@ -161,7 +171,6 @@ export const MEME_MAP: Record<ReactionKey, MemeAssetSpec> = {
 
 export const REQUIRED_MEME_FILENAMES: string[] = [
   ...Object.values(MEME_MAP).flatMap((spec) => [spec.visualFilename, spec.audioFilename]),
-  GAVEL_AUDIO.filename,
 ];
 
 export const BONUS_MEME_FILENAMES: string[] = Array.from(
@@ -203,7 +212,7 @@ async function checkAssetExists(url: string, expectedKind: 'image' | 'audio'): P
     return (
       contentType === '' ||
       contentType.startsWith('audio/') ||
-      contentType.startsWith('video/mpeg') ||
+      contentType.startsWith('video/') ||
       contentType.includes('octet-stream')
     );
   } catch {
@@ -251,12 +260,6 @@ export async function auditMemeAssets(): Promise<MemeAvailabilityReport> {
       }
     }
   }
-  entries.push({
-    filename: GAVEL_AUDIO.filename,
-    path: GAVEL_AUDIO.path,
-    kind: 'audio',
-    required: true,
-  });
 
   const results = await Promise.all(
     entries.map(async (entry) => ({
@@ -298,10 +301,11 @@ export function preloadMemeAssets(keys: ReactionKey[]): void {
 }
 
 let activeAudioEl: HTMLAudioElement | null = null;
+let activeAudioBaseVolume = 1;
 let activeAudioSafetyTimer: number | null = null;
 let activeAudioGeneration = 0;
 
-const MAX_CLIP_WAIT_MS = 4500;
+const MAX_CLIP_WAIT_MS = 2600;
 
 function clearActiveAudioTimer() {
   if (activeAudioSafetyTimer !== null && typeof window !== 'undefined') {
@@ -341,9 +345,14 @@ export function playMemeAudio(
     }
     const audio = new Audio(path);
     audio.volume = Math.max(0, Math.min(1, volume));
+    activeAudioBaseVolume = audio.volume;
     activeAudioEl = audio;
 
-    activeAudioSafetyTimer = window.setTimeout(finish, MAX_CLIP_WAIT_MS);
+    activeAudioSafetyTimer = window.setTimeout(() => {
+      if (gen !== activeAudioGeneration) return;
+      audio.pause();
+      finish();
+    }, MAX_CLIP_WAIT_MS);
 
     audio.addEventListener('ended', finish, { once: true });
     audio.addEventListener(
@@ -366,6 +375,12 @@ export function playMemeAudio(
   }
 }
 
+/** Lower meme playback while the judge voice is speaking so the response stays clear. */
+export function duckMemeAudio(multiplier = 0.12): void {
+  if (!activeAudioEl) return;
+  activeAudioEl.volume = Math.max(0, Math.min(1, activeAudioBaseVolume * multiplier));
+}
+
 export function stopMemeAudio(): void {
   activeAudioGeneration += 1;
   clearActiveAudioTimer();
@@ -377,5 +392,6 @@ export function stopMemeAudio(): void {
       // ignore
     }
     activeAudioEl = null;
+    activeAudioBaseVolume = 1;
   }
 }

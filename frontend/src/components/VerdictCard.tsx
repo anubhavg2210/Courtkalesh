@@ -28,7 +28,8 @@ interface VerdictCardProps {
   canReplay?: boolean;
   sessionMode?: 'local' | 'online';
   localSlot?: PlayerSlot | null;
-  onMemeEnded?: (triggerId: number) => void;
+  isJudgeSpeaking?: boolean;
+  onSpeechReady?: (triggerId: number) => void;
   onToggleMute: () => void;
   onReplaySameCase: () => void;
   onNewCase: () => void;
@@ -45,7 +46,8 @@ export function VerdictCard({
   canReplay = true,
   sessionMode = 'local',
   localSlot = null,
-  onMemeEnded,
+  isJudgeSpeaking = false,
+  onSpeechReady,
   onToggleMute,
   onReplaySameCase,
   onNewCase,
@@ -172,8 +174,8 @@ export function VerdictCard({
             scriptMode={scriptMode}
             copy={copy}
             assetReport={assetReport}
-            playGavel={triggerId === 1}
-            onClipEnded={onMemeEnded}
+            isJudgeSpeaking={isJudgeSpeaking}
+            onSpeechReady={onSpeechReady}
           />
         </div>
 

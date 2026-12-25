@@ -42,10 +42,10 @@ export const VALID_REACTION_KEYS = new Set<ReactionKey>([
   'verdict_lose',
 ]);
 
-const TOTAL_BUDGET_MS = 3500;
+const TOTAL_BUDGET_MS = 5200;
 const SINGLE_PROVIDER_MAX_MS = 3400;
-const FAST_PROVIDER_ATTEMPT_MS = 1400;
-const GEMINI_ATTEMPT_MS = 2500;
+const FAST_PROVIDER_ATTEMPT_MS = 1800;
+const GEMINI_ATTEMPT_MS = 3000;
 const MIN_ATTEMPT_BUDGET_MS = 350;
 
 const COOLDOWN_RATE_LIMIT_MS = 60_000;
@@ -182,20 +182,7 @@ function setCooldown(providerId: string, durationMs: number): void {
 export function getConfiguredProviders(env: NodeJS.ProcessEnv = process.env): ProviderSpec[] {
   const providers: ProviderSpec[] = [];
 
-  // 1. Groq Free Tier (fastest observed ~500-750ms)
-  const groqKey = env.GROQ_API_KEY?.trim();
-  if (groqKey) {
-    providers.push({
-      id: 'groq',
-      kind: 'openai',
-      model: env.GROQ_MODEL?.trim() || 'qwen/qwen3.8-27b',
-      apiKey: groqKey,
-      baseUrl: 'https://api.groq.com/openai/v1/chat/completions',
-      supportsJsonResponseFormat: true,
-    });
-  }
-
-  // 2 & 3. Google AI Studio Flash-Lite tiers
+  // 1 & 2. Google AI Studio Flash-Lite tiers (best natural Roman Hinglish + human logic in live benchmarks)
   const geminiKey = env.GEMINI_API_KEY?.trim();
   const geminiPrimary = env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
   const geminiSecondary = env.GEMINI_FALLBACK_MODEL?.trim() || 'gemini-3.1-flash-lite';
@@ -218,6 +205,19 @@ export function getConfiguredProviders(env: NodeJS.ProcessEnv = process.env): Pr
     }
   }
 
+  // 3. OpenRouter (strong Hinglish grammar fallback)
+  const openRouterKey = env.OPENROUTER_API_KEY?.trim();
+  if (openRouterKey) {
+    providers.push({
+      id: 'openrouter',
+      kind: 'openai',
+      model: env.OPENROUTER_MODEL?.trim() || 'openrouter/free',
+      apiKey: openRouterKey,
+      baseUrl: 'https://openrouter.ai/api/v1/chat/completions',
+      supportsJsonResponseFormat: false,
+    });
+  }
+
   // 4. Optional Cerebras Shared Inference
   const cerebrasKey = env.CEREBRAS_API_KEY?.trim();
   if (cerebrasKey) {
@@ -232,16 +232,16 @@ export function getConfiguredProviders(env: NodeJS.ProcessEnv = process.env): Pr
     });
   }
 
-  // 5. OpenRouter Free Router
-  const openRouterKey = env.OPENROUTER_API_KEY?.trim();
-  if (openRouterKey) {
+  // 5. Groq Free Tier (fastest latency, last resort because Qwen 3.8 Hinglish is weaker than Gemini)
+  const groqKey = env.GROQ_API_KEY?.trim();
+  if (groqKey) {
     providers.push({
-      id: 'openrouter',
+      id: 'groq',
       kind: 'openai',
-      model: env.OPENROUTER_MODEL?.trim() || 'openrouter/free',
-      apiKey: openRouterKey,
-      baseUrl: 'https://openrouter.ai/api/v1/chat/completions',
-      supportsJsonResponseFormat: false,
+      model: env.GROQ_MODEL?.trim() || 'qwen/qwen3.8-27b',
+      apiKey: groqKey,
+      baseUrl: 'https://api.groq.com/openai/v1/chat/completions',
+      supportsJsonResponseFormat: true,
     });
   }
 
@@ -319,7 +319,7 @@ async function callGeminiProvider(
 
   const generationConfig: Record<string, unknown> = {
     responseMimeType: 'application/json',
-    temperature: 0.85,
+    temperature: 0.68,
     maxOutputTokens,
   };
 
@@ -382,7 +382,7 @@ async function callAnthropicProvider(
       body: JSON.stringify({
         model: spec.model,
         max_tokens: maxOutputTokens,
-        temperature: 0.85,
+        temperature: 0.68,
         system: systemPrompt,
         messages: [{ role: 'user', content: userPrompt }],
       }),
@@ -421,7 +421,7 @@ async function callOpenAiCompatibleProvider(
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
     ],
-    temperature: 0.85,
+    temperature: 0.68,
   };
 
   if (spec.useMaxCompletionTokens) {

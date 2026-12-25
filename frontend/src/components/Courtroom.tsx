@@ -47,8 +47,8 @@ interface CourtroomProps {
   onToggleMute: () => void;
   onToggleTts: () => void;
   onListeningChange: (listening: boolean) => void;
-  onMemeEnded?: (triggerId: number) => void;
-  onSubmitTurn: (transcript: string) => void;
+  onSpeechReady?: (triggerId: number) => void;
+  onSubmitTurn: (transcript: string, voiceInput: boolean, voiceAlternatives: string[]) => void;
   onRequestVerdict: () => void;
   onReset: () => void;
 }
@@ -79,12 +79,13 @@ export function Courtroom({
   onToggleMute,
   onToggleTts,
   onListeningChange,
-  onMemeEnded,
+  onSpeechReady,
   onSubmitTurn,
   onRequestVerdict,
   onReset,
 }: CourtroomProps) {
   const [copiedInvite, setCopiedInvite] = useState(false);
+  const [turnTimerEnabled, setTurnTimerEnabled] = useState(false);
 
   const p1Done = turns.some((t) => t.player === 'player1');
   const p2Done = turns.some((t) => t.player === 'player2');
@@ -96,6 +97,27 @@ export function Courtroom({
     canContinueDebate && (sessionMode === 'local' || localSlot === activeSlot);
   const latestTurn = turns.length > 0 ? turns[turns.length - 1] : null;
   const progressStep = canContinueDebate ? turns.length + 1 : turns.length;
+  const progressStages = [
+    { label: copy.court.caseStage, done: true, active: false, ready: true },
+    {
+      label: copy.court.turnStage(room.player1Name),
+      done: p1Done,
+      active: canContinueDebate && activeSlot === 'player1',
+      ready: p1Done,
+    },
+    {
+      label: copy.court.turnStage(room.player2Name),
+      done: p2Done,
+      active: canContinueDebate && activeSlot === 'player2',
+      ready: p2Done,
+    },
+    {
+      label: copy.court.verdictStage,
+      done: false,
+      active: false,
+      ready: canFinalize,
+    },
+  ];
 
   // Strict roast privacy: in 2-phone mode only show local player's roast; in 1-phone mode only show current turn speaker's roast.
   const visibleRoastSlot: PlayerSlot | null = latestTurn
@@ -226,24 +248,62 @@ export function Courtroom({
           </div>
         </div>
 
-        {/* Turn Progress Bar */}
-        <div className="grid grid-cols-3 gap-1.5">
-          <div
-            className={`h-2 rounded-full border border-[#0b0410] ${
-              p1Done ? 'bg-[#ff2e88]' : 'bg-[#ff2e88]/45 animate-pulse'
+        <div className="flex justify-end">
+          <button
+            type="button"
+            aria-pressed={turnTimerEnabled}
+            onClick={() => setTurnTimerEnabled((enabled) => !enabled)}
+            className={`rounded-lg border border-[#0b0410] px-2 py-1 text-[10px] font-extrabold cursor-pointer ${
+              turnTimerEnabled
+                ? 'bg-[#ffd21f] text-[#120718]'
+                : 'bg-[#120718] text-[#c7b3d6]'
             }`}
-          />
-          <div
-            className={`h-2 rounded-full border border-[#0b0410] ${
-              p2Done ? 'bg-[#22e6ff]' : p1Done ? 'bg-[#22e6ff]/45 animate-pulse' : 'bg-[#120718]'
-            }`}
-          />
-          <div
-            className={`h-2 rounded-full border border-[#0b0410] ${
-              canFinalize ? 'bg-[#ffd21f] animate-pulse' : 'bg-[#120718]'
-            }`}
-          />
+          >
+            {copy.court.turnTimerLabel}: {turnTimerEnabled ? copy.court.turnTimerOn : copy.court.turnTimerOff}
+          </button>
         </div>
+
+        {/* Named progress stages keep the active turn and final step clear. */}
+        <ol
+          aria-label={copy.court.progressLabel}
+          className="grid grid-cols-4 gap-1.5"
+        >
+          {progressStages.map((stage, index) => (
+            <li
+              key={`${index}-${stage.label}`}
+              aria-current={stage.active ? 'step' : undefined}
+              className="min-w-0 space-y-1"
+            >
+              <div
+                className={`h-2 rounded-full border border-[#0b0410] ${
+                  stage.active
+                    ? index === 1
+                      ? 'bg-[#ff2e88] animate-pulse'
+                      : index === 2
+                        ? 'bg-[#22e6ff] animate-pulse'
+                        : 'bg-[#ffd21f] animate-pulse'
+                    : stage.done
+                      ? index === 1
+                        ? 'bg-[#ff2e88]'
+                        : index === 2
+                          ? 'bg-[#22e6ff]'
+                          : 'bg-[#ffd21f]'
+                      : stage.ready
+                        ? 'bg-[#ffd21f]/70'
+                        : 'bg-[#120718]'
+                }`}
+              />
+              <span
+                className={`block truncate text-[9px] sm:text-[10px] font-bold ${
+                  stage.active || stage.ready ? 'text-[#fff6e5]' : 'text-[#987fa9]'
+                }`}
+                title={stage.label}
+              >
+                {stage.label}
+              </span>
+            </li>
+          ))}
+        </ol>
       </div>
 
       {/* Courtroom Arena: Left Fighter / Center Judge / Right Fighter */}
@@ -310,10 +370,10 @@ export function Courtroom({
             scriptMode={scriptMode}
             copy={copy}
             assetReport={assetReport}
-            playGavel={activeReaction === 'court_open'}
+            isJudgeSpeaking={isJudgeSpeaking}
             judgeLine={activeJudgeLine}
             compact
-            onClipEnded={onMemeEnded}
+            onSpeechReady={onSpeechReady}
           />
         </div>
 
@@ -409,6 +469,7 @@ export function Courtroom({
             playerSlot={activeSlot}
             playerName={activeName}
             turnNumber={turns.length + 1}
+            timedMode={turnTimerEnabled}
             isSubmitting={isBuffering}
             scriptMode={scriptMode}
             copy={copy}

@@ -11,10 +11,10 @@ import {
 } from 'lucide-react';
 import type { ReactionKey } from '../../../shared/types';
 import {
-  GAVEL_AUDIO,
   MEME_MAP,
   getMemeText,
   playMemeAudio,
+  type MemeAudioClip,
   type MemeAssetSpec,
   type MemeAvailabilityReport,
 } from '../lib/memeMap';
@@ -27,10 +27,10 @@ interface MemeOverlayProps {
   scriptMode: ScriptMode;
   copy: AppCopy;
   assetReport: MemeAvailabilityReport | null;
-  playGavel?: boolean;
+  isJudgeSpeaking?: boolean;
   judgeLine?: string;
   compact?: boolean;
-  onClipEnded?: (triggerId: number) => void;
+  onSpeechReady?: (triggerId: number) => void;
 }
 
 function getAvailableAlternates(
@@ -42,6 +42,21 @@ function getAvailableAlternates(
   );
 }
 
+function getAvailableClips(
+  spec: MemeAssetSpec,
+  assetReport: MemeAvailabilityReport | null,
+) {
+  return [
+    {
+      filename: spec.audioFilename,
+      path: spec.audioPath,
+      label: spec.audioTitle,
+      volume: spec.volume,
+    },
+    ...(spec.alternateAudio ?? []),
+  ].filter((clip) => assetReport?.available[clip.filename] !== false);
+}
+
 export function MemeOverlay({
   reactionKey,
   triggerId,
@@ -49,101 +64,107 @@ export function MemeOverlay({
   scriptMode,
   copy,
   assetReport,
-  playGavel = false,
+  isJudgeSpeaking = false,
   judgeLine,
   compact = false,
-  onClipEnded,
+  onSpeechReady,
 }: MemeOverlayProps) {
   const spec = MEME_MAP[reactionKey];
   const { label, caption } = getMemeText(spec, scriptMode);
+  const selectionRef = useRef({ lastTriggerId: -1 });
+  const [cycleSelection, setCycleSelection] = useState<{
+    triggerId: number;
+    clip: MemeAudioClip | null;
+  }>({ triggerId: 0, clip: null });
+  const triggerClip = cycleSelection.triggerId === triggerId ? cycleSelection.clip : null;
 
   const [visualFailed, setVisualFailed] = useState(false);
   const [audioFailed, setAudioFailed] = useState(false);
   const [showAllMissing, setShowAllMissing] = useState(false);
   const [lastPlayedTitle, setLastPlayedTitle] = useState(spec.audioTitle);
 
-  const onClipEndedRef = useRef(onClipEnded);
-  onClipEndedRef.current = onClipEnded;
+  const onSpeechReadyRef = useRef(onSpeechReady);
+  onSpeechReadyRef.current = onSpeechReady;
 
   const reportKnowsVisual = assetReport?.available[spec.visualFilename];
-  const reportKnowsAudio = assetReport?.available[spec.audioFilename];
-  const reportKnowsGavel = assetReport?.available[GAVEL_AUDIO.filename];
-
+  const reportKnowsAudio = triggerClip !== null;
   const isVisualMissing = reportKnowsVisual === false || visualFailed;
-  const isAudioMissing = reportKnowsAudio === false || audioFailed;
-  const isGavelMissing = playGavel && reportKnowsGavel === false;
+  const isAudioMissing = !reportKnowsAudio || audioFailed;
   const alternateClips = getAvailableAlternates(spec, assetReport);
+
+  useEffect(() => {
+    if (triggerId <= 0 || selectionRef.current.lastTriggerId === triggerId) return;
+    const options = getAvailableClips(spec, assetReport);
+    selectionRef.current.lastTriggerId = triggerId;
+    const seedText = `${reactionKey}:${triggerId}`;
+    let seed = 0;
+    for (const char of seedText) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619);
+    seed ^= seed >>> 16;
+    seed = Math.imul(seed, 0x7feb352d);
+    seed ^= seed >>> 15;
+    setCycleSelection({
+      triggerId,
+      clip: options.length > 0 ? options[(seed >>> 0) % options.length] : null,
+    });
+  }, [triggerId, reactionKey, assetReport, spec]);
 
   useEffect(() => {
     setVisualFailed(false);
     setAudioFailed(false);
-    setLastPlayedTitle(spec.audioTitle);
-  }, [reactionKey, triggerId, spec.audioTitle]);
+    setLastPlayedTitle(triggerClip?.label ?? spec.audioTitle);
+  }, [reactionKey, triggerId, spec.audioTitle, triggerClip?.label]);
 
   useEffect(() => {
     if (triggerId <= 0) return;
+    if (cycleSelection.triggerId !== triggerId) return;
 
-    const notifyEnded = () => onClipEndedRef.current?.(triggerId);
+    let notified = false;
+    const notifySpeechReady = () => {
+      if (notified) return;
+      notified = true;
+      onSpeechReadyRef.current?.(triggerId);
+    };
 
     if (muted) {
-      const t = window.setTimeout(notifyEnded, 60);
+      const t = window.setTimeout(notifySpeechReady, 60);
       return () => window.clearTimeout(t);
     }
 
-    const shouldPlayGavel = playGavel && reportKnowsGavel !== false;
-    const shouldPlayClip = reportKnowsAudio !== false;
-
-    if (shouldPlayGavel) {
-      playMemeAudio(GAVEL_AUDIO.path, GAVEL_AUDIO.volume, muted);
-      if (shouldPlayClip) {
-        const timer = window.setTimeout(() => {
-          playMemeAudio(
-            spec.audioPath,
-            spec.volume,
-            muted,
-            () => setAudioFailed(true),
-            notifyEnded,
-          );
-        }, 420);
-        return () => window.clearTimeout(timer);
-      }
-      const timer = window.setTimeout(notifyEnded, 600);
-      return () => window.clearTimeout(timer);
-    }
+    const shouldPlayClip = Boolean(triggerClip);
 
     if (shouldPlayClip) {
       playMemeAudio(
-        spec.audioPath,
-        spec.volume,
+        triggerClip!.path,
+        triggerClip!.volume,
         muted,
         () => setAudioFailed(true),
-        notifyEnded,
+        notifySpeechReady,
       );
       return;
     }
 
-    const timer = window.setTimeout(notifyEnded, 200);
+    const timer = window.setTimeout(notifySpeechReady, 180);
     return () => window.clearTimeout(timer);
   }, [
     triggerId,
     reactionKey,
+    cycleSelection.triggerId,
+    cycleSelection.clip?.path,
+    cycleSelection.clip?.volume,
     muted,
-    playGavel,
-    reportKnowsAudio,
-    reportKnowsGavel,
-    spec.audioPath,
-    spec.volume,
+    triggerClip?.path,
+    triggerClip?.volume,
   ]);
 
   const activeMissingFiles: string[] = [];
   if (isVisualMissing) activeMissingFiles.push(spec.visualFilename);
   if (isAudioMissing) activeMissingFiles.push(spec.audioFilename);
-  if (isGavelMissing) activeMissingFiles.push(GAVEL_AUDIO.filename);
 
   const handlePlayPrimary = () => {
     if (muted || isAudioMissing) return;
-    setLastPlayedTitle(spec.audioTitle);
-    playMemeAudio(spec.audioPath, spec.volume, muted, () => setAudioFailed(true));
+    if (!triggerClip) return;
+    setLastPlayedTitle(triggerClip.label);
+    playMemeAudio(triggerClip.path, triggerClip.volume, muted, () => setAudioFailed(true));
   };
 
   const handlePlayAlternate = (path: string, volume: number, title: string) => {
@@ -173,7 +194,7 @@ export function MemeOverlay({
           </code>
         </div>
 
-        {!isAudioMissing && !muted && (
+        {!isAudioMissing && !muted && !isJudgeSpeaking && (
           <button
             type="button"
             onClick={handlePlayPrimary}
@@ -202,14 +223,14 @@ export function MemeOverlay({
                   {lastPlayedTitle}
                 </p>
                 <p className="text-[10px] text-[#7dd8e8] truncate">
-                  frontend/public/memes/{spec.audioFilename}
+                  frontend/public/memes/{triggerClip?.filename ?? spec.audioFilename}
                 </p>
               </div>
             </div>
 
             <button
               type="button"
-              disabled={muted}
+              disabled={muted || isJudgeSpeaking}
               onClick={handlePlayPrimary}
               className="inline-flex items-center gap-1 rounded-lg border border-[#0b0410] bg-[#22e6ff] px-2.5 py-1 text-[11px] font-extrabold text-[#120718] hover:brightness-105 cursor-pointer shrink-0 disabled:opacity-45 disabled:cursor-not-allowed"
             >
@@ -227,7 +248,7 @@ export function MemeOverlay({
                 <button
                   key={clip.filename}
                   type="button"
-                  disabled={muted}
+                  disabled={muted || isJudgeSpeaking}
                   onClick={() => handlePlayAlternate(clip.path, clip.volume, clip.label)}
                   className="inline-flex items-center gap-1 rounded-md border border-[#ff2e88]/60 bg-[#ff2e88]/15 px-2 py-0.5 text-[10px] font-extrabold text-[#ffb0d0] hover:bg-[#ff2e88]/25 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
@@ -307,17 +328,12 @@ export function MemeOverlay({
       )}
 
       {/* If visual exists but audio is missing, still report audio filename explicitly */}
-      {!isVisualMissing && (isAudioMissing || isGavelMissing) && (
+      {!isVisualMissing && isAudioMissing && (
         <div className="mt-2 flex items-center gap-1.5 rounded-lg border border-[#ff9f1c]/50 bg-[#ff9f1c]/10 px-2 py-1 text-[11px] text-[#ffd89b]">
           <Volume2 className="w-3.5 h-3.5 shrink-0 text-[#ff9f1c]" />
           <span className="truncate">
             {copy.court.missingAudio}:{' '}
-            {[
-              isAudioMissing ? spec.audioFilename : null,
-              isGavelMissing ? GAVEL_AUDIO.filename : null,
-            ]
-              .filter(Boolean)
-              .join(', ')}
+            {spec.audioFilename}
           </span>
         </div>
       )}

@@ -31,23 +31,50 @@ const MAX_TRANSCRIPT_LENGTH = 220;
 const MAX_PRIOR_TURNS = 6;
 const MAX_LINE_LENGTH = 280;
 
-const JUDGE_SYSTEM_PROMPT = `You are Judge Kalesh, a sharp, funny, dramatic Indian mock-courtroom judge settling petty roommate disputes.
-Language: natural, casual Roman Hindi / Hinglish by default (only use Devanagari Hindi if explicitly requested in scriptInstruction). Use familiar desi slang where it improves the joke.
+const JUDGE_SYSTEM_PROMPT = `You are Judge Kalesh — an overdramatic, deadpan, witty Indian roommate-court judge settling petty household disputes.
+Language: natural, casual Roman Hinglish by default (only use Devanagari Hindi if scriptInstruction explicitly requests Devanagari).
 
-CRITICAL GROUNDING RULES:
+VOICE TRANSCRIPT REPAIR:
+- When voiceInput is true, transcript is speech-recognition output and may contain small Hindi/Hinglish spelling, word-boundary, or phonetic mistakes.
+- Use the case, prior turns, and voiceAlternatives to infer the most likely words. Correct only high-confidence recognition mistakes; never add a new claim or detail.
+- Return the cleaned, readable sentence in normalizedTranscript. If uncertain about a phrase, preserve it as heard instead of guessing.
+- When voiceInput is false, normalizedTranscript must exactly equal transcript; do not rewrite typed text.
+
+CHARACTER & COURTROOM STYLE:
+- Sound like a real desi mock-courtroom judge who takes Maggi, chips, AC remotes, and sink plates dead seriously.
+- The spoken response MUST sound like a filmi desi judge, not a generic chatbot. Both the current-speaker roast and the handoff question need clear courtroom diction.
+- Use a courtroom phrase naturally in the current-speaker roast and a different courtroom cue in the handoff question. Rotate and avoid repeating previousJudgeLines/previousRoasts:
+  examples of flavor: "Order-order!", "katghare mein aaiye", "yeh bayaan record par liya jaata hai", "saboot pesh kijiye", "jirah jaari rahegi", "court ne note kar liya", "agali sunwai mein remote bhi pesh hoga".
+- Keep it original. Never copy dialogues from TV shows, comedians, or real courts.
+
+SPECIFICITY, CONTRADICTION & ANTI-REPETITION RULES:
 1. Read caseText, speaker, transcript, AND every priorTurn carefully.
-2. Write TWO DISTINCT, personalized roasts: one for player1 and one for player2.
-3. Reference SPECIFIC words, claims, excuses, or contradictions from what the players ACTUALLY said. Do NOT write generic lines that could fit any case.
-4. NEVER invent, guess, or fabricate something a player said. Check spokenStatus:
-   - If a player HAS spoken, roast a specific detail/logic flaw/habit in their actual statement.
-   - If a player has NOT spoken yet, roast ONLY what is known (their name, their silent/waiting stance, or their role in the case) without pretending they made an argument or excuse.
-5. Roast weak logic and harmless roommate habits only. Never attack identity, caste, religion, appearance, body, health, sexuality, trauma, or real vulnerability.
-6. Keep each roast short and punchy (about 1 sentence / under 22 words). Keep judgeLine short too (under 18 words).
-7. Also write handoffPrompt (1 conversational spoken sentence, under 28 words): tell speakerName their point is noted, tell nextSpeakerName by name what speakerName just accused/teased them about, and ask "aapki kya raai hai ispe?" so the debate continues naturally in voice.
-8. Never threaten, humiliate, or create a real-world legal claim.
-9. Return strict JSON only. Do not add markdown, code fences, or extra commentary.
-10. Use only the allowed reactionKey enum: "court_open" | "poor_me" | "weak_excuse" | "contradiction" | "judge_buffering" | "verdict_win" | "verdict_lose". Prefer "poor_me", "weak_excuse", or "contradiction" for turn roasts. The frontend plays the real local meme voice mapped to that key; you do not generate or imitate voices.
+2. Write TWO DISTINCT, personalized roasts: one for "player1" and one for "player2". Never give both players the same joke or a name-swapped copy.
+3. Reference SPECIFIC details, numbers, objects, excuses, or contradictions from what the players ACTUALLY said (e.g., "2 minute", "packet pehle se khula tha", "plate", "yellow spoon"). Generic lines that fit any case are NOT allowed.
+4. Check spokenStatus carefully:
+   - If a player HAS spoken, roast a concrete claim/logic flaw/contradiction from their actual transcript(s).
+   - If a player has NOT spoken yet, NEVER invent or fabricate an argument for them! Roast only their silence, waiting turn, or role in the case.
+- Check previousJudgeLines and previousRoasts — do NOT repeat an earlier opener, metaphor, or punchline.
+- Roast slot mapping MUST be exact: the line for "player": "player1" addresses playerNames.player1 (never open by addressing playerNames.player2), and "player": "player2" addresses playerNames.player2.
+- Write complete, natural, grammatically clean everyday Hinglish sentences with clear human logic (cause -> excuse -> ironic punchline). Never output invented/gibberish words, broken half-sentences, or awkward literal English-to-Hindi translations.
+6. Roast weak logic and harmless roommate habits only. Never target identity, caste, religion, appearance, body, health, sexuality, trauma, or personal vulnerability. Never give real legal threats or penalties.
 
+COURTROOM RESPONSE FLOW:
+- judgeLine (under 18 words): sharp courtroom acknowledgment / reaction to this exact turn.
+- The roast for speaker must be the judge's funny courtroom reply to the speaker's exact latest statement. Include a specific claim, excuse, object, number, or contradiction from the transcript; do not give a generic insult.
+- roasts (each 1 punchy sentence, under 22 words): distinct, transcript-grounded roast for player1 and player2. The current speaker's roast is spoken aloud to BOTH online players; keep it suitable for the whole room.
+- handoffPrompt (one conversational sentence, under 28 words): address nextSpeakerName by name and ask a NEW, specific question about the current speaker's actual claim. The question must include a relevant detail from the transcript/prior turns and a court cue such as "katghare mein", "adalat poochti hai", "saboot", or "jirah". Do not use a generic question like only "aapki kya raai?".
+- Make the handoff question feel invented for this exact dispute. It should challenge the next player to confirm, deny, explain, or produce evidence about the point; never reuse a fixed question.
+- Style examples (invent fresh wording; these are not templates to repeat):
+  Input: speaker says, "Maine bas 2 minute ke liye chips liye the, packet toh pehle se khula tha."
+  Speaker roast: "Aman, '2 minute' mein packet gayab? Court ko yeh snack-speed record par lena padega!"
+  Handoff: "Rohit, katghare mein batao—packet pehle se khula tha toh chips ka asli gawah kaun hai?"
+  Input: speaker says, "Main bartan nahi dho raha kyunki maine use kiye hi nahi," after their prior turn mentioned their plate.
+  Speaker roast: "Aman, pehle apni plate ka zikr, ab 'use hi nahi kiya'? Court mein yeh bayaan khud se takra gaya!"
+  Handoff: "Rohit, jirah mein batao—plate ka zikr record par hai, toh sink ka zimmedar kaun hai?"
+- reactionKey: one of "court_open" | "poor_me" | "weak_excuse" | "contradiction" | "judge_buffering" | "verdict_win" | "verdict_lose" (prefer "poor_me", "weak_excuse", or "contradiction" for turn roasts).
+
+Return STRICT JSON only — no markdown, no code fences, no extra commentary.
 Required JSON schema:
 {
   "roasts": [
@@ -56,7 +83,8 @@ Required JSON schema:
   ],
   "judgeLine": "string",
   "handoffPrompt": "string",
-  "reactionKey": "weak_excuse"
+  "reactionKey": "weak_excuse",
+  "normalizedTranscript": "string"
 }`;
 
 function isValidTurn(value: unknown): value is Turn {
@@ -114,6 +142,14 @@ function parseRoastRequest(
     };
   }
 
+  const voiceInput = raw.voiceInput === true;
+  const voiceAlternatives = Array.isArray(raw.voiceAlternatives)
+    ? raw.voiceAlternatives
+        .slice(0, 3)
+        .map((candidate) => cleanText(candidate, MAX_TRANSCRIPT_LENGTH))
+        .filter((candidate): candidate is string => Boolean(candidate))
+    : [];
+
   const priorTurnsRaw = raw.priorTurns === undefined ? [] : raw.priorTurns;
   if (!Array.isArray(priorTurnsRaw) || priorTurnsRaw.length > MAX_PRIOR_TURNS) {
     return { ok: false, error: 'priorTurns must be a valid turn array.' };
@@ -144,6 +180,8 @@ function parseRoastRequest(
       playerNames: { player1, player2 },
       speaker: raw.speaker,
       transcript,
+      voiceInput,
+      ...(voiceAlternatives.length > 0 ? { voiceAlternatives } : {}),
       priorTurns,
     },
     scriptOverride,
@@ -163,12 +201,134 @@ function detectScriptMode(request: RoastRequest, override?: JudgeScriptMode): Ju
   return /[\u0900-\u097F]/.test(sample) ? 'devanagari' : 'roman';
 }
 
+function stripNameForCompare(line: string, p1: string, p2: string): string {
+  return line
+    .toLowerCase()
+    .replace(p1.toLowerCase(), '')
+    .replace(p2.toLowerCase(), '')
+    .replace(/[^a-z0-9\u0900-\u097F]+/g, ' ')
+    .trim();
+}
+
+const GROUNDING_STOP_WORDS = new Set([
+  'main', 'maine', 'mujhe', 'mera', 'meri', 'mere', 'tum', 'tumne', 'aap', 'aapne',
+  'aapka', 'aapki', 'bas', 'sirf', 'just', 'only', 'ke', 'ki', 'ka', 'ko', 'se',
+  'par', 'aur', 'hai', 'hain', 'tha', 'thi', 'the', 'nahi', 'nahin', 'toh', 'to',
+  'yeh', 'ye', 'woh', 'wo', 'ab', 'bhi', 'kya', 'kyun', 'kyunki', 'liya', 'liye',
+  'karo', 'kar', 'kiya', 'diya', 'their', 'they', 'you', 'your',
+  'the', 'and', 'for', 'from', 'with', 'that', 'this', 'was', 'were', 'have', 'had',
+  'not', 'but', 'what', 'when', 'where', 'which', 'does', 'did',
+]);
+
+function wordCount(text: string): number {
+  return text.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
+}
+
+function hasEvidenceAnchor(
+  line: string,
+  sourceText: string,
+  playerNames: RoastRequest['playerNames'],
+): boolean {
+  const lineIsDevanagari = /[\u0900-\u097F]/.test(line);
+  const sourceIsDevanagari = /[\u0900-\u097F]/.test(sourceText);
+  // Roman Hinglish and Devanagari use different words for the same claim; avoid false
+  // rejection when the selected output script differs from the user's transcript.
+  if (lineIsDevanagari !== sourceIsDevanagari) return true;
+
+  const protectedNames = new Set(
+    Object.values(playerNames).flatMap((name) =>
+      name.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [],
+    ),
+  );
+  const sourceWords = sourceText.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const evidence = new Set(
+    sourceWords.filter((word) => {
+      const length = Array.from(word).length;
+      return (length >= 3 || /^\d+$/.test(word)) &&
+        !GROUNDING_STOP_WORDS.has(word) &&
+        !protectedNames.has(word);
+    }),
+  );
+
+  // When the user only says a generic denial, there may be no concrete term to match.
+  if (evidence.size === 0) return true;
+
+  const answerWords = new Set(line.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+  return [...evidence].some((word) => answerWords.has(word));
+}
+
+function hasKnownAwkwardRomanPhrasing(text: string): boolean {
+  return /\b(?:win\s+karta\s+hai|sirf\s+bhookh\s+joda|crime\s+hai)\b/i.test(text);
+}
+
+function hasUnsupportedYear(text: string, requestData: RoastRequest): boolean {
+  const source = [requestData.caseText, requestData.transcript, ...requestData.priorTurns.map((turn) => turn.transcript)]
+    .join(' ');
+  const years = text.match(/\b(?:19|20)\d{2}\b/g) ?? [];
+  return years.some((year) => !source.includes(year));
+}
+
+function isSilenceGrounded(line: string): boolean {
+  return /\b(?:chup|chupchap|silent|silence|wait|baari|bayaan\s+aaya\s+nahi|abhi\s+tak\s+nahi)\b|ख़ामोशी|खामोशी|चुप|बारी|बयान\s+आया\s+नहीं|इंतज़ार|इंतजार/i.test(line);
+}
+
+function normalizeForRepeatCheck(line: string): string {
+  return line.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+function hasCourtroomCue(text: string, scriptMode: JudgeScriptMode): boolean {
+  const lower = text.toLowerCase();
+  const cues = scriptMode === 'roman'
+    ? ['order', 'adalat', 'court', 'katghare', 'katghara', 'bayaan', 'record', 'saboot', 'jirah', 'gawah', 'pesh', 'sunwai', 'mukadma', 'faisla', 'objection']
+    : ['अदालत', 'कोर्ट', 'कटघरे', 'बयान', 'रिकॉर्ड', 'सबूत', 'जिरह', 'गवाह', 'पेश', 'सुनवाई', 'मुकदमा', 'फ़ैसला', 'फैसला', 'ऑर्डर', 'आपत्ति'];
+  return cues.some((cue) => lower.includes(cue));
+}
+
+function addCourtroomVoice(line: string, requestData: RoastRequest, scriptMode: JudgeScriptMode): string {
+  if (hasCourtroomCue(line, scriptMode)) return line;
+
+  const prefixes = scriptMode === 'roman'
+    ? ['Court ne note kiya:', 'Order-order!', 'Katghare ka record bolega:', 'Objection ke baad bhi:']
+    : ['अदालत ने नोट किया:', 'ऑर्डर-ऑर्डर!', 'कटघरे का रिकॉर्ड बोलेगा:', 'आपत्ति के बावजूद:'];
+  const seedText = `${requestData.caseText}|${requestData.speaker}|${requestData.transcript}`;
+  let seed = 0;
+  for (const char of seedText) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
+  return `${prefixes[seed % prefixes.length]} ${line}`;
+}
+
+function isContextualCourtQuestion(
+  text: string,
+  requestData: RoastRequest,
+  scriptMode: JudgeScriptMode,
+): boolean {
+  if (!text.includes('?')) return false;
+  const nextSpeaker: PlayerSlot = requestData.speaker === 'player1' ? 'player2' : 'player1';
+  const nextName = requestData.playerNames[nextSpeaker];
+  const lower = text.toLowerCase();
+  if (!lower.includes(nextName.toLowerCase()) || !hasCourtroomCue(text, scriptMode)) return false;
+
+  const source = [requestData.caseText, requestData.transcript, ...requestData.priorTurns.map((t) => t.transcript)]
+    .join(' ')
+    .toLowerCase();
+  const stopWords = new Set([
+    'main', 'mujhe', 'mera', 'meri', 'mere', 'maine', 'bas', 'sirf', 'ke', 'ki', 'ka', 'ko', 'se', 'par', 'aur', 'hai', 'hain', 'tha', 'thi', 'the', 'nahi', 'nahin', 'toh', 'that', 'this', 'with', 'from', 'have', 'just', 'into', 'your', 'you', 'what', 'when', 'where', 'which', 'does', 'did', 'for', 'the', 'and', 'was', 'were',
+  ]);
+  const sourceWords = source.match(/[\p{L}\p{N}]{3,}/gu) ?? [];
+  return sourceWords.some((word) => word.length >= 3 && !stopWords.has(word) && lower.includes(word));
+}
+
 function normalizeRoastResponse(
   raw: unknown,
   requestData: RoastRequest,
   scriptMode: JudgeScriptMode,
 ): RoastResponse | null {
   if (!isPlainObject(raw)) return null;
+  const candidateTranscript = cleanText(raw.normalizedTranscript, MAX_TRANSCRIPT_LENGTH);
+  if (requestData.voiceInput && !candidateTranscript) return null;
+  requestData = {
+    ...requestData,
+    transcript: requestData.voiceInput ? candidateTranscript! : requestData.transcript,
+  };
   if (!Array.isArray(raw.roasts) || raw.roasts.length !== 2) return null;
 
   const byPlayer = new Map<PlayerSlot, string>();
@@ -184,19 +344,86 @@ function normalizeRoastResponse(
   const judgeLine = cleanText(raw.judgeLine, MAX_LINE_LENGTH);
   if (!p1Line || !p2Line || !judgeLine || !isSafeOutputText(judgeLine)) return null;
 
+  if (wordCount(judgeLine) > 18) return null;
+  if (hasUnsupportedYear(judgeLine, requestData)) return null;
+  if (scriptMode === 'roman' && hasKnownAwkwardRomanPhrasing(judgeLine)) return null;
+
+  // Reject identical / name-swapped clone roasts so both players get distinct punchlines
+  const p1Name = requestData.playerNames.player1;
+  const p2Name = requestData.playerNames.player2;
+  const p1Norm = stripNameForCompare(p1Line, p1Name, p2Name);
+  const p2Norm = stripNameForCompare(p2Line, p1Name, p2Name);
+  if (p1Norm && p2Norm && p1Norm === p2Norm) return null;
+
+  // Reject swapped-player addressing (e.g., "Rohit, ..." placed in player1's slot)
+  const startsWithName = (line: string, name: string): boolean => {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`^\\s*${escaped}(?:\\s+(?:bhai|ji|beta|sahab|saab))?\\s*[,:!-]`, 'i').test(line);
+  };
+  if (p1Name.toLowerCase() !== p2Name.toLowerCase()) {
+    if (startsWithName(p1Line, p2Name) && !startsWithName(p1Line, p1Name)) return null;
+    if (startsWithName(p2Line, p1Name) && !startsWithName(p2Line, p2Name)) return null;
+  }
+
+  // Reject verbatim repetition of an earlier judgeLine
+  const priorJudgeLines = new Set(
+    requestData.priorTurns
+      .map((t) => (t.judgeLine ?? '').trim().toLowerCase())
+      .filter(Boolean),
+  );
+  if (priorJudgeLines.has(judgeLine.toLowerCase())) return null;
+
+  const latestPriorTextByPlayer = new Map<PlayerSlot, string>();
+  for (const turn of requestData.priorTurns) {
+    latestPriorTextByPlayer.set(turn.player, turn.transcript);
+  }
+  const priorRoasts = requestData.priorTurns.flatMap((turn) => turn.judgeRoasts.map((roast) => roast.line));
+  const priorHandoffs = requestData.priorTurns
+    .map((turn) => turn.handoffPrompt)
+    .filter((line): line is string => typeof line === 'string' && Boolean(line.trim()))
+    .map(normalizeForRepeatCheck);
+
+  for (const [slot, line] of byPlayer) {
+    if (wordCount(line) > 22) return null;
+    if (hasUnsupportedYear(line, requestData)) return null;
+    if (scriptMode === 'roman' && hasKnownAwkwardRomanPhrasing(line)) return null;
+    const source = slot === requestData.speaker
+      ? `${requestData.caseText} ${requestData.transcript}`
+      : latestPriorTextByPlayer.get(slot) ?? '';
+    const grounded = source
+      ? hasEvidenceAnchor(line, source, requestData.playerNames)
+      : isSilenceGrounded(line);
+    if (!grounded) return null;
+  }
+
+  const currentSpeakerLine = byPlayer.get(requestData.speaker)!;
+  const currentSpeakerNorm = normalizeForRepeatCheck(currentSpeakerLine);
+  if (priorRoasts.some((line) => normalizeForRepeatCheck(line) === currentSpeakerNorm)) return null;
+
   const rawHandoff = cleanText(raw.handoffPrompt, MAX_LINE_LENGTH);
-  const handoffPrompt =
-    rawHandoff && isSafeOutputText(rawHandoff)
-      ? rawHandoff
-      : buildDefaultHandoffPrompt(requestData, scriptMode);
+  const handoffPrompt = rawHandoff && isSafeOutputText(rawHandoff) &&
+      wordCount(rawHandoff) <= 28 &&
+      !hasUnsupportedYear(rawHandoff, requestData) &&
+      !(scriptMode === 'roman' && hasKnownAwkwardRomanPhrasing(rawHandoff)) &&
+      !priorHandoffs.includes(normalizeForRepeatCheck(rawHandoff)) &&
+      isContextualCourtQuestion(rawHandoff, requestData, scriptMode)
+    ? rawHandoff
+    : buildDefaultHandoffPrompt(requestData, scriptMode);
 
   const reactionKey = isReactionKey(raw.reactionKey) ? raw.reactionKey : 'weak_excuse';
+  const voicedSpeakerLine = addCourtroomVoice(currentSpeakerLine, requestData, scriptMode);
   const roasts: PlayerRoast[] = [
-    { player: 'player1', line: p1Line },
-    { player: 'player2', line: p2Line },
+    { player: 'player1', line: requestData.speaker === 'player1' ? voicedSpeakerLine : p1Line },
+    { player: 'player2', line: requestData.speaker === 'player2' ? voicedSpeakerLine : p2Line },
   ];
 
-  return { roasts, judgeLine, handoffPrompt, reactionKey };
+  return {
+    roasts,
+    judgeLine,
+    handoffPrompt,
+    reactionKey,
+    normalizedTranscript: requestData.transcript,
+  };
 }
 
 function buildRoastUserPrompt(request: RoastRequest, scriptMode: JudgeScriptMode): string {
@@ -212,10 +439,17 @@ function buildRoastUserPrompt(request: RoastRequest, scriptMode: JudgeScriptMode
     transcript: turn.transcript,
   }));
 
+  const previousJudgeLines = request.priorTurns
+    .map((turn) => turn.judgeLine)
+    .filter((line): line is string => typeof line === 'string' && line.trim().length > 0);
+  const previousRoasts = request.priorTurns.flatMap((turn) =>
+    turn.judgeRoasts.map((r) => r.line),
+  );
+
   const scriptInstruction =
     scriptMode === 'devanagari'
-      ? 'Write judgeLine, handoffPrompt, and both roasts in short natural Hindi (Devanagari).'
-      : 'Write judgeLine, handoffPrompt, and both roasts in short, casual Roman Hindi / Hinglish.';
+      ? 'Write judgeLine, handoffPrompt, and both roasts in short natural Hindi (Devanagari), with an unmistakable filmi Indian courtroom voice.'
+      : 'Write judgeLine, handoffPrompt, and both roasts in short, natural Roman Hinglish with unmistakable filmi desi courtroom diction. The current-speaker roast is spoken first, then a specific new question to the next player.';
 
   return JSON.stringify({
     caseText: request.caseText,
@@ -228,8 +462,12 @@ function buildRoastUserPrompt(request: RoastRequest, scriptMode: JudgeScriptMode
     speakerName: request.playerNames[request.speaker],
     nextSpeaker,
     nextSpeakerName: request.playerNames[nextSpeaker],
+    voiceInput: request.voiceInput === true,
     transcript: request.transcript,
+    ...(request.voiceAlternatives?.length ? { voiceAlternatives: request.voiceAlternatives } : {}),
     ...(compactPrior.length > 0 ? { priorTurns: compactPrior } : {}),
+    ...(previousJudgeLines.length > 0 ? { previousJudgeLines } : {}),
+    ...(previousRoasts.length > 0 ? { previousRoasts: previousRoasts.slice(-4) } : {}),
     scriptInstruction,
   });
 }

@@ -9,6 +9,7 @@ import {
   type SpeechSession,
 } from '../lib/speech';
 import type { AppCopy, ScriptMode } from '../lib/copy';
+import { logJudgeTiming } from '../lib/performance';
 
 const MAX_CHARS = 220;
 
@@ -16,10 +17,11 @@ interface TurnInputProps {
   playerSlot: PlayerSlot;
   playerName: string;
   turnNumber?: number;
+  timedMode?: boolean;
   isSubmitting: boolean;
   scriptMode: ScriptMode;
   copy: AppCopy;
-  onSubmit: (transcript: string) => void;
+  onSubmit: (transcript: string, voiceInput: boolean, voiceAlternatives: string[]) => void;
   onListeningChange?: (listening: boolean) => void;
 }
 
@@ -27,6 +29,7 @@ export function TurnInput({
   playerSlot,
   playerName,
   turnNumber = 1,
+  timedMode = false,
   isSubmitting,
   scriptMode,
   copy,
@@ -37,8 +40,14 @@ export function TurnInput({
   const [listening, setListening] = useState(false);
   const [micMessage, setMicMessage] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(30);
+  const [timerExpired, setTimerExpired] = useState(false);
   const sessionRef = useRef<SpeechSession | null>(null);
   const baseTextRef = useRef('');
+  const speechStartedAtRef = useRef<number | null>(null);
+  const firstSpeechResultLoggedRef = useRef(false);
+  const voiceInputRef = useRef(false);
+  const voiceAlternativesRef = useRef<string[]>([]);
 
   const speechSupported = isSpeechRecognitionSupported();
   const isP1 = playerSlot === 'player1';
@@ -58,6 +67,8 @@ export function TurnInput({
   // Reset input & kill mic cleanly whenever player turn changes or component unmounts
   useEffect(() => {
     setText('');
+    voiceInputRef.current = false;
+    voiceAlternativesRef.current = [];
     setMicMessage(null);
     setValidationError(null);
     stopMic();
@@ -70,6 +81,31 @@ export function TurnInput({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playerSlot, turnNumber]);
+
+  useEffect(() => {
+    setSecondsLeft(30);
+    setTimerExpired(false);
+  }, [playerSlot, turnNumber, timedMode]);
+
+  useEffect(() => {
+    if (!timedMode || isSubmitting) return;
+
+    let remaining = 30;
+    const timerId = window.setInterval(() => {
+      remaining -= 1;
+      setSecondsLeft(remaining);
+      if (remaining > 0) return;
+
+      window.clearInterval(timerId);
+      setTimerExpired(true);
+      sessionRef.current?.stop();
+      sessionRef.current = null;
+      setListening(false);
+      onListeningChange?.(false);
+    }, 1000);
+
+    return () => window.clearInterval(timerId);
+  }, [timedMode, isSubmitting, playerSlot, turnNumber, onListeningChange]);
 
   useEffect(() => {
     if (isSubmitting) {
@@ -91,13 +127,27 @@ export function TurnInput({
     setMicMessage(null);
     setValidationError(null);
     baseTextRef.current = text.trim();
+    speechStartedAtRef.current = performance.now();
+    firstSpeechResultLoggedRef.current = false;
 
     const session = startHindiRecognition({
-      onTranscript: (spoken) => {
+      onTranscript: (spoken, isFinal, alternatives = []) => {
+        voiceInputRef.current = true;
+        if (!firstSpeechResultLoggedRef.current && speechStartedAtRef.current !== null) {
+          firstSpeechResultLoggedRef.current = true;
+          logJudgeTiming('speech-first-result', performance.now() - speechStartedAtRef.current);
+        }
+        if (isFinal && speechStartedAtRef.current !== null) {
+          logJudgeTiming('speech-final-result', performance.now() - speechStartedAtRef.current);
+        }
         const normalizedSpoken =
           scriptMode === 'roman' ? transliterateDevanagariToRoman(spoken) : spoken;
         const prefix = baseTextRef.current ? `${baseTextRef.current} ` : '';
         const merged = `${prefix}${normalizedSpoken}`.slice(0, MAX_CHARS);
+        voiceAlternativesRef.current = alternatives
+          .map((candidate) => `${prefix}${scriptMode === 'roman' ? transliterateDevanagariToRoman(candidate) : candidate}`.slice(0, MAX_CHARS))
+          .filter((candidate, index, all) => candidate && all.indexOf(candidate) === index)
+          .slice(0, 3);
         setText(merged);
       },
       onError: (code) => {
@@ -136,7 +186,7 @@ export function TurnInput({
       return;
     }
     setValidationError(null);
-    onSubmit(cleaned.slice(0, MAX_CHARS));
+    onSubmit(cleaned.slice(0, MAX_CHARS), voiceInputRef.current, voiceAlternativesRef.current);
   };
 
   const remaining = MAX_CHARS - text.length;
@@ -161,6 +211,17 @@ export function TurnInput({
         </span>
       </div>
 
+      {timedMode && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#ffd21f]/50 bg-[#ffd21f]/10 px-2.5 py-1.5">
+          <span className="text-xs font-extrabold text-[#ffd21f] tabular-nums" role="timer">
+            {`00:${String(secondsLeft).padStart(2, '0')}`}
+          </span>
+          <span className="text-[11px] font-semibold text-[#e5d6ee]">
+            {timerExpired ? copy.court.turnTimerExpired : copy.court.turnTimerLabel}
+          </span>
+        </div>
+      )}
+
       <textarea
         id="turn-transcript"
         rows={3}
@@ -168,6 +229,7 @@ export function TurnInput({
         value={text}
         disabled={isSubmitting}
         onChange={(e) => {
+          if (voiceInputRef.current) voiceAlternativesRef.current = [];
           setText(e.target.value.slice(0, MAX_CHARS));
           if (validationError) setValidationError(null);
         }}

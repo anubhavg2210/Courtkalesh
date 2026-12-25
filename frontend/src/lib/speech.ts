@@ -3,7 +3,7 @@ export interface SpeechRecognitionEventLike {
   results: ArrayLike<{
     isFinal: boolean;
     length: number;
-    [index: number]: { transcript: string };
+    [index: number]: { transcript: string; confidence?: number };
   }>;
 }
 
@@ -46,7 +46,7 @@ export function isSpeechSynthesisSupported(): boolean {
 }
 
 export interface RecognitionHandlers {
-  onTranscript: (text: string, isFinal: boolean) => void;
+  onTranscript: (text: string, isFinal: boolean, alternatives?: string[]) => void;
   onError: (code: 'unsupported' | 'denied' | 'error') => void;
   onEnd: () => void;
 }
@@ -81,11 +81,13 @@ export function startHindiRecognition(
   recognition.lang = locale;
   recognition.continuous = false;
   recognition.interimResults = true;
-  recognition.maxAlternatives = 1;
+  recognition.maxAlternatives = 3;
 
   recognition.onresult = (event) => {
     let finalText = '';
     let interimText = '';
+    const candidateFinal = ['', '', ''];
+    const candidateInterim = ['', '', ''];
     for (let i = 0; i < event.results.length; i += 1) {
       const result = event.results[i];
       const phrase = result?.[0]?.transcript ?? '';
@@ -94,10 +96,18 @@ export function startHindiRecognition(
       } else {
         interimText += phrase;
       }
+      for (let alternativeIndex = 0; alternativeIndex < 3; alternativeIndex += 1) {
+        const alternative = result?.[alternativeIndex]?.transcript ?? phrase;
+        if (result.isFinal) candidateFinal[alternativeIndex] += `${alternative} `;
+        else candidateInterim[alternativeIndex] += alternative;
+      }
     }
     const combined = `${finalText}${interimText}`.trim();
+    const alternatives = candidateFinal
+      .map((candidate, index) => `${candidate}${candidateInterim[index]}`.trim())
+      .filter((candidate, index, all) => candidate && all.indexOf(candidate) === index);
     const lastResult = event.results[event.results.length - 1];
-    handlers.onTranscript(combined, Boolean(lastResult?.isFinal));
+    handlers.onTranscript(combined, Boolean(lastResult?.isFinal), alternatives);
   };
 
   recognition.onerror = (event) => {
@@ -153,16 +163,216 @@ function pickBestIndianVoice(): SpeechSynthesisVoice | null {
   );
 }
 
+/**
+ * Curated whole-word Roman Hinglish -> Devanagari pronunciation map for TTS ONLY.
+ * Inspired by OpenHinglish's display-vs-speech separation while keeping English words,
+ * numbers, and proper player names completely untouched.
+ * Never used to alter UI display text.
+ */
+const HI_TTS_WORD_MAP: Record<string, string> = {
+  adalat: 'अदालत',
+  faisla: 'फैसला',
+  sunaaya: 'सुनाया',
+  sunaya: 'सुनाया',
+  jaata: 'जाता',
+  jata: 'जाता',
+  jaati: 'जाती',
+  jati: 'जाती',
+  bayaan: 'बयान',
+  bayan: 'बयान',
+  katghare: 'कटघरे',
+  katghara: 'कटघरा',
+  aaiye: 'आइए',
+  aiye: 'आइए',
+  saboot: 'सबूत',
+  pesh: 'पेश',
+  kijiye: 'कीजिए',
+  jirah: 'जिरह',
+  jaari: 'जारी',
+  rahegi: 'रहेगी',
+  sunwai: 'सुनवाई',
+  agali: 'अगली',
+  agli: 'अगली',
+  saza: 'सज़ा',
+  kalesh: 'कलेश',
+  bartan: 'बर्तन',
+  bahana: 'बहाना',
+  bahane: 'बहाने',
+  chup: 'चुप',
+  chupchap: 'चुपचाप',
+  chupchaap: 'चुपचाप',
+  shaant: 'शांत',
+  pehle: 'पहले',
+  khula: 'खुला',
+  khuli: 'खुली',
+  kyunki: 'क्योंकि',
+  maine: 'मैंने',
+  nahi: 'नहीं',
+  nahin: 'नहीं',
+  hai: 'है',
+  hain: 'हैं',
+  hoga: 'होगा',
+  hogi: 'होगी',
+  hua: 'हुआ',
+  hui: 'हुई',
+  kar: 'कर',
+  karo: 'करो',
+  karenge: 'करेंगे',
+  liya: 'लिया',
+  liye: 'लिए',
+  diya: 'दिया',
+  raha: 'रहा',
+  rahi: 'रही',
+  rahe: 'रहे',
+  toh: 'तो',
+  bhi: 'भी',
+  abhi: 'अभी',
+  yeh: 'यह',
+  ye: 'ये',
+  aapki: 'आपकी',
+  aapka: 'आपका',
+  tumhara: 'तुम्हारा',
+  tumhari: 'तुम्हारी',
+  mera: 'मेरा',
+  meri: 'मेरी',
+  kya: 'क्या',
+  raai: 'राय',
+  ispe: 'इसपे',
+  par: 'पर',
+  mein: 'में',
+  se: 'से',
+  ko: 'को',
+  ka: 'का',
+  ki: 'की',
+  ke: 'के',
+  aur: 'और',
+  ya: 'या',
+  bas: 'बस',
+  sirf: 'सिर्फ़',
+  bahut: 'बहुत',
+  thoda: 'थोड़ा',
+  zyada: 'ज़्यादा',
+  chhota: 'छोटा',
+  lamba: 'लंबा',
+  lambi: 'लंबी',
+  baat: 'बात',
+  bina: 'बिना',
+  suno: 'सुनो',
+  bolo: 'बोलो',
+  chai: 'चाय',
+  adrak: 'अदरक',
+  paani: 'पानी',
+  ghar: 'घर',
+  kal: 'कल',
+  aaj: 'आज',
+  raat: 'रात',
+  subah: 'सुबह',
+  baje: 'बजे',
+  kamzor: 'कमज़ोर',
+  mazboot: 'मज़बूत',
+  daleel: 'दलील',
+  daleelein: 'दलीलें',
+  zimmedari: 'ज़िम्मेदारी',
+  zimmedaari: 'ज़िम्मेदारी',
+  jeet: 'जीत',
+  gaye: 'गए',
+  gaya: 'गया',
+  gayi: 'गई',
+  aap: 'आप',
+  aapko: 'आपको',
+  aapne: 'आपने',
+  aapke: 'आपके',
+  unki: 'उनकी',
+  unka: 'उनका',
+  unke: 'उनके',
+  wali: 'वाली',
+  wale: 'वाले',
+  wala: 'वाला',
+  paaya: 'पाया',
+  karna: 'करना',
+  record: 'रिकॉर्ड',
+  jhoot: 'झूठ',
+  jhooth: 'झूठ',
+  sacch: 'सच',
+  sach: 'सच',
+  haar: 'हार',
+  haq: 'हक़',
+  dono: 'दोनों',
+  bhai: 'भाई',
+  saab: 'साहब',
+  sahab: 'साहब',
+  naya: 'नया',
+  pichhla: 'पिछला',
+  pichhle: 'पिछले',
+  zikr: 'ज़िक्र',
+  dhoya: 'धोया',
+  dhoyega: 'धोएगा',
+  banayega: 'बनाएगा',
+  laana: 'लाना',
+  suna: 'सुना',
+  pakad: 'पकड़',
+  pakde: 'पकड़े',
+  phir: 'फिर',
+};
+
+/**
+ * Formats display Roman Hinglish text for Web Speech API synthesis WITHOUT changing UI text.
+ * - For `hi-IN` voices: maps known common Roman-Hindi words to Devanagari while preserving
+ *   English words, acronyms, numbers, and proper names verbatim.
+ * - For `en-IN`/other voices: keeps clean Roman text with smoothed punctuation/units.
+ */
+export function formatJudgeSpeechText(
+  displayText: string,
+  voiceLang = 'hi-IN',
+  protectedWords: string[] = [],
+): string {
+  const smoothed = displayText
+    .replace(/°\s*C\b/gi, ' degree ')
+    .replace(/[—–]/g, ', ')
+    .replace(/["“”]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!smoothed) return '';
+
+  // Only convert curated Hindi words when the selected TTS voice is Hindi (`hi*`)
+  if (!voiceLang.toLowerCase().startsWith('hi')) {
+    return smoothed;
+  }
+
+  const protectedWordSet = new Set(
+    protectedWords.map((word) => word.trim().toLocaleLowerCase()).filter(Boolean),
+  );
+
+  return smoothed.replace(/\b[A-Za-z]+\b/g, (word) => {
+    // Keep ALL-CAPS acronyms (e.g., AC, CID, CCTV) and capitalized proper names intact
+    if (word.length >= 2 && word === word.toUpperCase()) {
+      return word;
+    }
+    const lower = word.toLowerCase();
+    if (protectedWordSet.has(lower)) return word;
+    return HI_TTS_WORD_MAP[lower] ?? word;
+  });
+}
+
 export interface SpeakJudgeOptions {
   enabled?: boolean;
   muted?: boolean;
   rate?: number;
+  protectedWords?: string[];
   onStart?: () => void;
   onEnd?: () => void;
 }
 
 export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): void {
-  const { enabled = true, muted = false, rate = 1.03, onStart, onEnd } = options;
+  const {
+    enabled = true,
+    muted = false,
+    rate = 1.03,
+    protectedWords = [],
+    onStart,
+    onEnd,
+  } = options;
   const clean = text.trim();
   if (!enabled || muted || !clean || !isSpeechSynthesisSupported()) {
     onEnd?.();
@@ -171,8 +381,14 @@ export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): 
 
   try {
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(clean);
     const voice = pickBestIndianVoice();
+    const targetLang = voice?.lang || 'hi-IN';
+    const speechText = formatJudgeSpeechText(clean, targetLang, protectedWords);
+    if (!speechText) {
+      onEnd?.();
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(speechText);
     if (voice) {
       utterance.voice = voice;
       utterance.lang = voice.lang;

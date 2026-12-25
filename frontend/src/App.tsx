@@ -11,8 +11,11 @@ import type {
 } from '../../shared/types';
 import { getCopy, type ScriptMode } from './lib/copy';
 import { requestJudgeRoast, requestJudgeVerdict } from './lib/judgeClient';
+import { buildTurnVoiceSpeech } from './lib/turnSpeech';
+import { logJudgeTiming } from './lib/performance';
 import {
   auditMemeAssets,
+  duckMemeAudio,
   preloadMemeAssets,
   stopMemeAudio,
   type MemeAvailabilityReport,
@@ -54,46 +57,14 @@ function buildCourtOpenSpeech(targetRoom: Room, mode: ScriptMode): string {
   return `Order, order! ${targetRoom.player1Name} aur ${targetRoom.player2Name} ka court shuru! ${targetRoom.player1Name}, pehle aap apna point bolo!`;
 }
 
-function buildTurnVoiceSpeech(
-  turn: Turn,
-  targetRoom: Room,
-  mode: ScriptMode,
-  modeSession: 'local' | 'online',
-  mySlot: PlayerSlot | null,
-): string {
-  const speakerName = turn.player === 'player1' ? targetRoom.player1Name : targetRoom.player2Name;
-  const nextSlot: PlayerSlot = turn.player === 'player1' ? 'player2' : 'player1';
-  const nextName = nextSlot === 'player1' ? targetRoom.player1Name : targetRoom.player2Name;
-
-  // Speak ONLY the allowed private roast (your own roast in online mode, or current speaker's roast in pass & play).
-  const targetRoastSlot = modeSession === 'online' && mySlot ? mySlot : turn.player;
-  const privateRoast =
-    turn.judgeRoasts.find((r) => r.player === targetRoastSlot)?.line ?? '';
-  const cleanPoint = turn.transcript.trim().slice(0, 90);
-
-  const handoff =
-    turn.handoffPrompt?.trim() ||
-    (mode === 'devanagari'
-      ? `${speakerName} का पॉइंट नोट हो गया! ${nextName}, ${speakerName} आपसे कह रहे हैं: "${cleanPoint}" — आपकी क्या राय है इस पर?`
-      : `${speakerName} ka point note ho gaya! ${nextName}, ${speakerName} aapko yeh keh rahe hain: "${cleanPoint}" — aapki kya raai hai ispe?`);
-
-  return [privateRoast, handoff].filter(Boolean).join(' ');
-}
-
 function buildVerdictVoiceSpeech(
   targetVerdict: Verdict,
-  targetRoom: Room,
   mode: ScriptMode,
 ): string {
-  const winnerName =
-    targetVerdict.winner === 'player1' ? targetRoom.player1Name : targetRoom.player2Name;
-  const loserName =
-    targetVerdict.winner === 'player1' ? targetRoom.player2Name : targetRoom.player1Name;
-
   if (mode === 'devanagari') {
-    return `अंतिम फ़ैसला! विजेता हैं ${winnerName}! ${targetVerdict.ruling} ${loserName} की घरेलू सज़ा: ${targetVerdict.punishment}`;
+    return `${targetVerdict.ruling} सज़ा: ${targetVerdict.punishment}`;
   }
-  return `Final faisla! Winner hain ${winnerName}! ${targetVerdict.ruling} ${loserName} ki gharelu saza: ${targetVerdict.punishment}`;
+  return `${targetVerdict.ruling} Saza: ${targetVerdict.punishment}`;
 }
 
 export default function App() {
@@ -225,31 +196,41 @@ export default function App() {
     setReactionTriggerId(nextTriggerId);
   };
 
-  const handleMemeClipEnded = (endedTriggerId: number) => {
-    const pending = pendingSpeechRef.current;
-    if (!pending || pending.triggerId !== endedTriggerId) return;
-    pendingSpeechRef.current = null;
-
-    speakJudgeVoice(pending.text, {
+  const speakCourtText = (text: string) => {
+    let speechStarted = false;
+    const requestedAt = performance.now();
+    speakJudgeVoice(text, {
       enabled: ttsEnabledRef.current,
       muted: mutedRef.current,
-      onStart: () => setIsJudgeSpeaking(true),
-      onEnd: () => setIsJudgeSpeaking(false),
+      protectedWords: [roomRef.current?.player1Name, roomRef.current?.player2Name].filter(
+        (name): name is string => Boolean(name),
+      ),
+      onStart: () => {
+        speechStarted = true;
+        logJudgeTiming('tts-start', performance.now() - requestedAt);
+        duckMemeAudio();
+        setIsJudgeSpeaking(true);
+      },
+      onEnd: () => {
+        if (speechStarted) stopMemeAudio();
+        setIsJudgeSpeaking(false);
+      },
     });
   };
 
-  const handleVerdictMemeEnded = (endedTriggerId: number) => {
+  const handleTurnSpeechReady = (endedTriggerId: number) => {
+    const pending = pendingSpeechRef.current;
+    if (!pending || pending.triggerId !== endedTriggerId) return;
+    pendingSpeechRef.current = null;
+    speakCourtText(pending.text);
+  };
+
+  const handleVerdictSpeechReady = (endedTriggerId: number) => {
     if (endedTriggerId !== 1) return;
     const text = pendingVerdictSpeechRef.current;
     if (!text) return;
     pendingVerdictSpeechRef.current = null;
-
-    speakJudgeVoice(text, {
-      enabled: ttsEnabledRef.current,
-      muted: mutedRef.current,
-      onStart: () => setIsJudgeSpeaking(true),
-      onEnd: () => setIsJudgeSpeaking(false),
-    });
+    speakCourtText(text);
   };
 
   const resetLocalState = () => {
@@ -278,6 +259,7 @@ export default function App() {
     setIsBuffering(true);
     triggerReaction('judge_buffering', getCopy(scriptModeRef.current).court.judgeBuffering);
 
+    const requestStartedAt = performance.now();
     const { data, usedFallback } = await requestJudgeVerdict(
       {
         caseText: currentRoom.caseText,
@@ -288,6 +270,11 @@ export default function App() {
         turns: currentTurns,
       },
       scriptModeRef.current
+    );
+    logJudgeTiming(
+      'verdict-api',
+      performance.now() - requestStartedAt,
+      usedFallback ? 'mock fallback' : 'live provider',
     );
 
     const finalVerdict: Verdict = {
@@ -302,7 +289,6 @@ export default function App() {
 
     pendingVerdictSpeechRef.current = buildVerdictVoiceSpeech(
       finalVerdict,
-      currentRoom,
       scriptModeRef.current,
     );
     verdictRef.current = finalVerdict;
@@ -372,10 +358,11 @@ export default function App() {
       if (roomRef.current) {
         const speech = buildTurnVoiceSpeech(
           incomingTurn,
-          roomRef.current,
+          {
+            player1: roomRef.current.player1Name,
+            player2: roomRef.current.player2Name,
+          },
           scriptModeRef.current,
-          sessionModeRef.current,
-          localSlotRef.current,
         );
         triggerReaction(
           incomingTurn.reactionKey,
@@ -401,7 +388,6 @@ export default function App() {
       if (roomRef.current) {
         pendingVerdictSpeechRef.current = buildVerdictVoiceSpeech(
           incomingVerdict,
-          roomRef.current,
           scriptModeRef.current,
         );
       }
@@ -598,7 +584,11 @@ export default function App() {
     resetLocalState();
   };
 
-  const handleSubmitTurn = async (transcript: string) => {
+  const handleSubmitTurn = async (
+    transcript: string,
+    voiceInput = false,
+    voiceAlternatives: string[] = [],
+  ) => {
     if (!room || isBuffering) return;
     const speaker: PlayerSlot = turns.length % 2 === 0 ? 'player1' : 'player2';
     if (sessionMode === 'online' && localSlot !== speaker) return;
@@ -606,6 +596,7 @@ export default function App() {
     setIsBuffering(true);
     triggerReaction('judge_buffering', copy.court.judgeBuffering);
 
+    const requestStartedAt = performance.now();
     const { data, usedFallback } = await requestJudgeRoast(
       {
         caseText: room.caseText,
@@ -615,15 +606,22 @@ export default function App() {
         },
         speaker,
         transcript,
+        voiceInput,
+        ...(voiceInput && voiceAlternatives.length > 0 ? { voiceAlternatives } : {}),
         priorTurns: turns,
       },
       scriptMode
+    );
+    logJudgeTiming(
+      'roast-api',
+      performance.now() - requestStartedAt,
+      usedFallback ? 'mock fallback' : 'live provider',
     );
 
     const newTurn: Turn = {
       roomId: room.id,
       player: speaker,
-      transcript,
+      transcript: voiceInput ? data.normalizedTranscript?.trim() || transcript : transcript,
       submittedAt: new Date().toISOString(),
       judgeRoasts: data.roasts,
       judgeLine: data.judgeLine,
@@ -652,7 +650,11 @@ export default function App() {
       void channelRef.current.broadcast({ type: 'TURN_SUBMITTED', payload: newTurn });
     }
 
-    const speech = buildTurnVoiceSpeech(newTurn, room, scriptMode, sessionMode, localSlot);
+    const speech = buildTurnVoiceSpeech(
+      newTurn,
+      { player1: room.player1Name, player2: room.player2Name },
+      scriptMode,
+    );
     triggerReaction(data.reactionKey, data.judgeLine, speech);
   };
 
@@ -832,8 +834,10 @@ export default function App() {
             onToggleMute={handleToggleMute}
             onToggleTts={handleToggleTts}
             onListeningChange={setIsListening}
-            onMemeEnded={handleMemeClipEnded}
-            onSubmitTurn={(transcript) => void handleSubmitTurn(transcript)}
+            onSpeechReady={handleTurnSpeechReady}
+            onSubmitTurn={(transcript, voiceInput, voiceAlternatives) =>
+              void handleSubmitTurn(transcript, voiceInput, voiceAlternatives)
+            }
             onRequestVerdict={() => void handleRequestVerdict()}
             onReset={handleResetToSetup}
           />
@@ -851,7 +855,8 @@ export default function App() {
             canReplay={sessionMode === 'local' || localSlot === 'player1'}
             sessionMode={sessionMode}
             localSlot={localSlot}
-            onMemeEnded={handleVerdictMemeEnded}
+            isJudgeSpeaking={isJudgeSpeaking}
+            onSpeechReady={handleVerdictSpeechReady}
             onToggleMute={handleToggleMute}
             onReplaySameCase={handleReplaySameCase}
             onNewCase={handleResetToSetup}

@@ -8,9 +8,8 @@ import { build } from 'esbuild';
 const backendDir = dirname(fileURLToPath(import.meta.url));
 const rootDir = resolve(backendDir, '..');
 
-function loadRootEnv() {
-  const envPath = join(rootDir, '.env');
-  if (!existsSync(envPath)) return;
+function loadEnvFile(envPath) {
+  if (!existsSync(envPath)) return false;
 
   const lines = readFileSync(envPath, 'utf8').split(/\r?\n/);
   for (const rawLine of lines) {
@@ -20,6 +19,9 @@ function loadRootEnv() {
     if (eqIndex <= 0) continue;
 
     const key = line.slice(0, eqIndex).trim();
+    // Load server-side env vars only (never inject VITE_* into backend logic)
+    if (key.startsWith('VITE_')) continue;
+
     let value = line.slice(eqIndex + 1).trim();
     if (
       (value.startsWith('"') && value.endsWith('"')) ||
@@ -30,6 +32,21 @@ function loadRootEnv() {
     if (process.env[key] === undefined) {
       process.env[key] = value;
     }
+  }
+  return true;
+}
+
+function loadRootEnv() {
+  const rootEnv = join(rootDir, '.env');
+  const srcEnv = join(rootDir, 'src', '.env');
+  const loadedRoot = loadEnvFile(rootEnv);
+  const loadedSrc = loadEnvFile(srcEnv);
+  if (loadedRoot) {
+    console.log('[backend] Loaded env from .env');
+  } else if (loadedSrc) {
+    console.log('[backend] Loaded server env from src/.env (move to project root .env for Vite/deploy)');
+  } else {
+    console.warn('[backend] No .env file found (.env or src/.env) — using Mock/Demo fallback');
   }
 }
 

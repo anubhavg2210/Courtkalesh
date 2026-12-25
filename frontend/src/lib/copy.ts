@@ -58,6 +58,14 @@ export interface AppCopy {
   court: {
     caseBanner: string;
     roundProgress: (step: number) => string;
+    progressLabel: string;
+    caseStage: string;
+    turnStage: (name: string) => string;
+    verdictStage: string;
+    turnTimerLabel: string;
+    turnTimerOn: string;
+    turnTimerOff: string;
+    turnTimerExpired: string;
     judgeName: string;
     judgeReady: string;
     judgeBuffering: string;
@@ -182,6 +190,14 @@ const DEVANAGARI_COPY: AppCopy = {
   court: {
     caseBanner: 'मुक़दमा',
     roundProgress: (step) => `पॉइंट #${step}`,
+    progressLabel: 'अदालत की प्रगति',
+    caseStage: 'केस दर्ज',
+    turnStage: (name) => `${name} का बयान`,
+    verdictStage: 'फ़ैसला',
+    turnTimerLabel: '30 सेकंड टाइमर (इस डिवाइस पर)',
+    turnTimerOn: 'टाइमर चालू',
+    turnTimerOff: 'टाइमर बंद',
+    turnTimerExpired: 'समय पूरा—चाहें तो बयान पूरा करके जमा करें।',
     judgeName: 'जज कलेश',
     judgeReady: 'गवाह तैयार है — ऑर्डर, ऑर्डर!',
     judgeBuffering: 'जज साहब चाय पीकर फ़ैसला सोच रहे हैं...',
@@ -306,6 +322,14 @@ const ROMAN_COPY: AppCopy = {
   court: {
     caseBanner: 'Case',
     roundProgress: (step) => `Point #${step}`,
+    progressLabel: 'Court progress',
+    caseStage: 'Case filed',
+    turnStage: (name) => `${name} speaks`,
+    verdictStage: 'Faisla',
+    turnTimerLabel: '30s timer (this device)',
+    turnTimerOn: 'Timer on',
+    turnTimerOff: 'Timer off',
+    turnTimerExpired: 'Time is up—finish your point and submit when ready.',
     judgeName: 'Judge Kalesh',
     judgeReady: 'Gawah taiyaar hai — Order, Order!',
     judgeBuffering: 'Judge sahab chai peekar reply soch rahe hain...',
