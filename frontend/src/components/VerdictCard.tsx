@@ -13,10 +13,11 @@ import {
   Lock,
 } from 'lucide-react';
 import type { JudgeSource, PlayerSlot, ReactionKey, Room, Verdict } from '../../../shared/types';
+import { DEFAULT_P1_AVATAR, DEFAULT_P2_AVATAR } from '../../../shared/avatars';
 import { getJudgePersona } from '../../../shared/judges';
 import type { MemeAvailabilityReport } from '../lib/memeMap';
 import type { AppCopy, ScriptMode } from '../lib/copy';
-import { RoommateAvatarArt } from './landing/LandingArtwork';
+import { JudgeAvatarArt, PlayerAvatarArt } from './CourtAvatars';
 import { MemeOverlay } from './MemeOverlay';
 import { JudgeStatusLight } from './JudgeStatusLight';
 
@@ -65,6 +66,10 @@ export function VerdictCard({
 
   const winnerName = verdict.winner === 'player1' ? room.player1Name : room.player2Name;
   const loserName = verdict.winner === 'player1' ? room.player2Name : room.player1Name;
+  const winnerAvatar =
+    verdict.winner === 'player1'
+      ? room.player1Avatar ?? DEFAULT_P1_AVATAR
+      : room.player2Avatar ?? DEFAULT_P2_AVATAR;
   const judgePersona = getJudgePersona(room.judgeId);
   const judgeDisplayName =
     scriptMode === 'devanagari' ? judgePersona.nameHi : judgePersona.nameRoman;
@@ -181,7 +186,7 @@ export function VerdictCard({
         {/* Winner Spotlight Row */}
         <div className="grid grid-cols-[1fr_auto] gap-4 items-center rounded-lg border-2 border-[#0A080D] bg-[#FAF4E8] p-4 shadow-[4px_4px_0_#0A080D]">
           <div className="flex items-center gap-3.5 min-w-0">
-            <RoommateAvatarArt />
+            <PlayerAvatarArt avatarId={winnerAvatar} className="w-16 h-16" />
             <div className="min-w-0">
               <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#5A4E63]">
                 VERDICT ISSUED TO // {copy.verdict.winnerLabel}
@@ -248,9 +253,10 @@ export function VerdictCard({
               </p>
               <span
                 aria-hidden="true"
-                className="hidden sm:inline-block font-editorial italic font-bold text-sm text-[#16111C]/70 shrink-0"
+                className="hidden sm:inline-flex items-center gap-1.5 font-editorial italic font-bold text-sm text-[#16111C]/70 shrink-0"
               >
-                — {judgeDisplayName}
+                <JudgeAvatarArt judgeId={room.judgeId} className="w-8 h-8" />
+                <span>— {judgeDisplayName}</span>
               </span>
             </div>
           </div>

@@ -3,6 +3,7 @@ import { Languages, ArrowLeft } from 'lucide-react';
 import { CourtLogoMark } from './components/landing/LandingArtwork';
 import type {
   JudgePersonaId,
+  PlayerAvatarId,
   PlayerSlot,
   JudgeSource,
   ReactionKey,
@@ -12,6 +13,7 @@ import type {
   Turn,
   Verdict,
 } from '../../shared/types';
+import { DEFAULT_P1_AVATAR, DEFAULT_P2_AVATAR } from '../../shared/avatars';
 import {
   buildJudgeCourtOpenLine,
   buildJudgeVerdictSpeechLine,
@@ -104,6 +106,10 @@ export default function App() {
   const [createdLobby, setCreatedLobby] = useState<RoomLobbyInfo | null>(null);
   const [waitingLobbyInfo, setWaitingLobbyInfo] = useState<RoomLobbyInfo | null>(null);
   const [waitingForCode, setWaitingForCode] = useState<string | null>(null);
+  const [guestProfile, setGuestProfile] = useState<{
+    displayName?: string;
+    avatarId?: PlayerAvatarId;
+  } | null>(null);
   const [participants, setParticipants] = useState<PresenceParticipant[]>([]);
   const [realtimeStatus, setRealtimeStatus] = useState<RealtimeChannelStatus>('disabled');
   const [realtimeError, setRealtimeError] = useState<string | null>(null);
@@ -273,10 +279,12 @@ export default function App() {
     setIsJudgeSpeaking(false);
     setCreatedLobby(null);
     setWaitingLobbyInfo(null);
+    setGuestProfile(null);
     setRoom(null);
     setTurns([]);
     setVerdict(null);
     setWaitingForCode(null);
+    setGuestProfile(null);
     setIsBuffering(false);
     setIsListening(false);
     setJudgeSource(null);
@@ -349,6 +357,16 @@ export default function App() {
   const handleRealtimeEvent = (event: RealtimeEvent) => {
     if (event.type === 'ROOM_CREATED') {
       setWaitingLobbyInfo(event.payload);
+      return;
+    }
+
+    if (event.type === 'PARTICIPANT_UPDATED') {
+      if (event.payload.playerSlot === 'player2') {
+        setGuestProfile({
+          displayName: event.payload.displayName,
+          avatarId: event.payload.avatarId,
+        });
+      }
       return;
     }
 
@@ -565,13 +583,38 @@ export default function App() {
     teardownChannel();
     lobbyRef.current = null;
     setCreatedLobby(null);
+    setGuestProfile(null);
     setSessionMode('local');
     setLocalSlot(null);
+  };
+
+  const handleUpdateGuestProfile = (profile: {
+    displayName: string;
+    avatarId: PlayerAvatarId;
+  }) => {
+    publishEvent({
+      type: 'PARTICIPANT_UPDATED',
+      payload: {
+        playerSlot: 'player2',
+        displayName: profile.displayName,
+        avatarId: profile.avatarId,
+      },
+    });
+    if (channelRef.current) {
+      void channelRef.current.trackPresence({
+        presenceKey: `guest-${waitingForCode ?? 'local'}`,
+        playerSlot: 'player2',
+        displayName: profile.displayName,
+        avatarId: profile.avatarId,
+      });
+    }
   };
 
   const handleStartCourt = (data: {
     player1Name: string;
     player2Name: string;
+    player1Avatar: PlayerAvatarId;
+    player2Avatar: PlayerAvatarId;
     caseText: string;
     judgeId: JudgePersonaId;
     mode: 'local' | 'online';
@@ -586,6 +629,8 @@ export default function App() {
       status: 'p1_turn',
       player1Name: data.player1Name,
       player2Name: data.player2Name,
+      player1Avatar: data.player1Avatar ?? DEFAULT_P1_AVATAR,
+      player2Avatar: data.player2Avatar ?? DEFAULT_P2_AVATAR,
       currentTurn: 'player1',
       caseText: data.caseText,
       createdAt: new Date().toISOString(),
@@ -628,6 +673,7 @@ export default function App() {
     setLocalSlot('player2');
     setCreatedLobby(null);
     setWaitingLobbyInfo(null);
+    setGuestProfile(null);
     setRoom(null);
     setTurns([]);
     setVerdict(null);
@@ -918,11 +964,13 @@ export default function App() {
             initialCaseText={prefilledCaseText}
             createdLobby={createdLobby}
             partnerConnected={partnerConnected}
-            partnerName={partnerParticipant?.displayName}
+            partnerName={guestProfile?.displayName ?? partnerParticipant?.displayName}
+            partnerAvatar={guestProfile?.avatarId ?? partnerParticipant?.avatarId}
             waitingForCode={waitingForCode}
             waitingLobbyInfo={waitingLobbyInfo}
             onCreateOnlineRoom={handleCreateOnlineRoom}
             onLeaveOnlineLobby={handleLeaveOnlineLobby}
+            onUpdateGuestProfile={handleUpdateGuestProfile}
             onStart={handleStartCourt}
             onJoinOnlineRoom={handleJoinOnlineRoom}
             onCancelJoin={handleCancelJoin}

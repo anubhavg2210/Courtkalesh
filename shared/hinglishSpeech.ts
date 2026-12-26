@@ -688,3 +688,74 @@ export function transliterateDevanagariToRoman(input: string): string {
 
   return out;
 }
+
+const VOICE_CLEANUP_RULES: Array<[RegExp, string]> = [
+  [/\b([A-Za-z]{2,})\s+\1\b/gi, '$1'],
+  [/\bmene\b/gi, 'maine'],
+  [/\btume\b/gi, 'tumhe'],
+  [/\bnhi\b/gi, 'nahi'],
+  [/\bkyo\b/gi, 'kyun'],
+  [/\bkyu\b/gi, 'kyun'],
+  [/\bachi\b/gi, 'achhi'],
+  [/\bwaha\b/gi, 'wahan'],
+  [/\byaha\b/gi, 'yahan'],
+  [/\bkaha\b/gi, 'kahan'],
+  [/\bmereko\b/gi, 'mujhe'],
+  [/\btereko\b/gi, 'tujhe'],
+  [/\bh\b/gi, 'hai'],
+  [/\bhu\b/gi, 'hoon'],
+  [/\bkr\b/gi, 'kar'],
+  [/\bkri\b/gi, 'ki'],
+  [/\bmagi\b/gi, 'Maggi'],
+  [/\bmaggie\b/gi, 'Maggi'],
+  [/\ba\s+c\b/gi, 'AC'],
+  [/\bwi\s+fi\b/gi, 'Wi-Fi'],
+  [/\bwifi\b/gi, 'Wi-Fi'],
+];
+
+const QUESTION_CUE_RE =
+  /\b(kya|kyun|kab|kaun|kahan|kaise|kisne|kiske|kisko|who|what|why|when|where|how)\b|क्या|क्यों|कब|कौन|कहाँ|कैसे|किसने|किसके/i;
+
+/**
+ * Deterministically cleans & auto-corrects dictated Hindi/Hinglish sentences:
+ * - In Roman mode, transliterates stray Devanagari words cleanly
+ * - Fixes common speech-to-text Hinglish spellings and repeated stutters
+ * - Adds sentence capitalization and ending `?` / `.` / `।`
+ */
+export function cleanSpokenHinglishSentence(
+  rawText: string,
+  scriptMode: 'roman' | 'devanagari' = 'roman',
+  maxLength = 220,
+): string {
+  let text = rawText.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+
+  if (scriptMode === 'roman' && hasDevanagari(text)) {
+    text = transliterateDevanagariToRoman(text).replace(/\s+/g, ' ').trim();
+  }
+
+  for (const [pattern, replacement] of VOICE_CLEANUP_RULES) {
+    text = text.replace(pattern, replacement);
+  }
+
+  text = text.replace(/\s+([,?!.।])/g, '$1').replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+
+  if (scriptMode === 'roman') {
+    text = text.replace(/^([a-z])/, (_, ch: string) => ch.toUpperCase());
+  }
+
+  const hasTerminal = /[.?!।]$/.test(text);
+  if (!hasTerminal) {
+    const terminator = QUESTION_CUE_RE.test(text)
+      ? '?'
+      : scriptMode === 'devanagari'
+        ? '।'
+        : '.';
+    if (text.length + 1 <= maxLength) {
+      text += terminator;
+    }
+  }
+
+  return text.slice(0, maxLength).trim();
+}

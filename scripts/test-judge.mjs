@@ -15,6 +15,7 @@ await build({
       export { default as roastHandler } from './api/judge/roast.ts';
       export { default as verdictHandler } from './api/judge/verdict.ts';
       export { default as ttsHandler } from './api/judge/tts.ts';
+      export { default as polishHandler } from './api/judge/polish.ts';
       export { resetProviderCooldowns } from './backend/judge/_providers.ts';
       export {
         resetTtsState,
@@ -22,11 +23,20 @@ await build({
         setPiperTtsSynthesizerForTest,
       } from './backend/judge/tts.ts';
       export {
+        cleanSpokenHinglishSentence,
         prepareEdgeHinglishText,
         prepareGeminiHinglishText,
         preparePiperHinglishText,
       } from './shared/hinglishSpeech.ts';
-      export { buildJudgeCourtOpenLine, buildJudgeVerdictSpeechLine } from './shared/judges.ts';
+      export {
+        PLAYER_AVATARS,
+        isPlayerAvatarId,
+      } from './shared/avatars.ts';
+      export {
+        JUDGE_PERSONAS,
+        buildJudgeCourtOpenLine,
+        buildJudgeVerdictSpeechLine,
+      } from './shared/judges.ts';
       export { getMockRoast } from './shared/mockJudge.ts';
       export { getMockVerdict } from './shared/mockJudge.ts';
       export { buildTurnVoiceSpeech } from './frontend/src/lib/turnSpeech.ts';
@@ -47,13 +57,18 @@ const {
   roastHandler,
   verdictHandler,
   ttsHandler,
+  polishHandler,
   resetProviderCooldowns,
   resetTtsState,
   setEdgeTtsSynthesizerForTest,
   setPiperTtsSynthesizerForTest,
+  cleanSpokenHinglishSentence,
   prepareEdgeHinglishText,
   prepareGeminiHinglishText,
   preparePiperHinglishText,
+  PLAYER_AVATARS,
+  isPlayerAvatarId,
+  JUDGE_PERSONAS,
   buildJudgeCourtOpenLine,
   buildJudgeVerdictSpeechLine,
   getMockRoast,
@@ -1308,6 +1323,48 @@ try {
     assert.match(enInVoiceText, /faislaa/);
     assert.match(enInVoiceText, /kalaysh/);
     assert.match(enInVoiceText, /18 degree/);
+  });
+
+  await test('cleanSpokenHinglishSentence & /api/judge/polish auto-correct dictated Hindi/Hinglish sentences', async () => {
+    const snap = snapshotEnv();
+    clearProviderEnv();
+    try {
+      const cleaned = cleanSpokenHinglishSentence(
+        'mene a c remote nhi liya magi magi kyu khayi',
+        'roman',
+        140,
+      );
+      assert.match(cleaned, /^Maine AC remote nahi liya/i);
+      assert.doesNotMatch(cleaned, /\bmagi magi\b/i);
+      assert.match(cleaned, /\?$/);
+
+      const getRes = await invoke(polishHandler, 'GET');
+      assert.equal(getRes.status, 405);
+
+      const postRes = await invoke(polishHandler, 'POST', {
+        text: 'mene magi nhi khayi kyu bayaan maana jaye',
+        scriptMode: 'roman',
+        kind: 'case',
+        maxLength: 140,
+      });
+      assert.equal(postRes.status, 200);
+      assert.equal(postRes.headers['X-Judge-Source'], 'fallback');
+      assert.match(postRes.json.cleanedText, /Maggi/i);
+      assert.match(postRes.json.cleanedText, /\?$/);
+    } finally {
+      restoreEnv(snap);
+    }
+  });
+
+  await test('PLAYER_AVATARS and JUDGE_PERSONAS provide themed avatars for players and all 5 judges', async () => {
+    assert.equal(PLAYER_AVATARS.length, 6);
+    assert.equal(isPlayerAvatarId('chai_addict'), true);
+    assert.equal(isPlayerAvatarId('unknown_avatar'), false);
+    assert.equal(JUDGE_PERSONAS.length, 5);
+    assert.deepEqual(
+      JUDGE_PERSONAS.map((j) => j.id),
+      ['kalesh', 'nyayadhish', 'mantri', 'warden', 'mama'],
+    );
   });
 
   console.log(`\nAll ${passed} judge tests passed.`);

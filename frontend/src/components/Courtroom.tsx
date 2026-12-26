@@ -18,10 +18,11 @@ import {
   Flame,
 } from 'lucide-react';
 import type { JudgeSource, PlayerRoast, PlayerSlot, ReactionKey, Room, Turn } from '../../../shared/types';
+import { DEFAULT_P1_AVATAR, DEFAULT_P2_AVATAR } from '../../../shared/avatars';
 import { getJudgePersona } from '../../../shared/judges';
 import type { MemeAvailabilityReport } from '../lib/memeMap';
 import type { AppCopy, ScriptMode } from '../lib/copy';
-import { JudgeFallbackSvg } from './landing/LandingArtwork';
+import { JudgeAvatarArt, PlayerAvatarArt } from './CourtAvatars';
 import { MemeOverlay } from './MemeOverlay';
 import { TurnInput } from './TurnInput';
 import { JudgeStatusLight } from './JudgeStatusLight';
@@ -122,7 +123,6 @@ export function Courtroom({
 }: CourtroomProps) {
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [turnTimerEnabled, setTurnTimerEnabled] = useState(false);
-  const [judgeImgFailed, setJudgeImgFailed] = useState(false);
 
   const p1TurnsCount = turns.filter((t) => t.player === 'player1').length;
   const p2TurnsCount = turns.filter((t) => t.player === 'player2').length;
@@ -166,10 +166,6 @@ export function Courtroom({
     scriptMode === 'devanagari'
       ? judgePersona.archetypeBadgeHi
       : judgePersona.archetypeBadgeRoman;
-
-  // Use Judge Menace when buffering/listening/skeptical, Judge Hero when presiding/speaking/verdict ready
-  const useMenaceArt = isBuffering || isListening;
-  const judgeImgSrc = useMenaceArt ? '/landing/judge-menace.jpg' : '/landing/judge-hero.jpg';
 
   // Strict roast privacy: in 2-phone mode only show local player's roast; in 1-phone mode only show current turn speaker's roast.
   const visibleRoastSlot: PlayerSlot | null = latestTurn
@@ -394,9 +390,10 @@ export function Courtroom({
           }`}
         >
           <div className="flex items-start justify-between gap-1.5 flex-wrap">
-            <span className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-lg border-2 border-[#0A080D] bg-[#FF3F91] text-[#0A080D] font-editorial text-base sm:text-lg font-extrabold shrink-0 shadow-[2px_2px_0_#0A080D]">
-              {room.player1Name.slice(0, 1).toUpperCase()}
-            </span>
+            <PlayerAvatarArt
+              avatarId={room.player1Avatar ?? DEFAULT_P1_AVATAR}
+              className="w-11 h-11 shadow-[2px_2px_0_#0A080D]"
+            />
             {canContinueDebate && activeSlot === 'player1' ? (
               <span className="inline-block rounded bg-[#FF3F91] px-2 py-0.5 font-mono-label text-[10px] font-extrabold text-[#0A080D] uppercase -rotate-2">
                 {copy.court.activeSpeaker}
@@ -430,19 +427,13 @@ export function Courtroom({
         <div className="col-span-2 lg:col-span-1 order-3 lg:order-2 space-y-3">
           <div className="relative rounded-xl border-2 border-[#FFD84D]/80 bg-[#141119] p-3.5 shadow-[6px_6px_0_#0A080D] overflow-hidden">
             <div className="flex items-center gap-3.5">
-              <div className="relative w-24 h-20 sm:w-28 sm:h-24 rounded-xl border-2 border-[#0A080D] bg-[#1C1721] overflow-hidden shrink-0 shadow-[3px_3px_0_#FF3F91]">
-                {!judgeImgFailed ? (
-                  <img
-                    src={judgeImgSrc}
-                    alt="Judge Kalesh presiding on the bench"
-                    onError={() => setJudgeImgFailed(true)}
-                    className={`w-full h-full object-cover object-top select-none transition-transform duration-300 ${
-                      isBuffering ? 'scale-105' : ''
-                    }`}
-                  />
-                ) : (
-                  <JudgeFallbackSvg compact />
-                )}
+              <div className="relative rounded-xl border-2 border-[#0A080D] bg-[#1C1721] overflow-hidden shrink-0 shadow-[3px_3px_0_#FF3F91]">
+                <JudgeAvatarArt
+                  judgeId={room.judgeId}
+                  className={`w-24 h-20 sm:w-24 sm:h-24 transition-transform duration-300 ${
+                    isBuffering ? 'scale-105' : ''
+                  }`}
+                />
 
                 {isBuffering && (
                   <div className="absolute inset-0 bg-[#0A080D]/45 flex items-center justify-center">
@@ -516,9 +507,10 @@ export function Courtroom({
           }`}
         >
           <div className="flex items-start justify-between gap-1.5 flex-wrap">
-            <span className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-lg border-2 border-[#0A080D] bg-[#22E6FF] text-[#0A080D] font-editorial text-base sm:text-lg font-extrabold shrink-0 shadow-[2px_2px_0_#0A080D]">
-              {room.player2Name.slice(0, 1).toUpperCase()}
-            </span>
+            <PlayerAvatarArt
+              avatarId={room.player2Avatar ?? DEFAULT_P2_AVATAR}
+              className="w-11 h-11 shadow-[2px_2px_0_#0A080D]"
+            />
             {canContinueDebate && activeSlot === 'player2' ? (
               <span className="inline-block rounded bg-[#22E6FF] px-2 py-0.5 font-mono-label text-[10px] font-extrabold text-[#0A080D] uppercase -rotate-2">
                 {copy.court.activeSpeaker}

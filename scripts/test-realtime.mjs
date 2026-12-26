@@ -244,6 +244,7 @@ try {
     };
 
     const guestEvents = [];
+    const hostEvents = [];
     let hostSubscribed = false;
 
     const hostHandle = joinRoomChannel('4829', {
@@ -252,6 +253,7 @@ try {
       playerSlot: 'player1',
       displayName: 'Host',
       getHostState: () => lobbySnapshot,
+      onEvent: (e) => hostEvents.push(e),
       onStatusChange: (status) => {
         if (status === 'subscribed') hostSubscribed = true;
       },
@@ -263,6 +265,7 @@ try {
       presenceKey: 'p2',
       playerSlot: 'player2',
       displayName: 'Rohit',
+      avatarId: 'chai_addict',
       onEvent: (e) => guestEvents.push(e),
     });
 
@@ -270,6 +273,23 @@ try {
       () => guestEvents.some((e) => e.type === 'ROOM_CREATED' && e.payload.roomTag === 'Room 302'),
       2000,
       'guest received ROOM_CREATED lobby info',
+    );
+
+    await broadcastRealtimeEvent(guestHandle, {
+      type: 'PARTICIPANT_UPDATED',
+      payload: { playerSlot: 'player2', displayName: 'Vikram', avatarId: 'ac_boss' },
+    });
+
+    await waitUntil(
+      () =>
+        hostEvents.some(
+          (e) =>
+            e.type === 'PARTICIPANT_UPDATED' &&
+            e.payload.displayName === 'Vikram' &&
+            e.payload.avatarId === 'ac_boss',
+        ),
+      2000,
+      'host received guest name and avatar after connecting',
     );
 
     await leaveRoomChannel(guestHandle);
