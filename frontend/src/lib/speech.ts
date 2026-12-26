@@ -397,31 +397,248 @@ export interface SpeakJudgeOptions {
   onEnd?: () => void;
 }
 
-export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): void {
-  const {
-    enabled = true,
-    muted = false,
-    rate = 1.03,
-    protectedWords = [],
-    onStart,
-    onEnd,
-  } = options;
+function attachVoicesListener(): void {
+  if (voicesListenerAttached || !isSpeechSynthesisSupported()) return;
+  voicesListenerAttached = true;
+  const refresh = () => {
+    try {
+      cachedVoices = window.speechSynthesis.getVoices();
+    } catch {
+      cachedVoices = [];
+    }
+  };
+  refresh();
+  if (typeof window.speechSynthesis.addEventListener === 'function') {
+    window.speechSynthesis.addEventListener('voiceschanged', refresh);
+  }
+}
+
+function scoreIndianMaleVoice(voice: SpeechSynthesisVoice, preferDevanagari: boolean): number {
+  const lang = voice.lang.toLowerCase();
+  const name = voice.name;
+  let score = 0;
+
+  if (lang === 'en-in') {
+    score += preferDevanagari ? 92 : 105;
+  } else if (lang === 'hi-in') {
+    score += preferDevanagari ? 115 : 98;
+  } else if (lang.startsWith('hi') || /india|hindi/i.test(name)) {
+    score += 75;
+  } else if (lang.startsWith('en-')) {
+    score += 20;
+  }
+
+  if (MALE_VOICE_HINT_RE.test(name)) {
+    score += 55;
+  }
+  if (FEMALE_VOICE_HINT_RE.test(name)) {
+    score -= 45;
+  }
+  if (/natural|neural|online/i.test(name)) {
+    score += 18;
+  }
+  if (/google/i.test(name) && lang.startsWith('hi')) {
+    score += 6;
+  }
+
+  return score;
+}
+
+function pickBestMaleIndianVoice(text: string): SpeechSynthesisVoice | null {
+  if (!isSpeechSynthesisSupported()) return null;
+  attachVoicesListener();
+  const voices = window.speechSynthesis.getVoices();
+  const pool = voices.length ? voices : cachedVoices;
+  if (!pool.length) return null;
+
+  const preferDevanagari = hasDevanagari(text);
+  let bestVoice: SpeechSynthesisVoice | null = null;
+  let bestScore = -Infinity;
+
+  for (const voice of pool) {
+    const score = scoreIndianMaleVoice(voice, preferDevanagari);
+    if (score > bestScore) {
+      bestScore = score;
+      bestVoice = voice;
+    }
+  }
+
+  return bestScore > 0 ? bestVoice : null;
+}
+
+function normalizeHinglishForSpeech(
+  text: string,
+  voice: SpeechSynthesisVoice | null,
+  protectedWords: string[] = [],
+): string {
+  const targetLang = voice?.lang || 'en-IN';
+  if (voice && voice.lang.toLowerCase().startsWith('hi') && !hasDevanagari(text)) {
+    return formatJudgeSpeechText(text, targetLang, protectedWords);
+  }
+  let processed = text.replace(/\s*—\s*/g, ', ').replace(/\s+/g, ' ').trim();
+  if (hasDevanagari(processed) && voice && !voice.lang.toLowerCase().startsWith('hi')) {
+    processed = transliterateDevanagariToRoman(processed);
+  }
+  if (!hasDevanagari(processed)) {
+    for (const [pattern, replacement] of HINGLISH_PHONETIC_MAP) {
+      processed = processed.replace(pattern, replacement);
+    }
+  }
+  return processed;
+}
+
+function decodeBase64ToBlobUrl(audioBase64: string, mimeType: string): string | null {
+  if (typeof window === 'undefined' || typeof URL === 'undefined' || typeof Blob === 'undefined') {
+    return null;
+  }
+  try {
+    const binary = window.atob(audioBase64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: mimeType || 'audio/wav' });
+    return URL.createObjectURL(blob);
+  } catch {
+    return null;
+  }
+}
+
+function getCachedAudioUrl(key: string): string | null {
+  const hit = neuralAudioUrlCache.get(key);
+  if (!hit) return null;
+  neuralAudioUrlCache.delete(key);
+  neuralAudioUrlCache.set(key, hit);
+  return hit;
+}
+
+function setCachedAudioUrl(key: string, url: string): void {
+  const existing = neuralAudioUrlCache.get(key);
+  if (existing && existing !== url) {
+    try {
+      URL.revokeObjectURL(existing);
+    } catch {
+      // Ignore revoke failures
+    }
+    neuralAudioUrlCache.delete(key);
+  } else if (neuralAudioUrlCache.size >= MAX_CLIENT_AUDIO_CACHE) {
+    const oldestKey = neuralAudioUrlCache.keys().next().value;
+    if (oldestKey) {
+      const oldestUrl = neuralAudioUrlCache.get(oldestKey);
+      neuralAudioUrlCache.delete(oldestKey);
+      if (oldestUrl) {
+        try {
+          URL.revokeObjectURL(oldestUrl);
+        } catch {
+          // Ignore revoke failures
+        }
+      }
+    }
+  }
+  neuralAudioUrlCache.set(key, url);
+}
+
+async function fetchNeuralJudgeAudioUrl(cleanText: string): Promise<string | null> {
+  if (typeof window === 'undefined' || typeof fetch !== 'function' || typeof Audio === 'undefined') {
+    return null;
+  }
+
+  const cached = getCachedAudioUrl(cleanText);
+  if (cached) return cached;
+
+  const existingPromise = inFlightTtsRequests.get(cleanText);
+  if (existingPromise) return existingPromise;
+
+  if (Date.now() < neuralCooldownUntil) {
+    return null;
+  }
+
+  const requestPromise = (async (): Promise<string | null> => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), TTS_FETCH_TIMEOUT_MS) : null;
+
+    try {
+      const response = await fetch(TTS_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: cleanText }),
+        signal: controller?.signal,
+      });
+
+      if (!response.ok) {
+        if (response.status === 404 || response.status >= 500) {
+          neuralCooldownUntil = Date.now() + NEURAL_COOLDOWN_MS;
+        }
+        return null;
+      }
+
+      const data = (await response.json()) as {
+        fallback?: boolean;
+        audioBase64?: string;
+        mimeType?: string;
+      };
+
+      if (data?.fallback || typeof data?.audioBase64 !== 'string' || !data.audioBase64) {
+        return null;
+      }
+
+      const blobUrl = decodeBase64ToBlobUrl(data.audioBase64, data.mimeType || 'audio/wav');
+      if (!blobUrl) return null;
+
+      setCachedAudioUrl(cleanText, blobUrl);
+      return blobUrl;
+    } catch {
+      neuralCooldownUntil = Date.now() + NEURAL_COOLDOWN_MS;
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+      inFlightTtsRequests.delete(cleanText);
+    }
+  })();
+
+  inFlightTtsRequests.set(cleanText, requestPromise);
+  return requestPromise;
+}
+
+export interface PrefetchJudgeOptions {
+  enabled?: boolean;
+  muted?: boolean;
+}
+
+/**
+ * Starts neural Hinglish male voice synthesis in the background (for example while a meme clip
+ * is playing) so Judge Kalesh speaks with zero latency the instant the meme ends.
+ */
+export function prefetchJudgeVoice(text: string, options: PrefetchJudgeOptions = {}): void {
+  const { enabled = true, muted = false } = options;
   const clean = text.trim();
-  if (!enabled || muted || !clean || !isSpeechSynthesisSupported()) {
-    onEnd?.();
+  if (!enabled || muted || !clean) return;
+  void fetchNeuralJudgeAudioUrl(clean);
+}
+
+function speakWithMaleBrowserFallback(
+  cleanText: string,
+  expectedGen: number,
+  rate: number,
+  protectedWords: string[],
+  onStart: (() => void) | undefined,
+  finish: () => void,
+): void {
+  if (expectedGen !== speechGeneration || !isSpeechSynthesisSupported()) {
+    finish();
     return;
   }
 
   try {
     window.speechSynthesis.cancel();
-    const voice = pickBestIndianVoice();
-    const targetLang = voice?.lang || 'hi-IN';
-    const speechText = formatJudgeSpeechText(clean, targetLang, protectedWords);
-    if (!speechText) {
-      onEnd?.();
+    const voice = pickBestMaleIndianVoice(cleanText);
+    const spokenText = normalizeHinglishForSpeech(cleanText, voice, protectedWords);
+    if (!spokenText) {
+      finish();
       return;
     }
-    const utterance = new SpeechSynthesisUtterance(speechText);
+    const utterance = new SpeechSynthesisUtterance(spokenText);
+
     if (voice) {
       utterance.voice = voice;
       utterance.lang = voice.lang;
@@ -457,7 +674,14 @@ export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): 
 }
 
 export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): void {
-  const { enabled = true, muted = false, rate = 0.97, onStart, onEnd } = options;
+  const {
+    enabled = true,
+    muted = false,
+    rate = 0.97,
+    protectedWords = [],
+    onStart,
+    onEnd,
+  } = options;
   const clean = text.trim();
   if (!enabled || muted || !clean || !isJudgeVoiceSupported()) {
     onEnd?.();
@@ -509,7 +733,7 @@ export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): 
           if (activeJudgeAudio === audio) {
             activeJudgeAudio = null;
           }
-          speakWithMaleBrowserFallback(clean, myGen, rate, onStart, finish);
+          speakWithMaleBrowserFallback(clean, myGen, rate, protectedWords, onStart, finish);
         };
         audio.onplay = () => {
           if (!settled && myGen === speechGeneration) {
@@ -546,7 +770,7 @@ export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): 
       }
     }
 
-    speakWithMaleBrowserFallback(clean, myGen, rate, onStart, finish);
+    speakWithMaleBrowserFallback(clean, myGen, rate, protectedWords, onStart, finish);
   })();
 }
 

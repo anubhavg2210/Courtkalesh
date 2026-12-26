@@ -119,6 +119,7 @@ export function Courtroom({
 }: CourtroomProps) {
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [turnTimerEnabled, setTurnTimerEnabled] = useState(false);
+  const [judgeImgFailed, setJudgeImgFailed] = useState(false);
 
   const p1TurnsCount = turns.filter((t) => t.player === 'player1').length;
   const p2TurnsCount = turns.filter((t) => t.player === 'player2').length;
@@ -297,15 +298,32 @@ export function Courtroom({
           </div>
         </div>
 
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/10">
+          {/* Kalesh Heat Gauge */}
+          <div className="flex items-center gap-2 rounded-md border border-white/10 bg-[#0A080D] px-2.5 py-1">
+            <Flame className="w-3.5 h-3.5 text-[#FF3F91] shrink-0" />
+            <span className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#AAA2B0]">
+              KALESH:
+            </span>
+            <div className="w-20 h-2 rounded-full bg-[#1C1721] overflow-hidden border border-white/10">
+              <div
+                className="h-full bg-gradient-to-r from-[#FFD84D] to-[#FF3F91] transition-all duration-500"
+                style={{ width: `${heat.pct}%` }}
+              />
+            </div>
+            <span className="font-mono-label text-[10px] font-bold uppercase text-[#FFD84D]">
+              {heat.label}
+            </span>
+          </div>
+
           <button
             type="button"
             aria-pressed={turnTimerEnabled}
             onClick={() => setTurnTimerEnabled((enabled) => !enabled)}
-            className={`rounded-lg border border-[#0b0410] px-2 py-1 text-[10px] font-extrabold cursor-pointer ${
+            className={`rounded-md border border-[#0A080D] px-2.5 py-1 font-mono-label text-[10px] font-bold uppercase cursor-pointer shadow-[2px_2px_0_#0A080D] transition ${
               turnTimerEnabled
-                ? 'bg-[#ffd21f] text-[#120718]'
-                : 'bg-[#120718] text-[#c7b3d6]'
+                ? 'bg-[#FFD84D] text-[#0A080D]'
+                : 'bg-[#1C1721] text-[#AAA2B0] border-white/15 hover:text-[#F8F5F0]'
             }`}
           >
             {copy.court.turnTimerLabel}: {turnTimerEnabled ? copy.court.turnTimerOn : copy.court.turnTimerOff}
@@ -315,7 +333,7 @@ export function Courtroom({
         {/* Named progress stages keep the active turn and final step clear. */}
         <ol
           aria-label={copy.court.progressLabel}
-          className="grid grid-cols-4 gap-1.5"
+          className="grid grid-cols-4 gap-2"
         >
           {progressStages.map((stage, index) => (
             <li
@@ -324,27 +342,27 @@ export function Courtroom({
               className="min-w-0 space-y-1"
             >
               <div
-                className={`h-2 rounded-full border border-[#0b0410] ${
+                className={`h-2 rounded-sm border border-[#0A080D] ${
                   stage.active
                     ? index === 1
-                      ? 'bg-[#ff2e88] animate-pulse'
+                      ? 'bg-[#FF3F91] animate-pulse'
                       : index === 2
-                        ? 'bg-[#22e6ff] animate-pulse'
-                        : 'bg-[#ffd21f] animate-pulse'
+                        ? 'bg-[#22E6FF] animate-pulse'
+                        : 'bg-[#FFD84D] animate-pulse'
                     : stage.done
                       ? index === 1
-                        ? 'bg-[#ff2e88]'
+                        ? 'bg-[#FF3F91]'
                         : index === 2
-                          ? 'bg-[#22e6ff]'
-                          : 'bg-[#ffd21f]'
+                          ? 'bg-[#22E6FF]'
+                          : 'bg-[#FFD84D]'
                       : stage.ready
-                        ? 'bg-[#ffd21f]/70'
-                        : 'bg-[#120718]'
+                        ? 'bg-[#FFD84D]/70'
+                        : 'bg-[#0A080D]'
                 }`}
               />
               <span
-                className={`block truncate text-[9px] sm:text-[10px] font-bold ${
-                  stage.active || stage.ready ? 'text-[#fff6e5]' : 'text-[#987fa9]'
+                className={`block truncate font-mono-label text-[9px] sm:text-[10px] font-bold uppercase tracking-wider ${
+                  stage.active || stage.ready ? 'text-[#F8F5F0]' : 'text-[#AAA2B0]'
                 }`}
                 title={stage.label}
               >

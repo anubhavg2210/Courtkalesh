@@ -13,7 +13,6 @@ import {
   Radio,
   Tag,
   Link2,
-  FileWarning,
 } from 'lucide-react';
 import type { RoomLobbyInfo } from '../../../shared/types';
 import { DEFAULT_PLAYER_NAMES, SAMPLE_CASES } from '../../../shared/mockJudge';
@@ -791,20 +790,19 @@ export function SetupScreen({
               </div>
             )}
 
-        {/* Primary Arcade CTA */}
-        <button
-          type="submit"
-          className="w-full min-h-[56px] rounded-2xl border-[3px] border-[#0b0410] bg-gradient-to-r from-[#ff2e88] via-[#ff5c4d] to-[#ffd21f] px-6 py-3.5 text-lg sm:text-xl font-display font-extrabold text-[#120718] shadow-[5px_5px_0_#0b0410] hover:brightness-105 active:translate-y-1 active:shadow-[1px_1px_0_#0b0410] transition flex items-center justify-center gap-2.5 cursor-pointer"
-        >
-          <Gavel className="w-5 h-5" />
-          <span>
-            {isJoiningOnline
-              ? copy.setup.joinRoomButton
-              : isCreatingLobbyStep1
-                ? copy.setup.createRoomButton
-                : copy.setup.startButton}
-          </span>
-        </button>
+            {/* Signature Landing-Page Style Primary CTA */}
+            <button
+              type="submit"
+              className="group w-full min-h-[56px] rounded-md bg-[#FFD84D] px-6 py-3.5 text-base sm:text-lg font-editorial font-extrabold uppercase tracking-wide text-[#0A080D] border-2 border-[#0A080D] shadow-[5px_5px_0_#FF3F91] hover:-translate-y-0.5 hover:bg-[#ffe170] hover:shadow-[7px_7px_0_#FF3F91] active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-center gap-2.5 cursor-pointer"
+            >
+              <Gavel className="w-5 h-5" />
+              <span>{copy.setup.startButton}</span>
+              <span className="inline-block transition-transform duration-200 group-hover:translate-x-1">
+                →
+              </span>
+            </button>
+          </div>
+        )}
 
       </form>
     </section>
