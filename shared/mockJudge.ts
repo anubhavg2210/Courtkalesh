@@ -1,3 +1,4 @@
+import { getJudgePersona, type JudgePersonaId } from './judges';
 import type {
   PlayerSlot,
   ReactionKey,
@@ -249,16 +250,23 @@ function pickUnused<T extends string>(pool: T[], seed: number, usedText: string)
   return pool[seed % pool.length];
 }
 
-function buildCourtOpeners(mode: JudgeScriptMode, priorText: string, seed: number): string {
+function buildCourtOpeners(
+  mode: JudgeScriptMode,
+  priorText: string,
+  seed: number,
+  judgeId?: JudgePersonaId,
+): string {
+  const persona = getJudgePersona(judgeId);
+  const hasPersonaFlavor = Boolean(judgeId && judgeId !== 'kalesh');
   const romanPool = [
-    'Order-order! Yeh bayaan record par liya jaata hai.',
+    `${hasPersonaFlavor ? `${persona.openerPrefixRoman} ` : 'Order-order! '}Yeh bayaan record par liya jaata hai.`,
     'Court ne note kar liya — ab sabooton ka post-mortem hoga.',
     'Katghare mein sunwai jaari hai, aur excuse thoda shaky lag raha hai.',
     'Sunwai interesting ho rahi hai — jirah jaari rahegi!',
     'Courtroom mein sannata hai, file khul chuki hai.',
   ];
   const hiPool = [
-    'ऑर्डर-ऑर्डर! यह बयान रिकॉर्ड पर लिया जाता है।',
+    `${hasPersonaFlavor ? `${persona.openerPrefixHi} ` : 'ऑर्डर-ऑर्डर! '}यह बयान रिकॉर्ड पर लिया जाता है।`,
     'कोर्ट ने नोट कर लिया — अब सबूतों का हिसाब होगा।',
     'कटघरे में सुनवाई जारी है, दलील थोड़ी डगमगाती दिख रही है।',
     'सुनवाई दिलचस्प हो रही है — जिरह जारी रहेगी!',
@@ -515,7 +523,7 @@ export function getMockRoast(
 
   return {
     roasts,
-    judgeLine: buildCourtOpeners(mode, priorJudgeText, seed),
+    judgeLine: buildCourtOpeners(mode, priorJudgeText, seed, request.judgeId),
     handoffPrompt: buildDefaultHandoffPrompt(normalizedRequest, mode),
     reactionKey,
     normalizedTranscript,
@@ -617,12 +625,22 @@ export function getMockVerdict(
     hash
   );
 
+  const persona = getJudgePersona(request.judgeId);
+  const verdictLeadRoman =
+    request.judgeId && request.judgeId !== 'kalesh'
+      ? `${persona.openerPrefixRoman} Adalat ka faisla:`
+      : 'Adalat ka faisla:';
+  const verdictLeadHi =
+    request.judgeId && request.judgeId !== 'kalesh'
+      ? `${persona.openerPrefixHi} अदालत का फ़ैसला:`
+      : 'अदालत का फ़ैसला:';
+
   const ruling =
     mode === 'roman'
       ? loserSnippet
-        ? `Adalat ka faisla: ${winnerName} jeet gaye. ${loserName} ka "${loserSnippet}" wala bayaan court ko convince nahi kar paaya.`
-        : `Adalat ka faisla: ${winnerName} jeet gaye; unki daleel record par zyada saaf rahi.`
-      : `अदालत का फ़ैसला: ${loserName} की दलील ${winnerName} के सामने कमज़ोर पड़ी, इसलिए जीत ${winnerName} के हक़ में सुनाई जाती है!`;
+        ? `${verdictLeadRoman} ${winnerName} jeet gaye. ${loserName} ka "${loserSnippet}" wala bayaan court ko convince nahi kar paaya.`
+        : `${verdictLeadRoman} ${winnerName} jeet gaye; unki daleel record par zyada saaf rahi.`
+      : `${verdictLeadHi} ${loserName} की दलील ${winnerName} के सामने कमज़ोर पड़ी, इसलिए जीत ${winnerName} के हक़ में सुनाई जाती है!`;
 
   const winnerRoast =
     mode === 'roman'

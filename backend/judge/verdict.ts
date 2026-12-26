@@ -1,3 +1,4 @@
+import { getJudgePersona, isJudgePersonaId } from '../../shared/judges';
 import { getMockVerdict, type JudgeScriptMode } from '../../shared/mockJudge';
 import type {
   PlayerRoast,
@@ -129,6 +130,7 @@ function parseVerdictRequest(
 
   const scriptOverride =
     raw.scriptMode === 'devanagari' || raw.scriptMode === 'roman' ? raw.scriptMode : undefined;
+  const judgeId = isJudgePersonaId(raw.judgeId) ? raw.judgeId : undefined;
 
   return {
     ok: true,
@@ -136,6 +138,7 @@ function parseVerdictRequest(
       caseText,
       playerNames: { player1, player2 },
       turns,
+      ...(judgeId ? { judgeId } : {}),
     },
     scriptOverride,
   };
@@ -268,11 +271,15 @@ function buildVerdictUserPrompt(request: VerdictRequest, scriptMode: JudgeScript
       ? 'Write ruling, punishment, and both final roasts in short natural Hindi (Devanagari).'
       : 'Write ruling, punishment, and both final roasts in short, natural Roman Hinglish with desi courtroom flavor.';
 
+  const persona = getJudgePersona(request.judgeId);
+  const personaStyle = scriptMode === 'devanagari' ? persona.promptStyleHi : persona.promptStyleRoman;
+
   return JSON.stringify({
     caseText: request.caseText,
     playerNames: request.playerNames,
     turns: compactTurns,
     ...(previousRoasts.length > 0 ? { previousRoasts: previousRoasts.slice(-4) } : {}),
+    judgePersona: personaStyle,
     scriptInstruction,
   });
 }
@@ -311,8 +318,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   const rateLimited = isIpRateLimited(getClientIp(req));
 
   if (!rateLimited) {
+    const persona = getJudgePersona(requestData.judgeId);
+    const personaInstruction =
+      scriptMode === 'devanagari' ? persona.promptStyleHi : persona.promptStyleRoman;
     const live = await runProviderWaterfall(
-      VERDICT_SYSTEM_PROMPT,
+      `${VERDICT_SYSTEM_PROMPT}\n\nSELECTED JUDGE PERSONA:\n${personaInstruction}`,
       buildVerdictUserPrompt(requestData, scriptMode),
       (parsed) => normalizeVerdictResponse(parsed, requestData, scriptMode),
       380,

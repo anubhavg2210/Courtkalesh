@@ -13,6 +13,7 @@ import {
   Lock,
 } from 'lucide-react';
 import type { JudgeSource, PlayerSlot, ReactionKey, Room, Verdict } from '../../../shared/types';
+import { getJudgePersona } from '../../../shared/judges';
 import type { MemeAvailabilityReport } from '../lib/memeMap';
 import type { AppCopy, ScriptMode } from '../lib/copy';
 import { RoommateAvatarArt } from './landing/LandingArtwork';
@@ -62,6 +63,9 @@ export function VerdictCard({
 
   const winnerName = verdict.winner === 'player1' ? room.player1Name : room.player2Name;
   const loserName = verdict.winner === 'player1' ? room.player2Name : room.player1Name;
+  const judgePersona = getJudgePersona(room.judgeId);
+  const judgeDisplayName =
+    scriptMode === 'devanagari' ? judgePersona.nameHi : judgePersona.nameRoman;
   const p1Roast = verdict.roasts.find((r) => r.player === 'player1')?.line ?? '';
   const p2Roast = verdict.roasts.find((r) => r.player === 'player2')?.line ?? '';
 
@@ -232,7 +236,7 @@ export function VerdictCard({
                 aria-hidden="true"
                 className="hidden sm:inline-block font-editorial italic font-bold text-sm text-[#16111C]/70 shrink-0"
               >
-                — Judge Kalesh
+                — {judgeDisplayName}
               </span>
             </div>
           </div>

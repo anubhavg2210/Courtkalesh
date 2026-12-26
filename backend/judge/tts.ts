@@ -1,3 +1,12 @@
+import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
+import { prepareEdgeHinglishText, prepareGeminiHinglishText } from '../../shared/hinglishSpeech';
+import {
+  DEFAULT_JUDGE_ID,
+  getJudgePersona,
+  isJudgePersonaId,
+  type JudgePersona,
+  type JudgePersonaId,
+} from '../../shared/judges';
 import {
   cleanText,
   getClientIp,
@@ -25,11 +34,14 @@ const MODEL_COOLDOWN_RATE_LIMIT_MS = 60_000;
 const MODEL_COOLDOWN_AUTH_MS = 300_000;
 const MODEL_COOLDOWN_TRANSIENT_MS = 15_000;
 
+type TtsProviderName = 'gemini' | 'edge';
+
 interface CachedTtsAudio {
   audioBase64: string;
   mimeType: string;
   voice: string;
   model: string;
+  provider: TtsProviderName;
 }
 
 interface TtsAttemptTarget {
@@ -37,14 +49,28 @@ interface TtsAttemptTarget {
   voice: string;
 }
 
+export type EdgeTtsSynthesizer = (
+  persona: JudgePersona,
+  rawText: string,
+  protectedWords: string[],
+  timeoutMs: number,
+) => Promise<{ audioBase64: string; mimeType: string }>;
+
 const ttsAudioCache = new Map<string, CachedTtsAudio>();
 const ttsIpHits = new Map<string, number[]>();
 const ttsModelCooldowns = new Map<string, number>();
+
+let customEdgeSynthesizer: EdgeTtsSynthesizer | null = null;
+
+export function setEdgeTtsSynthesizerForTest(fn: EdgeTtsSynthesizer | null): void {
+  customEdgeSynthesizer = fn;
+}
 
 export function resetTtsState(): void {
   ttsAudioCache.clear();
   ttsIpHits.clear();
   ttsModelCooldowns.clear();
+  customEdgeSynthesizer = null;
 }
 
 function isTtsIpRateLimited(ip: string): boolean {
@@ -60,11 +86,11 @@ function isTtsIpRateLimited(ip: string): boolean {
   return false;
 }
 
-function isModelCoolingDown(model: string, now: number): boolean {
-  const until = ttsModelCooldowns.get(model);
+function isModelCoolingDown(modelKey: string, now: number): boolean {
+  const until = ttsModelCooldowns.get(modelKey);
   if (!until) return false;
   if (now >= until) {
-    ttsModelCooldowns.delete(model);
+    ttsModelCooldowns.delete(modelKey);
     return false;
   }
   return true;
@@ -86,17 +112,6 @@ function setCacheEntry(key: string, value: CachedTtsAudio): void {
     if (oldestKey) ttsAudioCache.delete(oldestKey);
   }
   ttsAudioCache.set(key, value);
-}
-
-/**
- * Clean punctuation slightly so neural TTS pauses naturally without altering words.
- */
-function normalizeTextForTts(input: string): string {
-  return input
-    .replace(/\s+/g, ' ')
-    .replace(/\s*—\s*/g, ', ')
-    .replace(/"+/g, '')
-    .trim();
 }
 
 /**
@@ -143,9 +158,22 @@ function ensurePlayableAudio(
   };
 }
 
-function getCandidateTargets(): TtsAttemptTarget[] {
+function getProviderOrder(): TtsProviderName[] {
+  const raw = process.env.TTS_PROVIDER_ORDER?.trim().toLowerCase() || 'gemini,edge';
+  const parsed = raw
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item): item is TtsProviderName => item === 'gemini' || item === 'edge');
+  return parsed.length > 0 ? Array.from(new Set(parsed)) : ['gemini', 'edge'];
+}
+
+function getGeminiCandidateTargets(persona: JudgePersona, judgeId: JudgePersonaId): TtsAttemptTarget[] {
   const primaryModel = process.env.GEMINI_TTS_MODEL?.trim() || DEFAULT_TTS_MODEL;
-  const primaryVoice = process.env.GEMINI_TTS_VOICE?.trim() || DEFAULT_TTS_VOICE;
+  const envVoice = process.env.GEMINI_TTS_VOICE?.trim();
+  const primaryVoice =
+    judgeId === DEFAULT_JUDGE_ID
+      ? envVoice || persona.geminiVoice || DEFAULT_TTS_VOICE
+      : persona.geminiVoice;
   const fallbackModel = process.env.GEMINI_TTS_FALLBACK_MODEL?.trim() || DEFAULT_TTS_FALLBACK_MODEL;
 
   const targets: TtsAttemptTarget[] = [{ model: primaryModel, voice: primaryVoice }];
@@ -157,7 +185,12 @@ function getCandidateTargets(): TtsAttemptTarget[] {
   }
 
   if (!seenModels.has(DEFAULT_TTS_TERTIARY_MODEL)) {
-    targets.push({ model: DEFAULT_TTS_TERTIARY_MODEL, voice: DEFAULT_STANDARD_MALE_VOICE });
+    const standardVoice =
+      judgeId === DEFAULT_JUDGE_ID ? DEFAULT_STANDARD_MALE_VOICE : persona.geminiFallbackVoice;
+    targets.push({
+      model: DEFAULT_TTS_TERTIARY_MODEL,
+      voice: standardVoice || DEFAULT_STANDARD_MALE_VOICE,
+    });
   }
 
   return targets;
@@ -222,9 +255,90 @@ async function synthesizeWithGeminiTts(
   }
 }
 
+async function synthesizeWithEdgeTtsDefault(
+  persona: JudgePersona,
+  rawText: string,
+  protectedWords: string[],
+  timeoutMs: number,
+): Promise<{ audioBase64: string; mimeType: string }> {
+  const xmlSafeText = prepareEdgeHinglishText(rawText, persona.edgeVoice, protectedWords);
+  if (!xmlSafeText) {
+    return { audioBase64: '', mimeType: '' };
+  }
+
+  const tts = new MsEdgeTTS({
+    connectionTimeoutMs: Math.min(timeoutMs, 3800),
+    synthesisTimeoutMs: timeoutMs,
+  });
+
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    await tts.setMetadata(persona.edgeVoice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+    const { audioStream } = tts.toStream(xmlSafeText, {
+      pitch: persona.edgePitch,
+      rate: persona.edgeRate,
+    });
+
+    const buffer = await new Promise<Buffer>((resolve, reject) => {
+      const chunks: Buffer[] = [];
+      let settled = false;
+
+      const finishErr = (err: unknown) => {
+        if (settled) return;
+        settled = true;
+        reject(err);
+      };
+
+      timer = setTimeout(() => {
+        audioStream.destroy(new Error('Edge TTS stream timed out'));
+        finishErr(new Error('Edge TTS stream timed out'));
+      }, timeoutMs);
+
+      audioStream.on('data', (chunk: Buffer | Uint8Array) => {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      });
+      audioStream.on('end', () => {
+        if (settled) return;
+        settled = true;
+        resolve(Buffer.concat(chunks));
+      });
+      audioStream.on('error', finishErr);
+    });
+
+    if (buffer.length === 0) {
+      return { audioBase64: '', mimeType: '' };
+    }
+
+    return {
+      audioBase64: buffer.toString('base64'),
+      mimeType: 'audio/mpeg',
+    };
+  } finally {
+    if (timer) clearTimeout(timer);
+    try {
+      tts.close();
+    } catch {
+      // Ignore WebSocket cleanup failures
+    }
+  }
+}
+
 function sendFallback(res: ApiResponse, reason: string): void {
   res.setHeader('X-TTS-Source', 'fallback');
   res.status(200).json({ fallback: true, reason });
+}
+
+function sendSuccess(res: ApiResponse, source: 'live' | 'cache', entry: CachedTtsAudio): void {
+  res.setHeader('X-TTS-Source', source);
+  res.setHeader('X-TTS-Provider', entry.provider);
+  res.status(200).json({
+    fallback: false,
+    audioBase64: entry.audioBase64,
+    mimeType: entry.mimeType,
+    voice: entry.voice,
+    model: entry.model,
+    provider: entry.provider,
+  });
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
@@ -263,99 +377,141 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
 
-  const spokenText = normalizeTextForTts(cleanedText);
-  if (!spokenText) {
+  const geminiText = prepareGeminiHinglishText(cleanedText);
+  if (!geminiText) {
     res.status(400).json({ error: 'text must contain speakable characters.' });
     return;
   }
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
-    sendFallback(res, 'missing_api_key');
-    return;
-  }
+  const judgeId: JudgePersonaId = isJudgePersonaId(rawBody.judgeId)
+    ? rawBody.judgeId
+    : DEFAULT_JUDGE_ID;
+  const persona = getJudgePersona(judgeId);
+  const scriptMode = rawBody.scriptMode === 'devanagari' ? 'devanagari' : 'roman';
+  const protectedWords = Array.isArray(rawBody.protectedWords)
+    ? rawBody.protectedWords
+        .slice(0, 4)
+        .filter((w): w is string => typeof w === 'string' && w.trim().length > 0)
+    : [];
 
   if (isTtsIpRateLimited(getClientIp(req))) {
     sendFallback(res, 'rate_limited');
     return;
   }
 
-  const targets = getCandidateTargets();
-  const primary = targets[0];
-  const cacheKey = `${primary.voice}::${spokenText}`;
+  const providerOrder = getProviderOrder();
+  const cacheKey = `${providerOrder.join(',')}::${judgeId}::${scriptMode}::${geminiText}`;
 
   const cached = getCacheEntry(cacheKey);
   if (cached) {
-    res.setHeader('X-TTS-Source', 'cache');
-    res.status(200).json({
-      fallback: false,
-      audioBase64: cached.audioBase64,
-      mimeType: cached.mimeType,
-      voice: cached.voice,
-      model: cached.model,
-    });
+    sendSuccess(res, 'cache', cached);
     return;
   }
 
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   const now = Date.now();
-  const eligible = targets.filter((t) => !isModelCoolingDown(t.model, now));
-  if (eligible.length === 0) {
-    sendFallback(res, 'upstream_cooldown');
-    return;
-  }
-
   const deadline = now + TOTAL_TTS_BUDGET_MS;
-  let lastReason = 'synthesis_unavailable';
+  let lastReason = apiKey ? 'synthesis_unavailable' : 'missing_api_key';
 
-  for (let i = 0; i < eligible.length; i += 1) {
-    const target = eligible[i];
+  for (const provider of providerOrder) {
     const remainingMs = deadline - Date.now();
-    if (remainingMs < MIN_ATTEMPT_BUDGET_MS) {
-      break;
+    if (remainingMs < MIN_ATTEMPT_BUDGET_MS) break;
+
+    if (provider === 'gemini') {
+      if (!apiKey) {
+        lastReason = 'missing_api_key';
+        continue;
+      }
+
+      const targets = getGeminiCandidateTargets(persona, judgeId);
+      const eligible = targets.filter((t) => !isModelCoolingDown(`gemini:${t.model}`, Date.now()));
+      if (eligible.length === 0) {
+        lastReason = 'upstream_cooldown';
+        continue;
+      }
+
+      for (let i = 0; i < eligible.length; i += 1) {
+        const target = eligible[i];
+        const rem = deadline - Date.now();
+        if (rem < MIN_ATTEMPT_BUDGET_MS) break;
+
+        const targetsLeft = eligible.length - i;
+        const timeoutMs = targetsLeft > 1 ? Math.min(PER_ATTEMPT_TIMEOUT_MS, rem) : rem;
+
+        try {
+          const result = await synthesizeWithGeminiTts(
+            apiKey,
+            target.model,
+            target.voice,
+            geminiText,
+            timeoutMs,
+          );
+
+          if (result.audioBase64) {
+            const entry: CachedTtsAudio = {
+              audioBase64: result.audioBase64,
+              mimeType: result.mimeType,
+              voice: target.voice,
+              model: target.model,
+              provider: 'gemini',
+            };
+            setCacheEntry(cacheKey, entry);
+            sendSuccess(res, 'live', entry);
+            return;
+          }
+
+          if (result.status === 401 || result.status === 403) {
+            ttsModelCooldowns.set(`gemini:${target.model}`, Date.now() + MODEL_COOLDOWN_AUTH_MS);
+            lastReason = `upstream_${result.status}`;
+          } else if (result.status === 429) {
+            ttsModelCooldowns.set(
+              `gemini:${target.model}`,
+              Date.now() + MODEL_COOLDOWN_RATE_LIMIT_MS,
+            );
+            lastReason = 'upstream_429';
+          } else {
+            ttsModelCooldowns.set(
+              `gemini:${target.model}`,
+              Date.now() + MODEL_COOLDOWN_TRANSIENT_MS,
+            );
+          }
+        } catch {
+          ttsModelCooldowns.set(
+            `gemini:${target.model}`,
+            Date.now() + MODEL_COOLDOWN_TRANSIENT_MS,
+          );
+        }
+      }
     }
 
-    const targetsLeft = eligible.length - i;
-    const timeoutMs = targetsLeft > 1 ? Math.min(PER_ATTEMPT_TIMEOUT_MS, remainingMs) : remainingMs;
-
-    try {
-      const result = await synthesizeWithGeminiTts(
-        apiKey,
-        target.model,
-        target.voice,
-        spokenText,
-        timeoutMs,
-      );
-
-      if (result.audioBase64) {
-        const entry: CachedTtsAudio = {
-          audioBase64: result.audioBase64,
-          mimeType: result.mimeType,
-          voice: target.voice,
-          model: target.model,
-        };
-        setCacheEntry(cacheKey, entry);
-        res.setHeader('X-TTS-Source', 'live');
-        res.status(200).json({
-          fallback: false,
-          audioBase64: entry.audioBase64,
-          mimeType: entry.mimeType,
-          voice: entry.voice,
-          model: entry.model,
-        });
-        return;
+    if (provider === 'edge') {
+      if (isModelCoolingDown('edge:msedge-tts', Date.now())) {
+        lastReason = 'upstream_cooldown';
+        continue;
       }
 
-      if (result.status === 401 || result.status === 403) {
-        ttsModelCooldowns.set(target.model, Date.now() + MODEL_COOLDOWN_AUTH_MS);
-        lastReason = `upstream_${result.status}`;
-      } else if (result.status === 429) {
-        ttsModelCooldowns.set(target.model, Date.now() + MODEL_COOLDOWN_RATE_LIMIT_MS);
-        lastReason = 'upstream_429';
-      } else {
-        ttsModelCooldowns.set(target.model, Date.now() + MODEL_COOLDOWN_TRANSIENT_MS);
+      const rem = deadline - Date.now();
+      if (rem < MIN_ATTEMPT_BUDGET_MS) break;
+
+      const synth = customEdgeSynthesizer ?? synthesizeWithEdgeTtsDefault;
+      try {
+        const result = await synth(persona, cleanedText, protectedWords, Math.min(rem, 5000));
+        if (result.audioBase64) {
+          const entry: CachedTtsAudio = {
+            audioBase64: result.audioBase64,
+            mimeType: result.mimeType,
+            voice: persona.edgeVoice,
+            model: 'msedge-tts',
+            provider: 'edge',
+          };
+          setCacheEntry(cacheKey, entry);
+          sendSuccess(res, 'live', entry);
+          return;
+        }
+      } catch {
+        ttsModelCooldowns.set('edge:msedge-tts', Date.now() + MODEL_COOLDOWN_TRANSIENT_MS);
+        lastReason = 'edge_unavailable';
       }
-    } catch {
-      ttsModelCooldowns.set(target.model, Date.now() + MODEL_COOLDOWN_TRANSIENT_MS);
     }
   }
 

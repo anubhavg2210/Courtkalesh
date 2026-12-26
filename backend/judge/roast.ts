@@ -1,3 +1,4 @@
+import { getJudgePersona, isJudgePersonaId } from '../../shared/judges';
 import {
   buildDefaultHandoffPrompt,
   getMockRoast,
@@ -172,6 +173,7 @@ function parseRoastRequest(
 
   const scriptOverride =
     raw.scriptMode === 'devanagari' || raw.scriptMode === 'roman' ? raw.scriptMode : undefined;
+  const judgeId = isJudgePersonaId(raw.judgeId) ? raw.judgeId : undefined;
 
   return {
     ok: true,
@@ -183,6 +185,7 @@ function parseRoastRequest(
       voiceInput,
       ...(voiceAlternatives.length > 0 ? { voiceAlternatives } : {}),
       priorTurns,
+      ...(judgeId ? { judgeId } : {}),
     },
     scriptOverride,
   };
@@ -451,6 +454,9 @@ function buildRoastUserPrompt(request: RoastRequest, scriptMode: JudgeScriptMode
       ? 'Write judgeLine, handoffPrompt, and both roasts in short natural Hindi (Devanagari), with an unmistakable filmi Indian courtroom voice.'
       : 'Write judgeLine, handoffPrompt, and both roasts in short, natural Roman Hinglish with unmistakable filmi desi courtroom diction. The current-speaker roast is spoken first, then a specific new question to the next player.';
 
+  const persona = getJudgePersona(request.judgeId);
+  const personaStyle = scriptMode === 'devanagari' ? persona.promptStyleHi : persona.promptStyleRoman;
+
   return JSON.stringify({
     caseText: request.caseText,
     playerNames: request.playerNames,
@@ -468,6 +474,7 @@ function buildRoastUserPrompt(request: RoastRequest, scriptMode: JudgeScriptMode
     ...(compactPrior.length > 0 ? { priorTurns: compactPrior } : {}),
     ...(previousJudgeLines.length > 0 ? { previousJudgeLines } : {}),
     ...(previousRoasts.length > 0 ? { previousRoasts: previousRoasts.slice(-4) } : {}),
+    judgePersona: personaStyle,
     scriptInstruction,
   });
 }
@@ -506,8 +513,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   const rateLimited = isIpRateLimited(getClientIp(req));
 
   if (!rateLimited) {
+    const persona = getJudgePersona(requestData.judgeId);
+    const personaInstruction =
+      scriptMode === 'devanagari' ? persona.promptStyleHi : persona.promptStyleRoman;
     const live = await runProviderWaterfall(
-      JUDGE_SYSTEM_PROMPT,
+      `${JUDGE_SYSTEM_PROMPT}\n\nSELECTED JUDGE PERSONA:\n${personaInstruction}`,
       buildRoastUserPrompt(requestData, scriptMode),
       (parsed) => normalizeRoastResponse(parsed, requestData, scriptMode),
       400,

@@ -18,6 +18,7 @@ import {
   Flame,
 } from 'lucide-react';
 import type { JudgeSource, PlayerRoast, PlayerSlot, ReactionKey, Room, Turn } from '../../../shared/types';
+import { getJudgePersona } from '../../../shared/judges';
 import type { MemeAvailabilityReport } from '../lib/memeMap';
 import type { AppCopy, ScriptMode } from '../lib/copy';
 import { JudgeFallbackSvg } from './landing/LandingArtwork';
@@ -156,6 +157,13 @@ export function Courtroom({
   ];
 
   const heat = getKaleshHeatLevel(turns.length, isBuffering, scriptMode);
+  const judgePersona = getJudgePersona(room.judgeId);
+  const judgeDisplayName =
+    scriptMode === 'devanagari' ? judgePersona.nameHi : judgePersona.nameRoman;
+  const judgeBadge =
+    scriptMode === 'devanagari'
+      ? judgePersona.archetypeBadgeHi
+      : judgePersona.archetypeBadgeRoman;
 
   // Use Judge Menace when buffering/listening/skeptical, Judge Hero when presiding/speaking/verdict ready
   const useMenaceArt = isBuffering || isListening;
@@ -442,10 +450,15 @@ export function Courtroom({
               </div>
 
               <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-block rounded bg-[#FFD84D] px-2 py-0.5 font-mono-label text-[10px] font-extrabold uppercase tracking-wider text-[#0A080D]">
-                    {copy.court.judgeName}
-                  </span>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="inline-block rounded bg-[#FFD84D] px-2 py-0.5 font-mono-label text-[10px] font-extrabold uppercase tracking-wider text-[#0A080D]">
+                      {judgeDisplayName}
+                    </span>
+                    <span className="font-mono-label text-[9px] uppercase tracking-wider text-[#AAA2B0]">
+                      {judgeBadge}
+                    </span>
+                  </div>
 
                   {isJudgeSpeaking && (
                     <span className="inline-flex items-center gap-1 font-mono-label text-[10px] font-bold uppercase text-[#22E6FF]">

@@ -16,6 +16,8 @@ await build({
       export { default as verdictHandler } from './api/judge/verdict.ts';
       export { default as ttsHandler } from './api/judge/tts.ts';
       export { resetProviderCooldowns } from './backend/judge/_providers.ts';
+      export { resetTtsState, setEdgeTtsSynthesizerForTest } from './backend/judge/tts.ts';
+      export { prepareEdgeHinglishText } from './shared/hinglishSpeech.ts';
       export { getMockRoast } from './shared/mockJudge.ts';
       export { getMockVerdict } from './shared/mockJudge.ts';
       export { buildTurnVoiceSpeech } from './frontend/src/lib/turnSpeech.ts';
@@ -28,10 +30,26 @@ await build({
   bundle: true,
   platform: 'node',
   format: 'esm',
+  packages: 'external',
   outfile,
 });
 
-const { roastHandler, verdictHandler, resetProviderCooldowns, getMockRoast, getMockVerdict, buildTurnVoiceSpeech, formatJudgeSpeechText, playMemeAudio, duckMemeAudio, stopMemeAudio } = await import(
+const {
+  roastHandler,
+  verdictHandler,
+  ttsHandler,
+  resetProviderCooldowns,
+  resetTtsState,
+  setEdgeTtsSynthesizerForTest,
+  prepareEdgeHinglishText,
+  getMockRoast,
+  getMockVerdict,
+  buildTurnVoiceSpeech,
+  formatJudgeSpeechText,
+  playMemeAudio,
+  duckMemeAudio,
+  stopMemeAudio,
+} = await import(
   pathToFileURL(outfile).href
 );
 
@@ -70,6 +88,7 @@ const KEY_VARS = [
   'GEMINI_TTS_MODEL',
   'GEMINI_TTS_FALLBACK_MODEL',
   'GEMINI_TTS_VOICE',
+  'TTS_PROVIDER_ORDER',
   'GROQ_API_KEY',
   'GROQ_MODEL',
   'CEREBRAS_API_KEY',
@@ -791,9 +810,10 @@ try {
     assert.equal(longRes.status, 400);
   });
 
-  await test('TTS missing GEMINI_API_KEY returns 200 fallback:true', async () => {
+  await test('TTS missing GEMINI_API_KEY with TTS_PROVIDER_ORDER=gemini returns 200 fallback:true', async () => {
     const snap = snapshotEnv();
     clearProviderEnv();
+    process.env.TTS_PROVIDER_ORDER = 'gemini';
     try {
       const res = await invoke(ttsHandler, 'POST', {
         text: 'Order, order! Aman ka point note ho gaya.',
@@ -927,12 +947,15 @@ try {
     }
   });
 
-  await test('TTS all models 429 falls back cleanly to 200 fallback:true', async () => {
+  await test('TTS all Gemini models 429 and Edge unavailable falls back cleanly to 200 fallback:true', async () => {
     const snap = snapshotEnv();
     clearProviderEnv();
     const prevFetch = globalThis.fetch;
     process.env.GEMINI_API_KEY = 'fake-gemini';
     globalThis.fetch = async () => new Response('rate limited', { status: 429 });
+    setEdgeTtsSynthesizerForTest(async () => {
+      throw new Error('Edge offline in test');
+    });
 
     try {
       const res = await invoke(ttsHandler, 'POST', {
@@ -943,6 +966,134 @@ try {
       assert.equal(res.json.fallback, true);
     } finally {
       globalThis.fetch = prevFetch;
+      restoreEnv(snap);
+    }
+  });
+
+  await test('TTS Gemini 429 fails over to free Edge Neural TTS with selected Judge persona', async () => {
+    const snap = snapshotEnv();
+    clearProviderEnv();
+    const prevFetch = globalThis.fetch;
+    process.env.GEMINI_API_KEY = 'fake-gemini';
+    process.env.TTS_PROVIDER_ORDER = 'gemini,edge';
+    globalThis.fetch = async () => new Response('rate limited', { status: 429 });
+
+    let capturedPersona = null;
+    setEdgeTtsSynthesizerForTest(async (persona) => {
+      capturedPersona = persona;
+      return {
+        audioBase64: Buffer.from('ID3edge-audio').toString('base64'),
+        mimeType: 'audio/mpeg',
+      };
+    });
+
+    try {
+      const res = await invoke(ttsHandler, 'POST', {
+        text: 'Deviyon aur sajjano, saboot pesh kijiye!',
+        judgeId: 'nyayadhish',
+        scriptMode: 'roman',
+        protectedWords: ['Aman', 'Rohit'],
+      });
+      assert.equal(res.status, 200);
+      assert.equal(res.headers['X-TTS-Source'], 'live');
+      assert.equal(res.headers['X-TTS-Provider'], 'edge');
+      assert.equal(res.json.fallback, false);
+      assert.equal(res.json.provider, 'edge');
+      assert.equal(res.json.mimeType, 'audio/mpeg');
+      assert.equal(res.json.voice, 'hi-IN-MadhurNeural');
+      assert.equal(capturedPersona.id, 'nyayadhish');
+      assert.equal(capturedPersona.edgePitch, '-10Hz');
+    } finally {
+      globalThis.fetch = prevFetch;
+      restoreEnv(snap);
+    }
+  });
+
+  await test('TTS TTS_PROVIDER_ORDER=edge,gemini routes to Edge first and caches separately per Judge persona', async () => {
+    const snap = snapshotEnv();
+    clearProviderEnv();
+    const prevFetch = globalThis.fetch;
+    process.env.GEMINI_API_KEY = 'fake-gemini';
+    process.env.TTS_PROVIDER_ORDER = 'edge,gemini';
+    let geminiCalls = 0;
+    globalThis.fetch = async () => {
+      geminiCalls += 1;
+      return new Response('should not run', { status: 500 });
+    };
+
+    let edgeCalls = 0;
+    setEdgeTtsSynthesizerForTest(async (persona) => {
+      edgeCalls += 1;
+      return {
+        audioBase64: Buffer.from(`edge-${persona.id}`).toString('base64'),
+        mimeType: 'audio/mpeg',
+      };
+    });
+
+    try {
+      const r1 = await invoke(ttsHandler, 'POST', {
+        text: 'Order, order! Saboot pesh kijiye.',
+        judgeId: 'kalesh',
+      });
+      const r2 = await invoke(ttsHandler, 'POST', {
+        text: 'Order, order! Saboot pesh kijiye.',
+        judgeId: 'warden',
+      });
+      const r3 = await invoke(ttsHandler, 'POST', {
+        text: 'Order, order! Saboot pesh kijiye.',
+        judgeId: 'kalesh',
+      });
+      assert.equal(geminiCalls, 0);
+      assert.equal(edgeCalls, 2);
+      assert.equal(r1.headers['X-TTS-Source'], 'live');
+      assert.equal(r2.headers['X-TTS-Source'], 'live');
+      assert.equal(r3.headers['X-TTS-Source'], 'cache');
+      assert.notEqual(r1.json.audioBase64, r2.json.audioBase64);
+      assert.equal(r1.json.audioBase64, r3.json.audioBase64);
+      assert.equal(r2.json.voice, 'en-IN-PrabhatNeural');
+    } finally {
+      globalThis.fetch = prevFetch;
+      restoreEnv(snap);
+    }
+  });
+
+  await test('prepareEdgeHinglishText normalizes Hinglish for hi-IN, protects names, and XML-escapes', async () => {
+    const out = prepareEdgeHinglishText(
+      'Faisla: Kabir & Aman <katghare> mein 18°C pe aaiye!',
+      'hi-IN-MadhurNeural',
+      ['Kabir', 'Aman'],
+    );
+    assert.match(out, /फैसला:/);
+    assert.match(out, /Kabir &amp; Aman/);
+    assert.match(out, /&lt;कटघरे&gt;/);
+    assert.match(out, /18 degree/);
+    assert.match(out, /आइए!/);
+  });
+
+  await test('Roast & Verdict honor judgeId persona in fallback & live prompts', async () => {
+    const snap = snapshotEnv();
+    clearProviderEnv();
+    try {
+      const roastRes = await invoke(roastHandler, 'POST', {
+        caseText,
+        playerNames,
+        speaker: 'player1',
+        transcript: 'Maine sirf 2 minute ke liye chips liye the.',
+        priorTurns: [],
+        judgeId: 'nyayadhish',
+      });
+      assert.equal(roastRes.status, 200);
+      assert.ok(roastRes.json.roasts.length === 2);
+
+      const verdictRes = await invoke(verdictHandler, 'POST', {
+        caseText,
+        playerNames,
+        turns: sampleTurns,
+        judgeId: 'nyayadhish',
+      });
+      assert.equal(verdictRes.status, 200);
+      assert.match(verdictRes.json.ruling, /Deviyon aur sajjano/i);
+    } finally {
       restoreEnv(snap);
     }
   });

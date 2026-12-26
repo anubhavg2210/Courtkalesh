@@ -1,3 +1,7 @@
+import type { JudgePersonaId } from './judges';
+
+export type { JudgePersonaId };
+
 export type ReactionKey =
   | 'court_open'
   | 'poor_me'
@@ -15,6 +19,7 @@ export interface Room {
   id: string;
   joinCode: string;
   roomTag?: string;
+  judgeId?: JudgePersonaId;
   status: RoomStatus;
   player1Name: string;
   player2Name: string;
@@ -59,6 +64,7 @@ export interface RoastRequest {
   voiceInput?: boolean;
   voiceAlternatives?: string[];
   priorTurns: Turn[];
+  judgeId?: JudgePersonaId;
 }
 
 export interface RoastResponse {
@@ -73,6 +79,7 @@ export interface VerdictRequest {
   caseText: string;
   playerNames: { player1: string; player2: string };
   turns: Turn[];
+  judgeId?: JudgePersonaId;
 }
 
 export interface VerdictResponse {

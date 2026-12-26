@@ -65,6 +65,7 @@ await build({
   bundle: true,
   platform: 'node',
   format: 'esm',
+  packages: 'external',
   outfile: bundlePath,
 });
 
