@@ -286,6 +286,11 @@ export function buildDefaultHandoffPrompt(
   const timeAnchor = extractTimeOrNumberAnchor(transcript);
   const contradiction = detectCrossTurnContradiction(transcript, speaker, request.priorTurns);
   const seed = stableHash(`${request.caseText}|${speaker}|${transcript}|${request.priorTurns.length}`);
+  const persona = getJudgePersona(request.judgeId);
+  const personaTag =
+    request.judgeId && request.judgeId !== 'kalesh'
+      ? `${mode === 'devanagari' ? persona.openerPrefixHi : persona.openerPrefixRoman} `
+      : '';
 
   if (mode === 'devanagari') {
     if (contradiction) {
@@ -311,8 +316,8 @@ export function buildDefaultHandoffPrompt(
     }
     const focus = objectAnchor ?? snippet;
     const questions = [
-      `${listenerName}, कटघरे में बताइए—"${focus}" वाली बात का आपके पास क्या सबूत है?`,
-      `${listenerName}, अदालत जानना चाहती है—"${focus}" पर आपकी सफ़ाई क्या है, कोई गवाह है?`,
+      `${personaTag}${listenerName}, कटघरे में बताइए—"${focus}" वाली बात का आपके पास क्या सबूत है?`,
+      `${personaTag}${listenerName}, अदालत जानना चाहती है—"${focus}" पर आपकी सफ़ाई क्या है, कोई गवाह है?`,
     ];
     return questions[seed % questions.length];
   }
@@ -341,9 +346,9 @@ export function buildDefaultHandoffPrompt(
 
   const focus = objectAnchor ?? snippet;
   const questions = [
-    `${listenerName}, katghare mein batao—"${focus}" wali baat ka tumhare paas kya saboot hai?`,
-    `${listenerName}, adalat poochti hai—"${focus}" par tumhari safai kya hai, koi gawah pesh karoge?`,
-    `${listenerName}, jirah jaari hai—"${focus}" wale bayaan ko tum kaise challenge karoge?`,
+    `${personaTag}${listenerName}, katghare mein batao—"${focus}" wali baat ka tumhare paas kya saboot hai?`,
+    `${personaTag}${listenerName}, adalat poochti hai—"${focus}" par tumhari safai kya hai, koi gawah pesh karoge?`,
+    `${personaTag}${listenerName}, jirah jaari hai—"${focus}" wale bayaan ko tum kaise challenge karoge?`,
   ];
   return questions[seed % questions.length];
 }
@@ -535,7 +540,8 @@ function buildContextualPunishment(
   winnerName: string,
   objectAnchor: string | null,
   mode: JudgeScriptMode,
-  seed: number
+  seed: number,
+  judgeId?: JudgePersonaId,
 ): string {
   if (objectAnchor === 'chips packet') {
     return mode === 'roman'
@@ -558,14 +564,19 @@ function buildContextualPunishment(
       : `अगले 2 दिन AC रिमोट ${winnerName} की कस्टडी में रहेगा।`;
   }
 
+  const personaTag =
+    judgeId && judgeId !== 'kalesh'
+      ? `${mode === 'roman' ? getJudgePersona(judgeId).openerPrefixRoman : getJudgePersona(judgeId).openerPrefixHi} `
+      : '';
+
   const romanPool = [
-    `${loserName}, aaj dono ke liye adrak wali chai banana aapki zimmedari hai — objection chai ke baad sunenge.`,
-    `${loserName}, kal snack packet laaiye aur paani ki bottles bhar dijiye; court ka order seedha hai.`,
-    `Adalat ka hukm: ${loserName} aaj kitchen counter saaf karenge; report saaf honi chahiye.`,
+    `${personaTag}${loserName}, aaj dono ke liye adrak wali chai banana aapki zimmedari hai — objection chai ke baad sunenge.`,
+    `${personaTag}${loserName}, kal snack packet laaiye aur paani ki bottles bhar dijiye; court ka order seedha hai.`,
+    `${personaTag}Adalat ka hukm: ${loserName} aaj kitchen counter saaf karenge; report saaf honi chahiye.`,
   ];
   const hiPool = [
-    `${loserName} आज दोनों के लिए अदरक वाली चाय बनाएगा — बिना किसी ऑब्जेक्शन के।`,
-    `${loserName} कल एक स्नैक पैकेट लाएगा और पानी की बोतलें भी भरेगा।`,
+    `${personaTag}${loserName} आज दोनों के लिए अदरक वाली चाय बनाएगा — बिना किसी ऑब्जेक्शन के।`,
+    `${personaTag}${loserName} कल एक स्नैक पैकेट लाएगा और पानी की बोतलें भी भरेगा।`,
   ];
   const pool = mode === 'roman' ? romanPool : hiPool;
   return pool[seed % pool.length];
@@ -622,7 +633,8 @@ export function getMockVerdict(
     winnerName,
     objectAnchor,
     mode,
-    hash
+    hash,
+    request.judgeId,
   );
 
   const persona = getJudgePersona(request.judgeId);

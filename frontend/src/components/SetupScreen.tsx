@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Gavel,
   Lock,
@@ -92,10 +92,19 @@ export function SetupScreen({
   const [copiedLink, setCopiedLink] = useState(false);
   const [selectedJudgeId, setSelectedJudgeId] = useState<JudgePersonaId>(DEFAULT_JUDGE_ID);
   const [previewingJudgeId, setPreviewingJudgeId] = useState<JudgePersonaId | null>(null);
+  const previewActiveRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [judgeImgFailed, setJudgeImgFailed] = useState(false);
 
-  useEffect(() => () => stopJudgeVoice(), []);
+  useEffect(
+    () => () => {
+      if (previewActiveRef.current) {
+        previewActiveRef.current = false;
+        stopJudgeVoice();
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     if (initialCaseText?.trim()) {
@@ -213,6 +222,7 @@ export function SetupScreen({
       return;
     }
     setError(null);
+    previewActiveRef.current = false;
     stopJudgeVoice();
     setPreviewingJudgeId(null);
     onStart({
@@ -291,6 +301,7 @@ export function SetupScreen({
 
   const handlePreviewJudgeVoice = (judgeId: JudgePersonaId) => {
     if (previewingJudgeId === judgeId) {
+      previewActiveRef.current = false;
       stopJudgeVoice();
       setPreviewingJudgeId(null);
       return;
@@ -298,14 +309,19 @@ export function SetupScreen({
     const persona = getJudgePersona(judgeId);
     const sample =
       scriptMode === 'devanagari' ? persona.sampleGreetingHi : persona.sampleGreetingRoman;
+    previewActiveRef.current = true;
     setPreviewingJudgeId(judgeId);
     speakJudgeVoice(sample, {
       enabled: true,
       muted: false,
       judgeId,
       scriptMode,
-      onStart: () => setPreviewingJudgeId(judgeId),
+      onStart: () => {
+        previewActiveRef.current = true;
+        setPreviewingJudgeId(judgeId);
+      },
       onEnd: () => {
+        previewActiveRef.current = false;
         setPreviewingJudgeId((curr) => (curr === judgeId ? null : curr));
       },
     });
@@ -746,6 +762,7 @@ export function SetupScreen({
                       onClick={() => {
                         setSelectedJudgeId(persona.id);
                         if (previewingJudgeId && previewingJudgeId !== persona.id) {
+                          previewActiveRef.current = false;
                           stopJudgeVoice();
                           setPreviewingJudgeId(null);
                         }

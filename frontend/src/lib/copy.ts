@@ -73,7 +73,11 @@ export interface AppCopy {
     judgeName: string;
     judgeReady: string;
     judgeBuffering: string;
+    judgeBufferingNamed: (name: string) => string;
     judgeSpeaking: string;
+    judgeSpeakingNamed: (name: string) => string;
+    replayJudgeVoice: string;
+    replayVerdictVoice: string;
     judgeListening: string;
     judgeRoastDone: string;
     judgeVerdictPrep: string;
@@ -209,7 +213,11 @@ const DEVANAGARI_COPY: AppCopy = {
     judgeName: 'जज कलेश',
     judgeReady: 'गवाह तैयार है — ऑर्डर, ऑर्डर!',
     judgeBuffering: 'जज साहब चाय पीकर फ़ैसला सोच रहे हैं...',
+    judgeBufferingNamed: (name) => `${name} सबूत देख रहे हैं...`,
     judgeSpeaking: 'जज कलेश बोल रहे हैं...',
+    judgeSpeakingNamed: (name) => `${name} बोल रहे हैं...`,
+    replayJudgeVoice: 'जज को सुनें',
+    replayVerdictVoice: 'फ़ैसला सुनें',
     judgeListening: 'माइक चालू है... अपनी सफ़ाई बोलो!',
     judgeRoastDone: 'पॉइंट नोट हो गया — अगली बारी!',
     judgeVerdictPrep: 'दोनों के पॉइंट आ गए — बहस जारी रखो या अंतिम फ़ैसला सुनो!',
@@ -345,7 +353,11 @@ const ROMAN_COPY: AppCopy = {
     judgeName: 'Judge Kalesh',
     judgeReady: 'Gawah taiyaar hai — Order, Order!',
     judgeBuffering: 'Judge sahab chai peekar reply soch rahe hain...',
+    judgeBufferingNamed: (name) => `${name} saboot dekh rahe hain...`,
     judgeSpeaking: 'Judge Kalesh bol rahe hain...',
+    judgeSpeakingNamed: (name) => `${name} bol rahe hain...`,
+    replayJudgeVoice: 'Hear Judge',
+    replayVerdictVoice: 'Hear Verdict',
     judgeListening: 'Mic chalu hai... apna point bolo!',
     judgeRoastDone: 'Point note ho gaya — ab agle player ki baari!',
     judgeVerdictPrep: 'Bahas garm hai! Aage reply karo ya final faisla & gharelu saza suno.',

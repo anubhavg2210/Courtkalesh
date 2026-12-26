@@ -1,5 +1,14 @@
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { createInterface, type Interface as ReadlineInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
-import { prepareEdgeHinglishText, prepareGeminiHinglishText } from '../../shared/hinglishSpeech';
+import {
+  prepareEdgeHinglishText,
+  prepareGeminiHinglishText,
+  preparePiperHinglishText,
+} from '../../shared/hinglishSpeech';
 import {
   DEFAULT_JUDGE_ID,
   getJudgePersona,
@@ -24,7 +33,7 @@ const DEFAULT_TTS_VOICE = 'en-in-advisor-3';
 const DEFAULT_STANDARD_MALE_VOICE = 'Orus';
 
 const MAX_TTS_TEXT_LENGTH = 450;
-const TOTAL_TTS_BUDGET_MS = 8500;
+const TOTAL_TTS_BUDGET_MS = 14_000;
 const PER_ATTEMPT_TIMEOUT_MS = 4800;
 const MIN_ATTEMPT_BUDGET_MS = 1200;
 const MAX_CACHE_ENTRIES = 48;
@@ -33,8 +42,9 @@ const MAX_TTS_IP_REQUESTS = 30;
 const MODEL_COOLDOWN_RATE_LIMIT_MS = 60_000;
 const MODEL_COOLDOWN_AUTH_MS = 300_000;
 const MODEL_COOLDOWN_TRANSIENT_MS = 15_000;
+const EDGE_CLOCK_SYNC_INTERVAL_MS = 10 * 60_000;
 
-type TtsProviderName = 'gemini' | 'edge';
+type TtsProviderName = 'piper' | 'gemini' | 'edge';
 
 interface CachedTtsAudio {
   audioBase64: string;
@@ -56,14 +66,99 @@ export type EdgeTtsSynthesizer = (
   timeoutMs: number,
 ) => Promise<{ audioBase64: string; mimeType: string }>;
 
+export type PiperTtsSynthesizer = (
+  persona: JudgePersona,
+  preparedText: string,
+  timeoutMs: number,
+) => Promise<{ audioBase64: string; mimeType: string }>;
+
+interface PiperPaths {
+  scriptPath: string;
+  voicesDir: string;
+}
+
+interface PendingPiperJob {
+  resolve: (value: { audioBase64: string; mimeType: string }) => void;
+  reject: (err: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
 const ttsAudioCache = new Map<string, CachedTtsAudio>();
 const ttsIpHits = new Map<string, number[]>();
 const ttsModelCooldowns = new Map<string, number>();
 
 let customEdgeSynthesizer: EdgeTtsSynthesizer | null = null;
+let customPiperSynthesizer: PiperTtsSynthesizer | null = null;
+let lastEdgeClockSyncAt = 0;
+
+let piperChild: ChildProcessWithoutNullStreams | null = null;
+let piperReadline: ReadlineInterface | null = null;
+let piperStartupPromise: Promise<void> | null = null;
+let piperExitHookRegistered = false;
+let piperReqSeq = 0;
+const pendingPiperJobs = new Map<string, PendingPiperJob>();
+const warmedPiperModels = new Set<'pratham' | 'rohan'>();
+
+function resolvePiperPaths(): PiperPaths | null {
+  const cwd = process.cwd();
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const scriptCandidates = [
+    path.resolve(cwd, 'backend', 'judge', 'piper_worker.py'),
+    path.resolve(here, 'piper_worker.py'),
+    path.resolve(here, '..', '..', 'backend', 'judge', 'piper_worker.py'),
+  ];
+  const voicesCandidates = [
+    process.env.PIPER_VOICES_DIR?.trim() || '',
+    path.resolve(cwd, '.cache', 'piper-voices'),
+    path.resolve(here, '..', '..', '.cache', 'piper-voices'),
+  ].filter(Boolean);
+
+  const scriptPath = scriptCandidates.find((candidate) => existsSync(candidate));
+  const voicesDir = voicesCandidates.find((dir) =>
+    existsSync(path.join(dir, 'hi_IN-pratham-medium.onnx')),
+  );
+
+  if (!scriptPath || !voicesDir) return null;
+  return { scriptPath, voicesDir };
+}
+
+function isLocalPiperReady(): boolean {
+  if (process.env.DISABLE_LOCAL_PIPER === '1') return false;
+  return Boolean(customPiperSynthesizer || resolvePiperPaths());
+}
+
+function terminatePiperWorker(): void {
+  for (const [, job] of pendingPiperJobs) {
+    clearTimeout(job.timer);
+    job.reject(new Error('Piper worker stopped'));
+  }
+  pendingPiperJobs.clear();
+  warmedPiperModels.clear();
+  piperStartupPromise = null;
+  if (piperReadline) {
+    try {
+      piperReadline.close();
+    } catch {
+      // Ignore close error
+    }
+    piperReadline = null;
+  }
+  if (piperChild) {
+    try {
+      piperChild.kill();
+    } catch {
+      // Ignore kill error
+    }
+    piperChild = null;
+  }
+}
 
 export function setEdgeTtsSynthesizerForTest(fn: EdgeTtsSynthesizer | null): void {
   customEdgeSynthesizer = fn;
+}
+
+export function setPiperTtsSynthesizerForTest(fn: PiperTtsSynthesizer | null): void {
+  customPiperSynthesizer = fn;
 }
 
 export function resetTtsState(): void {
@@ -71,6 +166,10 @@ export function resetTtsState(): void {
   ttsIpHits.clear();
   ttsModelCooldowns.clear();
   customEdgeSynthesizer = null;
+  customPiperSynthesizer = null;
+  lastEdgeClockSyncAt = 0;
+  (MsEdgeTTS as unknown as { _clockOffsetMs?: number })._clockOffsetMs = 0;
+  terminatePiperWorker();
 }
 
 function isTtsIpRateLimited(ip: string): boolean {
@@ -159,12 +258,198 @@ function ensurePlayableAudio(
 }
 
 function getProviderOrder(): TtsProviderName[] {
-  const raw = process.env.TTS_PROVIDER_ORDER?.trim().toLowerCase() || 'gemini,edge';
-  const parsed = raw
-    .split(',')
-    .map((item) => item.trim())
-    .filter((item): item is TtsProviderName => item === 'gemini' || item === 'edge');
-  return parsed.length > 0 ? Array.from(new Set(parsed)) : ['gemini', 'edge'];
+  const raw = process.env.TTS_PROVIDER_ORDER?.trim().toLowerCase();
+  if (raw) {
+    const parsed = raw
+      .split(',')
+      .map((item) => item.trim())
+      .filter(
+        (item): item is TtsProviderName =>
+          item === 'piper' || item === 'gemini' || item === 'edge',
+      );
+    if (parsed.length > 0) return Array.from(new Set(parsed));
+  }
+
+  if (!customEdgeSynthesizer && isLocalPiperReady()) {
+    return ['piper', 'edge'];
+  }
+  return ['edge'];
+}
+
+async function ensurePiperWorker(paths: PiperPaths, timeoutMs: number): Promise<ChildProcessWithoutNullStreams> {
+  if (piperChild && !piperChild.killed && piperChild.exitCode === null) {
+    if (piperStartupPromise) await piperStartupPromise;
+    return piperChild;
+  }
+
+  terminatePiperWorker();
+
+  const pythonCmd = process.env.PIPER_PYTHON?.trim() || 'python';
+  const child = spawn(pythonCmd, [paths.scriptPath, paths.voicesDir], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+    windowsHide: true,
+  });
+  piperChild = child;
+
+  if (!piperExitHookRegistered) {
+    piperExitHookRegistered = true;
+    process.once('exit', terminatePiperWorker);
+  }
+
+  const rl = createInterface({ input: child.stdout });
+  piperReadline = rl;
+
+  let readySettled = false;
+  piperStartupPromise = new Promise<void>((resolve, reject) => {
+    const startTimer = setTimeout(() => {
+      if (!readySettled) {
+        readySettled = true;
+        reject(new Error('Piper worker startup timed out'));
+      }
+    }, Math.max(Math.min(timeoutMs, 20_000), 12_000));
+
+    rl.on('line', (line) => {
+      if (!line.trim()) return;
+      let msg: {
+        ready?: boolean;
+        id?: string;
+        ok?: boolean;
+        audioBase64?: string;
+        mimeType?: string;
+        error?: string;
+      };
+      try {
+        msg = JSON.parse(line);
+      } catch {
+        return;
+      }
+
+      if (msg.ready) {
+        if (!readySettled) {
+          readySettled = true;
+          clearTimeout(startTimer);
+          resolve();
+        }
+        return;
+      }
+
+      const jobId = typeof msg.id === 'string' ? msg.id : '';
+      const job = pendingPiperJobs.get(jobId);
+      if (!job) return;
+      pendingPiperJobs.delete(jobId);
+      clearTimeout(job.timer);
+
+      if (msg.ok && typeof msg.audioBase64 === 'string' && msg.audioBase64) {
+        job.resolve({
+          audioBase64: msg.audioBase64,
+          mimeType: msg.mimeType || 'audio/wav',
+        });
+      } else {
+        job.reject(new Error(msg.error || 'Piper synthesis failed'));
+      }
+    });
+
+    child.once('error', (err) => {
+      if (!readySettled) {
+        readySettled = true;
+        clearTimeout(startTimer);
+        reject(err);
+      }
+      terminatePiperWorker();
+    });
+
+    child.once('exit', () => {
+      if (!readySettled) {
+        readySettled = true;
+        clearTimeout(startTimer);
+        reject(new Error('Piper worker exited unexpectedly'));
+      }
+      terminatePiperWorker();
+    });
+  });
+
+  await piperStartupPromise;
+  return child;
+}
+
+async function synthesizeWithPiperDefault(
+  persona: JudgePersona,
+  preparedText: string,
+  timeoutMs: number,
+): Promise<{ audioBase64: string; mimeType: string }> {
+  const paths = resolvePiperPaths();
+  if (!paths) {
+    throw new Error('Piper local models unavailable');
+  }
+
+  const child = await ensurePiperWorker(paths, timeoutMs);
+  const reqId = `piper-${++piperReqSeq}`;
+
+  return new Promise<{ audioBase64: string; mimeType: string }>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pendingPiperJobs.delete(reqId);
+      reject(new Error('Piper synthesis timed out'));
+    }, timeoutMs);
+
+    pendingPiperJobs.set(reqId, { resolve, reject, timer });
+
+    const payload = JSON.stringify({
+      id: reqId,
+      voice: persona.piperModel,
+      text: preparedText,
+      lengthScale: persona.piperLengthScale,
+      noiseScale: persona.piperNoiseScale,
+      noiseWScale: 0.8,
+      pitchFactor: persona.piperPitchFactor,
+    });
+
+    child.stdin.write(`${payload}\n`, (err) => {
+      if (err) {
+        const job = pendingPiperJobs.get(reqId);
+        if (job) {
+          pendingPiperJobs.delete(reqId);
+          clearTimeout(job.timer);
+          job.reject(err);
+        }
+      }
+    });
+  }).then((res) => {
+    warmedPiperModels.add(persona.piperModel);
+    return res;
+  });
+}
+
+let warmEnginePromise: Promise<void> | null = null;
+
+/**
+ * Pre-loads local Piper Indian neural models at server boot so even the very first
+ * Judge turn plays fast with zero cold-start delay.
+ */
+export async function warmTtsEngine(): Promise<void> {
+  if (!isLocalPiperReady() || customPiperSynthesizer) return;
+  const order = getProviderOrder();
+  if (!order.includes('piper')) return;
+  if (warmEnginePromise) return warmEnginePromise;
+
+  warmEnginePromise = (async () => {
+    const paths = resolvePiperPaths();
+    if (!paths) return;
+    try {
+      await ensurePiperWorker(paths, 25_000);
+      for (const modelKey of ['pratham', 'rohan'] as const) {
+        if (warmedPiperModels.has(modelKey)) continue;
+        const persona = getJudgePersona(modelKey === 'rohan' ? 'warden' : 'kalesh');
+        await synthesizeWithPiperDefault(persona, 'नमस्ते।', 20_000);
+      }
+      console.log('[tts] Pre-warmed local Piper Indian neural voices (pratham + rohan)');
+    } catch {
+      // Non-fatal: first request can still load lazily
+    }
+  })().finally(() => {
+    warmEnginePromise = null;
+  });
+
+  return warmEnginePromise;
 }
 
 function getGeminiCandidateTargets(persona: JudgePersona, judgeId: JudgePersonaId): TtsAttemptTarget[] {
@@ -255,25 +540,61 @@ async function synthesizeWithGeminiTts(
   }
 }
 
-async function synthesizeWithEdgeTtsDefault(
-  persona: JudgePersona,
-  rawText: string,
-  protectedWords: string[],
-  timeoutMs: number,
-): Promise<{ audioBase64: string; mimeType: string }> {
-  const xmlSafeText = prepareEdgeHinglishText(rawText, persona.edgeVoice, protectedWords);
-  if (!xmlSafeText) {
-    return { audioBase64: '', mimeType: '' };
-  }
+const EDGE_VOICES_URL =
+  'https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/voices/list?trustedclienttoken=6A5AA1D4EAFF4E9FB37E23D68491D6F4';
 
+function delayMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function syncEdgeClockIfNeeded(): Promise<void> {
+  const now = Date.now();
+  if (now - lastEdgeClockSyncAt < EDGE_CLOCK_SYNC_INTERVAL_MS) return;
+  lastEdgeClockSyncAt = now;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1200);
+  try {
+    const res = await fetch(EDGE_VOICES_URL, {
+      method: 'HEAD',
+      signal: controller.signal,
+    });
+    const dateHeader = res.headers.get('date');
+    const serverMs = dateHeader ? Date.parse(dateHeader) : NaN;
+    if (Number.isFinite(serverMs)) {
+      (MsEdgeTTS as unknown as { _clockOffsetMs?: number })._clockOffsetMs = serverMs - Date.now();
+    }
+  } catch {
+    // Best-effort clock sync; MsEdgeTTS handles explicit 403 skew fallback too
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function runSingleEdgeSocketAttempt(
+  persona: JudgePersona,
+  xmlSafeText: string,
+  timeoutMs: number,
+  abortSignal?: AbortSignal,
+): Promise<{ audioBase64: string; mimeType: string }> {
   const tts = new MsEdgeTTS({
-    connectionTimeoutMs: Math.min(timeoutMs, 3800),
+    connectionTimeoutMs: Math.min(timeoutMs, 4200),
     synthesisTimeoutMs: timeoutMs,
   });
 
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let abortedHandler: (() => void) | null = null;
+
   try {
-    await tts.setMetadata(persona.edgeVoice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+    if (abortSignal?.aborted) {
+      throw new Error('Edge TTS attempt aborted');
+    }
+
+    await tts.setMetadata(persona.edgeVoice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    if (abortSignal?.aborted) {
+      throw new Error('Edge TTS attempt aborted');
+    }
+
     const { audioStream } = tts.toStream(xmlSafeText, {
       pitch: persona.edgePitch,
       rate: persona.edgeRate,
@@ -289,8 +610,24 @@ async function synthesizeWithEdgeTtsDefault(
         reject(err);
       };
 
+      abortedHandler = () => {
+        try {
+          audioStream.destroy(new Error('Edge TTS race loser closed'));
+        } catch {
+          // Ignore destroy failure
+        }
+        finishErr(new Error('Edge TTS race loser closed'));
+      };
+      if (abortSignal) {
+        abortSignal.addEventListener('abort', abortedHandler, { once: true });
+      }
+
       timer = setTimeout(() => {
-        audioStream.destroy(new Error('Edge TTS stream timed out'));
+        try {
+          audioStream.destroy(new Error('Edge TTS stream timed out'));
+        } catch {
+          // Ignore destroy failure
+        }
         finishErr(new Error('Edge TTS stream timed out'));
       }, timeoutMs);
 
@@ -306,7 +643,7 @@ async function synthesizeWithEdgeTtsDefault(
     });
 
     if (buffer.length === 0) {
-      return { audioBase64: '', mimeType: '' };
+      throw new Error('Edge TTS returned empty audio');
     }
 
     return {
@@ -315,12 +652,85 @@ async function synthesizeWithEdgeTtsDefault(
     };
   } finally {
     if (timer) clearTimeout(timer);
+    if (abortedHandler && abortSignal) {
+      abortSignal.removeEventListener('abort', abortedHandler);
+    }
     try {
       tts.close();
     } catch {
       // Ignore WebSocket cleanup failures
     }
   }
+}
+
+async function raceEdgeSockets(
+  concurrency: number,
+  persona: JudgePersona,
+  xmlSafeText: string,
+  timeoutMs: number,
+): Promise<{ audioBase64: string; mimeType: string }> {
+  const controllers = Array.from({ length: concurrency }, () => new AbortController());
+  const attempts = controllers.map((controller) =>
+    runSingleEdgeSocketAttempt(persona, xmlSafeText, timeoutMs, controller.signal).then((res) => {
+      for (const other of controllers) {
+        if (other !== controller) other.abort();
+      }
+      return res;
+    }),
+  );
+
+  try {
+    return await Promise.any(attempts);
+  } finally {
+    for (const c of controllers) {
+      c.abort();
+    }
+  }
+}
+
+async function synthesizeWithEdgeTtsReliable(
+  persona: JudgePersona,
+  rawText: string,
+  protectedWords: string[],
+  deadline: number,
+): Promise<{ audioBase64: string; mimeType: string }> {
+  const xmlSafeText = prepareEdgeHinglishText(rawText, persona.edgeVoice, protectedWords);
+  if (!xmlSafeText) {
+    return { audioBase64: '', mimeType: '' };
+  }
+
+  await syncEdgeClockIfNeeded();
+
+  const rounds: Array<{ concurrency: number; pauseBeforeMs: number; capMs: number }> = [
+    { concurrency: 2, pauseBeforeMs: 0, capMs: 4800 },
+    { concurrency: 3, pauseBeforeMs: 180, capMs: 5000 },
+    { concurrency: 2, pauseBeforeMs: 220, capMs: 4800 },
+  ];
+
+  let lastErr: unknown;
+  for (const round of rounds) {
+    if (round.pauseBeforeMs > 0) {
+      const remBeforePause = deadline - Date.now();
+      if (remBeforePause <= MIN_ATTEMPT_BUDGET_MS + round.pauseBeforeMs) break;
+      await delayMs(round.pauseBeforeMs);
+    }
+
+    const rem = deadline - Date.now();
+    if (rem < MIN_ATTEMPT_BUDGET_MS) break;
+
+    try {
+      return await raceEdgeSockets(
+        round.concurrency,
+        persona,
+        xmlSafeText,
+        Math.min(rem, round.capMs),
+      );
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  throw lastErr instanceof Error ? lastErr : new Error('Edge TTS synthesis failed');
 }
 
 function sendFallback(res: ApiResponse, reason: string): void {
@@ -377,12 +787,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
 
-  const geminiText = prepareGeminiHinglishText(cleanedText);
-  if (!geminiText) {
-    res.status(400).json({ error: 'text must contain speakable characters.' });
-    return;
-  }
-
   const judgeId: JudgePersonaId = isJudgePersonaId(rawBody.judgeId)
     ? rawBody.judgeId
     : DEFAULT_JUDGE_ID;
@@ -394,13 +798,34 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         .filter((w): w is string => typeof w === 'string' && w.trim().length > 0)
     : [];
 
+  const cacheTextKey = prepareGeminiHinglishText(cleanedText, persona.geminiVoice, protectedWords);
+  if (!cacheTextKey) {
+    res.status(400).json({ error: 'text must contain speakable characters.' });
+    return;
+  }
+
   if (isTtsIpRateLimited(getClientIp(req))) {
     sendFallback(res, 'rate_limited');
     return;
   }
 
-  const providerOrder = getProviderOrder();
-  const cacheKey = `${providerOrder.join(',')}::${judgeId}::${scriptMode}::${geminiText}`;
+  const configuredOrder = getProviderOrder();
+  const preferredProvider: TtsProviderName | null =
+    rawBody.preferredProvider === 'piper' ||
+    rawBody.preferredProvider === 'edge' ||
+    rawBody.preferredProvider === 'gemini'
+      ? rawBody.preferredProvider
+      : null;
+  const lockProvider = rawBody.lockProvider === true;
+
+  let providerOrder = configuredOrder;
+  if (preferredProvider && configuredOrder.includes(preferredProvider)) {
+    providerOrder = lockProvider
+      ? [preferredProvider]
+      : [preferredProvider, ...configuredOrder.filter((item) => item !== preferredProvider)];
+  }
+
+  const cacheKey = `${providerOrder.join(',')}::${judgeId}::${scriptMode}::${cacheTextKey}`;
 
   const cached = getCacheEntry(cacheKey);
   if (cached) {
@@ -416,6 +841,41 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   for (const provider of providerOrder) {
     const remainingMs = deadline - Date.now();
     if (remainingMs < MIN_ATTEMPT_BUDGET_MS) break;
+
+    if (provider === 'piper') {
+      if (!isLocalPiperReady()) {
+        lastReason = 'piper_unavailable';
+        continue;
+      }
+
+      const piperText = preparePiperHinglishText(cleanedText);
+      if (!piperText) continue;
+
+      const coldModelNeedMs = warmedPiperModels.has(persona.piperModel) ? remainingMs : 26_000;
+      const piperTimeoutMs = customPiperSynthesizer
+        ? remainingMs
+        : Math.max(remainingMs, coldModelNeedMs);
+
+      try {
+        const result = customPiperSynthesizer
+          ? await customPiperSynthesizer(persona, piperText, piperTimeoutMs)
+          : await synthesizeWithPiperDefault(persona, piperText, piperTimeoutMs);
+        if (result.audioBase64) {
+          const entry: CachedTtsAudio = {
+            audioBase64: result.audioBase64,
+            mimeType: result.mimeType,
+            voice: `hi_IN-${persona.piperModel}-medium`,
+            model: 'piper-onnx',
+            provider: 'piper',
+          };
+          setCacheEntry(cacheKey, entry);
+          sendSuccess(res, 'live', entry);
+          return;
+        }
+      } catch {
+        lastReason = 'piper_unavailable';
+      }
+    }
 
     if (provider === 'gemini') {
       if (!apiKey) {
@@ -439,11 +899,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         const timeoutMs = targetsLeft > 1 ? Math.min(PER_ATTEMPT_TIMEOUT_MS, rem) : rem;
 
         try {
+          const voiceReadyText =
+            prepareGeminiHinglishText(cleanedText, target.voice, protectedWords) || cleanedText;
           const result = await synthesizeWithGeminiTts(
             apiKey,
             target.model,
             target.voice,
-            geminiText,
+            voiceReadyText,
             timeoutMs,
           );
 
@@ -485,17 +947,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
 
     if (provider === 'edge') {
-      if (isModelCoolingDown('edge:msedge-tts', Date.now())) {
-        lastReason = 'upstream_cooldown';
-        continue;
-      }
-
       const rem = deadline - Date.now();
       if (rem < MIN_ATTEMPT_BUDGET_MS) break;
 
-      const synth = customEdgeSynthesizer ?? synthesizeWithEdgeTtsDefault;
       try {
-        const result = await synth(persona, cleanedText, protectedWords, Math.min(rem, 5000));
+        const result = customEdgeSynthesizer
+          ? await customEdgeSynthesizer(persona, cleanedText, protectedWords, Math.min(rem, 5000))
+          : await synthesizeWithEdgeTtsReliable(persona, cleanedText, protectedWords, deadline);
         if (result.audioBase64) {
           const entry: CachedTtsAudio = {
             audioBase64: result.audioBase64,
@@ -509,7 +967,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           return;
         }
       } catch {
-        ttsModelCooldowns.set('edge:msedge-tts', Date.now() + MODEL_COOLDOWN_TRANSIENT_MS);
         lastReason = 'edge_unavailable';
       }
     }

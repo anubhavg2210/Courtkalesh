@@ -290,9 +290,10 @@ function hasCourtroomCue(text: string, scriptMode: JudgeScriptMode): boolean {
 function addCourtroomVoice(line: string, requestData: RoastRequest, scriptMode: JudgeScriptMode): string {
   if (hasCourtroomCue(line, scriptMode)) return line;
 
+  const persona = getJudgePersona(requestData.judgeId);
   const prefixes = scriptMode === 'roman'
-    ? ['Court ne note kiya:', 'Order-order!', 'Katghare ka record bolega:', 'Objection ke baad bhi:']
-    : ['अदालत ने नोट किया:', 'ऑर्डर-ऑर्डर!', 'कटघरे का रिकॉर्ड बोलेगा:', 'आपत्ति के बावजूद:'];
+    ? persona.roastCuePrefixesRoman
+    : persona.roastCuePrefixesHi;
   const seedText = `${requestData.caseText}|${requestData.speaker}|${requestData.transcript}`;
   let seed = 0;
   for (const char of seedText) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;

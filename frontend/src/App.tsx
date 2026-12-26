@@ -12,7 +12,11 @@ import type {
   Turn,
   Verdict,
 } from '../../shared/types';
-import { DEFAULT_JUDGE_ID, getJudgePersona } from '../../shared/judges';
+import {
+  buildJudgeCourtOpenLine,
+  buildJudgeVerdictSpeechLine,
+  DEFAULT_JUDGE_ID,
+} from '../../shared/judges';
 import { getCopy, type ScriptMode } from './lib/copy';
 import { requestJudgeRoast, requestJudgeVerdict } from './lib/judgeClient';
 import { buildTurnVoiceSpeech } from './lib/turnSpeech';
@@ -56,21 +60,31 @@ function getInitialRoomCodeFromUrl(): string {
 }
 
 function buildCourtOpenSpeech(targetRoom: Room, mode: ScriptMode): string {
-  const persona = getJudgePersona(targetRoom.judgeId);
-  if (mode === 'devanagari') {
-    return `${persona.openerPrefixHi} ${targetRoom.player1Name} और ${targetRoom.player2Name} का कलेश शुरू! ${targetRoom.player1Name}, पहले आप अपना पॉइंट बोलो!`;
-  }
-  return `${persona.openerPrefixRoman} ${targetRoom.player1Name} aur ${targetRoom.player2Name} ka court shuru! ${targetRoom.player1Name}, pehle aap apna point bolo!`;
+  return buildJudgeCourtOpenLine(
+    targetRoom.judgeId,
+    targetRoom.player1Name,
+    targetRoom.player2Name,
+    mode,
+  );
 }
 
 function buildVerdictVoiceSpeech(
   targetVerdict: Verdict,
+  targetRoom: Room,
   mode: ScriptMode,
 ): string {
-  if (mode === 'devanagari') {
-    return `${targetVerdict.ruling} सज़ा: ${targetVerdict.punishment}`;
-  }
-  return `${targetVerdict.ruling} Saza: ${targetVerdict.punishment}`;
+  const winnerName =
+    targetVerdict.winner === 'player1' ? targetRoom.player1Name : targetRoom.player2Name;
+  const loserName =
+    targetVerdict.winner === 'player1' ? targetRoom.player2Name : targetRoom.player1Name;
+  return buildJudgeVerdictSpeechLine(
+    targetRoom.judgeId,
+    winnerName,
+    loserName,
+    targetVerdict.ruling,
+    targetVerdict.punishment,
+    mode,
+  );
 }
 
 export default function App() {
@@ -308,6 +322,7 @@ export default function App() {
 
     const verdictSpeech = buildVerdictVoiceSpeech(
       finalVerdict,
+      currentRoom,
       scriptModeRef.current,
     );
     pendingVerdictSpeechRef.current = verdictSpeech;
@@ -393,6 +408,7 @@ export default function App() {
             player2: roomRef.current.player2Name,
           },
           scriptModeRef.current,
+          roomRef.current.judgeId,
         );
         triggerReaction(
           incomingTurn.reactionKey,
@@ -419,6 +435,7 @@ export default function App() {
       if (roomRef.current) {
         const verdictSpeech = buildVerdictVoiceSpeech(
           incomingVerdict,
+          roomRef.current,
           scriptModeRef.current,
         );
         pendingVerdictSpeechRef.current = verdictSpeech;
@@ -697,8 +714,33 @@ export default function App() {
       newTurn,
       { player1: room.player1Name, player2: room.player2Name },
       scriptMode,
+      room.judgeId,
     );
     triggerReaction(data.reactionKey, data.judgeLine, speech);
+  };
+
+  const handleReplayTurnSpeech = () => {
+    if (!room || isBuffering || muted || !ttsEnabled) return;
+    const latest = turns[turns.length - 1];
+    const speech = latest
+      ? buildTurnVoiceSpeech(
+          latest,
+          { player1: room.player1Name, player2: room.player2Name },
+          scriptMode,
+          room.judgeId,
+        )
+      : buildCourtOpenSpeech(room, scriptMode);
+    if (speech.trim()) {
+      speakCourtText(speech);
+    }
+  };
+
+  const handleReplayVerdictSpeech = () => {
+    if (!room || !verdict || muted || !ttsEnabled) return;
+    const speech = buildVerdictVoiceSpeech(verdict, room, scriptMode);
+    if (speech.trim()) {
+      speakCourtText(speech);
+    }
   };
 
   const handleRequestVerdict = async () => {
@@ -911,6 +953,7 @@ export default function App() {
             onToggleTts={handleToggleTts}
             onListeningChange={setIsListening}
             onSpeechReady={handleTurnSpeechReady}
+            onReplayJudgeSpeech={handleReplayTurnSpeech}
             onSubmitTurn={(transcript, voiceInput, voiceAlternatives) =>
               void handleSubmitTurn(transcript, voiceInput, voiceAlternatives)
             }
@@ -933,6 +976,7 @@ export default function App() {
             localSlot={localSlot}
             isJudgeSpeaking={isJudgeSpeaking}
             onSpeechReady={handleVerdictSpeechReady}
+            onReplayVerdictSpeech={handleReplayVerdictSpeech}
             onToggleMute={handleToggleMute}
             onReplaySameCase={handleReplaySameCase}
             onNewCase={handleResetToSetup}

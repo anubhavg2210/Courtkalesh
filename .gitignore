@@ -22,3 +22,6 @@ frontend/dist-ssr/
 npm-debug.log*
 .DS_Store
 Thumbs.db
+
+# Local cached voice models
+.cache/

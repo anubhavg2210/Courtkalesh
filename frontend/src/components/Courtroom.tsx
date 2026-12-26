@@ -51,6 +51,7 @@ interface CourtroomProps {
   onToggleTts: () => void;
   onListeningChange: (listening: boolean) => void;
   onSpeechReady?: (triggerId: number) => void;
+  onReplayJudgeSpeech?: () => void;
   onSubmitTurn: (transcript: string, voiceInput: boolean, voiceAlternatives: string[]) => void;
   onRequestVerdict: () => void;
   onReset: () => void;
@@ -114,6 +115,7 @@ export function Courtroom({
   onToggleTts,
   onListeningChange,
   onSpeechReady,
+  onReplayJudgeSpeech,
   onSubmitTurn,
   onRequestVerdict,
   onReset,
@@ -197,9 +199,9 @@ export function Courtroom({
   };
 
   const judgeStatusText = isBuffering
-    ? copy.court.judgeBuffering
+    ? copy.court.judgeBufferingNamed(judgeDisplayName)
     : isJudgeSpeaking
-      ? copy.court.judgeSpeaking
+      ? copy.court.judgeSpeakingNamed(judgeDisplayName)
       : isListening
         ? copy.court.judgeListening
         : canFinalize
@@ -474,6 +476,19 @@ export function Courtroom({
                 <p className="text-xs sm:text-sm font-bold text-[#F8F5F0] leading-snug">
                   {judgeStatusText}
                 </p>
+
+                {!isBuffering && ttsEnabled && !muted && onReplayJudgeSpeech && (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={onReplayJudgeSpeech}
+                      className="inline-flex items-center gap-1 rounded border border-[#22E6FF]/50 bg-[#0A080D] px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#22E6FF] hover:border-[#FFD84D] hover:text-[#FFD84D] transition cursor-pointer"
+                    >
+                      <Volume2 className="w-3 h-3" />
+                      <span>{copy.court.replayJudgeVoice}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>

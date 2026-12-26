@@ -33,6 +33,7 @@ interface VerdictCardProps {
   localSlot?: PlayerSlot | null;
   isJudgeSpeaking?: boolean;
   onSpeechReady?: (triggerId: number) => void;
+  onReplayVerdictSpeech?: () => void;
   onToggleMute: () => void;
   onReplaySameCase: () => void;
   onNewCase: () => void;
@@ -51,6 +52,7 @@ export function VerdictCard({
   localSlot = null,
   isJudgeSpeaking = false,
   onSpeechReady,
+  onReplayVerdictSpeech,
   onToggleMute,
   onReplaySameCase,
   onNewCase,
@@ -137,16 +139,28 @@ export function VerdictCard({
             <JudgeStatusLight source={judgeSource} />
           </div>
 
-          <button
-            type="button"
-            onClick={onToggleMute}
-            title={muted ? copy.court.unmuteAudio : copy.court.muteAudio}
-            className={`min-h-[36px] min-w-[36px] rounded-md border-2 border-[#0A080D] px-2.5 flex items-center justify-center gap-1 text-xs font-bold cursor-pointer shadow-[2px_2px_0_#0A080D] ${
-              muted ? 'bg-[#141119] text-[#AAA2B0]' : 'bg-[#FFD84D] text-[#0A080D]'
-            }`}
-          >
-            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {!muted && onReplayVerdictSpeech && (
+              <button
+                type="button"
+                onClick={onReplayVerdictSpeech}
+                className="min-h-[36px] rounded-md border-2 border-[#0A080D] bg-[#22E6FF] px-2.5 flex items-center gap-1.5 font-mono-label text-[11px] font-bold uppercase text-[#0A080D] cursor-pointer shadow-[2px_2px_0_#0A080D] hover:-translate-y-0.5 transition"
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{copy.court.replayVerdictVoice}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onToggleMute}
+              title={muted ? copy.court.unmuteAudio : copy.court.muteAudio}
+              className={`min-h-[36px] min-w-[36px] rounded-md border-2 border-[#0A080D] px-2.5 flex items-center justify-center gap-1 text-xs font-bold cursor-pointer shadow-[2px_2px_0_#0A080D] ${
+                muted ? 'bg-[#141119] text-[#AAA2B0]' : 'bg-[#FFD84D] text-[#0A080D]'
+              }`}
+            >
+              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
 
         {/* Document Heading */}
