@@ -42,9 +42,9 @@ export function TurnInput({
 
   const speechSupported = isSpeechRecognitionSupported();
   const isP1 = playerSlot === 'player1';
-  const accentBorder = isP1 ? 'border-[#ff2e88]' : 'border-[#22e6ff]';
-  const accentBg = isP1 ? 'bg-[#ff2e88]' : 'bg-[#22e6ff]';
-  const accentText = isP1 ? 'text-[#ff70ae]' : 'text-[#5ceeff]';
+  const accentBorder = isP1 ? 'border-[#FF3F91]' : 'border-[#22E6FF]';
+  const accentBadgeBg = isP1 ? 'bg-[#FF3F91]' : 'bg-[#22E6FF]';
+  const accentText = isP1 ? 'text-[#FF3F91]' : 'text-[#22E6FF]';
 
   const stopMic = () => {
     if (sessionRef.current) {
@@ -144,21 +144,45 @@ export function TurnInput({
   return (
     <form
       onSubmit={handleSubmit}
-      className={`rounded-3xl border-[3px] ${accentBorder} bg-[#1e0d28] p-3.5 sm:p-4 shadow-[5px_5px_0_#0b0410] space-y-3`}
+      className={`rounded-xl border-2 ${accentBorder} bg-[#141119] p-4 sm:p-5 shadow-[6px_6px_0_#0A080D] space-y-3`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <label htmlFor="turn-transcript" className={`text-sm font-extrabold ${accentText}`}>
-          {copy.court.turnPrompt(playerName)}
-        </label>
-        <span
-          className={`text-xs font-extrabold tabular-nums px-2 py-0.5 rounded-md border border-[#0b0410] ${
-            remaining <= 25
-              ? 'bg-[#ff2e88] text-[#120718]'
-              : 'bg-[#120718] text-[#e0cef0]'
-          }`}
-        >
-          {copy.court.charLimit(text.length, MAX_CHARS)}
-        </span>
+      {/* Top Witness Stand Header */}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            className={`inline-block rounded border border-[#0A080D] ${accentBadgeBg} px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#0A080D]`}
+          >
+            WITNESS STAND // #{turnNumber}
+          </span>
+          <label
+            htmlFor="turn-transcript"
+            className={`font-editorial text-sm sm:text-base font-bold ${accentText} truncate`}
+          >
+            {copy.court.turnPrompt(playerName)}
+          </label>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {listening && (
+            <span className="inline-flex items-center gap-1.5 rounded border border-[#FF3F91]/60 bg-[#FF3F91]/15 px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#FF3F91]">
+              <span className="inline-flex items-end gap-0.5 h-3">
+                <span className="w-0.5 h-full bg-[#FF3F91] anim-eq-bar" style={{ animationDelay: '0ms' }} />
+                <span className="w-0.5 h-full bg-[#FFD84D] anim-eq-bar" style={{ animationDelay: '150ms' }} />
+                <span className="w-0.5 h-full bg-[#FF3F91] anim-eq-bar" style={{ animationDelay: '300ms' }} />
+              </span>
+              <span>LIVE MIC</span>
+            </span>
+          )}
+          <span
+            className={`font-mono-label text-xs font-bold tabular-nums px-2 py-0.5 rounded border ${
+              remaining <= 25
+                ? 'border-[#FF3F91] bg-[#FF3F91] text-[#0A080D]'
+                : 'border-white/15 bg-[#0A080D] text-[#AAA2B0]'
+            }`}
+          >
+            {copy.court.charLimit(text.length, MAX_CHARS)}
+          </span>
+        </div>
       </div>
 
       <textarea
@@ -172,16 +196,16 @@ export function TurnInput({
           if (validationError) setValidationError(null);
         }}
         placeholder={copy.court.transcriptPlaceholder(playerName)}
-        className="w-full rounded-2xl border-2 border-[#0b0410] bg-[#120718] px-3.5 py-2.5 text-sm sm:text-base font-semibold text-[#fff6e5] placeholder:text-[#866e96] focus:outline-none focus:border-[#ffd21f] resize-none disabled:opacity-60"
+        className="w-full rounded-lg border border-white/20 bg-[#0A080D] px-3.5 py-2.5 text-sm sm:text-base font-semibold text-[#F8F5F0] placeholder:text-[#6e6675] focus:outline-none focus:border-[#FFD84D] resize-none disabled:opacity-60"
       />
 
       {scriptMode === 'roman' && hasDevanagari(text) && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#22e6ff]/50 bg-[#22e6ff]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#b8f7ff]">
+        <div className="flex items-center justify-between gap-2 rounded-md border border-[#22E6FF]/45 bg-[#22E6FF]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#b8f7ff]">
           <span>Hindi script detect hui — edit kar sakte ho ya Roman mein badal lo.</span>
           <button
             type="button"
             onClick={() => setText((prev) => transliterateDevanagariToRoman(prev).slice(0, MAX_CHARS))}
-            className="shrink-0 rounded-lg border border-[#0b0410] bg-[#22e6ff] px-2 py-0.5 text-[11px] font-extrabold text-[#120718] cursor-pointer"
+            className="shrink-0 rounded border border-[#0A080D] bg-[#22E6FF] px-2 py-0.5 font-mono-label text-[10px] font-extrabold uppercase text-[#0A080D] cursor-pointer"
           >
             Roman mein badlo
           </button>
@@ -189,21 +213,21 @@ export function TurnInput({
       )}
 
       {!speechSupported && !micMessage && (
-        <p className="text-[11px] font-semibold text-[#c7b3d6] flex items-center gap-1.5">
-          <MicOff className="w-3.5 h-3.5 text-[#ff9f1c] shrink-0" />
+        <p className="text-[11px] font-semibold text-[#AAA2B0] flex items-center gap-1.5">
+          <MicOff className="w-3.5 h-3.5 text-[#FFD84D] shrink-0" />
           <span>{copy.court.micUnsupported}</span>
         </p>
       )}
 
       {micMessage && (
-        <p className="text-xs font-bold text-[#ffd89b] bg-[#ff9f1c]/15 border border-[#ff9f1c]/50 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5">
+        <p className="text-xs font-bold text-[#FFD84D] bg-[#FFD84D]/10 border border-[#FFD84D]/40 rounded-md px-2.5 py-1.5 flex items-center gap-1.5">
           <MicOff className="w-3.5 h-3.5 shrink-0" />
           <span>{micMessage}</span>
         </p>
       )}
 
       {validationError && (
-        <p className="text-xs font-bold text-[#ffb0d0] bg-[#ff2e88]/15 border border-[#ff2e88]/50 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5">
+        <p className="text-xs font-bold text-[#ffb0d0] bg-[#FF3F91]/15 border border-[#FF3F91]/50 rounded-md px-2.5 py-1.5 flex items-center gap-1.5">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
           <span>{validationError}</span>
         </p>
@@ -214,10 +238,10 @@ export function TurnInput({
           type="button"
           onClick={handleToggleMic}
           disabled={isSubmitting || !speechSupported}
-          className={`min-h-[48px] sm:w-44 rounded-2xl border-2 border-[#0b0410] px-4 py-2.5 text-sm font-extrabold flex items-center justify-center gap-2 transition shadow-[3px_3px_0_#0b0410] active:translate-y-0.5 active:shadow-none cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+          className={`min-h-[48px] sm:w-48 rounded-md border-2 border-[#0A080D] px-4 py-2.5 text-sm font-bold uppercase tracking-wide flex items-center justify-center gap-2 transition shadow-[3px_3px_0_#0A080D] active:translate-y-0.5 active:shadow-none cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
             listening
-              ? 'bg-[#ff2e88] text-[#120718] animate-pulse'
-              : 'bg-[#2c143a] text-[#fff6e5] hover:bg-[#3c1c4e]'
+              ? 'bg-[#FF3F91] text-[#0A080D] animate-pulse'
+              : 'bg-[#1C1721] text-[#F8F5F0] border-white/20 hover:border-[#FFD84D] hover:text-[#FFD84D]'
           }`}
         >
           {listening ? (
@@ -227,7 +251,7 @@ export function TurnInput({
             </>
           ) : (
             <>
-              <Mic className="w-4 h-4" />
+              <Mic className="w-4 h-4 text-[#FFD84D]" />
               <span>{copy.court.micStart} (hi-IN)</span>
             </>
           )}
@@ -236,7 +260,7 @@ export function TurnInput({
         <button
           type="submit"
           disabled={isSubmitting || text.trim().length === 0}
-          className={`flex-1 min-h-[48px] rounded-2xl border-2 border-[#0b0410] ${accentBg} px-5 py-2.5 text-base font-display font-extrabold text-[#120718] flex items-center justify-center gap-2 shadow-[3px_3px_0_#0b0410] hover:brightness-105 active:translate-y-0.5 active:shadow-none transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed`}
+          className="group flex-1 min-h-[48px] rounded-md bg-[#FFD84D] px-5 py-2.5 text-sm sm:text-base font-editorial font-extrabold uppercase tracking-wide text-[#0A080D] border-2 border-[#0A080D] shadow-[4px_4px_0_#FF3F91] hover:-translate-y-0.5 hover:bg-[#ffe170] hover:shadow-[6px_6px_0_#FF3F91] active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:translate-y-0"
         >
           {isSubmitting ? (
             <>
@@ -247,6 +271,9 @@ export function TurnInput({
             <>
               <Send className="w-4 h-4" />
               <span>{copy.court.submitTurn}</span>
+              <span className="inline-block transition-transform duration-200 group-hover:translate-x-1">
+                →
+              </span>
             </>
           )}
         </button>

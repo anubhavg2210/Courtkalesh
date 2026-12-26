@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Scale, Languages, ArrowLeft } from 'lucide-react';
+import { Languages, ArrowLeft } from 'lucide-react';
+import { CourtLogoMark } from './components/landing/LandingArtwork';
 import type {
   PlayerSlot,
   ReactionKey,
@@ -362,10 +363,10 @@ export default function App() {
       setRoom((prev) =>
         prev
           ? {
-              ...prev,
-              status: nextSlot === 'player1' ? 'p1_turn' : 'p2_turn',
-              currentTurn: nextSlot,
-            }
+            ...prev,
+            status: nextSlot === 'player1' ? 'p1_turn' : 'p2_turn',
+            currentTurn: nextSlot,
+          }
           : prev
       );
 
@@ -434,11 +435,11 @@ export default function App() {
       getHostState:
         slot === 'player1'
           ? () => ({
-              lobby: lobbyRef.current,
-              room: roomRef.current,
-              turns: turnsRef.current,
-              verdict: verdictRef.current,
-            })
+            lobby: lobbyRef.current,
+            room: roomRef.current,
+            turns: turnsRef.current,
+            verdict: verdictRef.current,
+          })
           : undefined,
       onPresenceSync: (present) => {
         setParticipants(present);
@@ -641,10 +642,10 @@ export default function App() {
     setRoom((prev) =>
       prev
         ? {
-            ...prev,
-            status: nextSlot === 'player1' ? 'p1_turn' : 'p2_turn',
-            currentTurn: nextSlot,
-          }
+          ...prev,
+          status: nextSlot === 'player1' ? 'p1_turn' : 'p2_turn',
+          currentTurn: nextSlot,
+        }
         : prev
     );
 
@@ -722,70 +723,104 @@ export default function App() {
   }
 
   return (
-    <div className="kalesh-bg min-h-screen w-full overflow-x-hidden flex flex-col">
-      {/* Top Arcade Brand Bar */}
-      <header className="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-3 pb-2 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          {currentStatus === 'setup' && !createdLobby && !waitingForCode && (
+    <div className="landing-surface relative min-h-screen w-full overflow-x-hidden flex flex-col text-[#F8F5F0]">
+      {/* Subtle ambient courtroom spotlight matching landing surface */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div
+          className="anim-spotlight absolute -top-24 right-[-10%] w-[480px] h-[480px] rounded-full opacity-70"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(255,63,145,0.16) 0%, rgba(255,216,77,0.06) 45%, transparent 72%)',
+          }}
+        />
+        <div
+          className="absolute -bottom-32 left-[-10%] w-[440px] h-[440px] rounded-full opacity-60"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(34,230,255,0.11) 0%, rgba(255,216,77,0.05) 45%, transparent 72%)',
+          }}
+        />
+      </div>
+
+      {/* Top Editorial Comic Header matching LandingNav */}
+      <header className="sticky top-0 z-40 w-full bg-[#0A080D]/90 border-b border-white/10 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.4)]">
+        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            {currentStatus === 'setup' && !createdLobby && !waitingForCode && (
+              <button
+                type="button"
+                onClick={() => setShowLanding(true)}
+                className="inline-flex items-center gap-1.5 rounded-md border border-white/20 bg-[#141119] px-2.5 py-1.5 font-mono-label text-[11px] font-bold uppercase tracking-wider text-[#F8F5F0] hover:border-[#FFD84D] hover:text-[#FFD84D] transition cursor-pointer shrink-0"
+                title="Back to landing page"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Home</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setShowLanding(true)}
-              className="inline-flex items-center gap-1 rounded-xl border-2 border-[#0b0410] bg-[#1e0d28] px-2.5 py-2 text-xs font-extrabold text-[#f0e2fa] hover:border-[#FFD84D] hover:text-[#FFD84D] shadow-[2px_2px_0_#0b0410] cursor-pointer"
-              title="Back to landing page"
+              onClick={handleResetToSetup}
+              className="inline-flex items-center gap-2.5 text-left group cursor-pointer min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] rounded-md"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Home</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={handleResetToSetup}
-            className="inline-flex items-center gap-2.5 text-left group cursor-pointer"
-          >
-            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl border-[3px] border-[#0b0410] bg-[#ffd21f] text-[#120718] shadow-[3px_3px_0_#0b0410] group-hover:-rotate-3 transition">
-              <Scale className="w-5 h-5" />
-            </span>
-            <span className="leading-tight">
-              <span className="block font-display text-lg sm:text-xl font-extrabold text-[#fff6e5] tracking-tight">
-                {copy.brand}
+              <CourtLogoMark className="w-9 h-9 shrink-0 transition-transform duration-200 group-hover:-rotate-6" />
+              <span className="leading-none font-editorial font-bold uppercase tracking-tight">
+                <span className="block text-[10px] text-[#FFD84D] tracking-[0.16em]">
+                  {scriptMode === 'devanagari' ? 'अदालत' : 'COURT'}
+                </span>
+                <span className="block text-base sm:text-lg text-[#F8F5F0] -mt-0.5 truncate">
+                  {scriptMode === 'devanagari' ? 'कलेश' : 'KALESH'}
+                </span>
               </span>
-              <span className="hidden sm:block text-[11px] font-semibold text-[#c7b3d6]">
+              <span className="hidden md:inline-block ml-2 pl-3 border-l border-white/15 font-mono-label text-[11px] text-[#AAA2B0] truncate max-w-[260px]">
                 {copy.tagline}
               </span>
-            </span>
-          </button>
-        </div>
+            </button>
+          </div>
 
-        {/* Roman Hinglish (default) / Devanagari Toggle */}
-        <div className="inline-flex items-center rounded-xl border-2 border-[#0b0410] bg-[#1e0d28] p-0.5 shadow-[3px_3px_0_#0b0410]">
-          <Languages className="w-3.5 h-3.5 text-[#ffd21f] mx-1.5 hidden sm:block" />
-          <button
-            type="button"
-            onClick={() => setScriptMode('roman')}
-            className={`min-h-[32px] px-2.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
-              scriptMode === 'roman'
-                ? 'bg-[#ffd21f] text-[#120718]'
-                : 'text-[#d4c2e2] hover:text-white'
-            }`}
-          >
-            {copy.scriptToggleRoman}
-          </button>
-          <button
-            type="button"
-            onClick={() => setScriptMode('devanagari')}
-            className={`min-h-[32px] px-2.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
-              scriptMode === 'devanagari'
-                ? 'bg-[#ff2e88] text-[#120718]'
-                : 'text-[#d4c2e2] hover:text-white'
-            }`}
-          >
-            {copy.scriptToggleDevanagari}
-          </button>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#141119] px-2.5 py-1 font-mono-label text-[10px] font-semibold uppercase tracking-wider text-[#AAA2B0]">
+              <span className="w-2 h-2 rounded-full bg-[#FF3F91] animate-pulse" />
+              <span>
+                {currentStatus === 'setup'
+                  ? 'DOCKET OPEN'
+                  : currentStatus === 'verdict'
+                    ? 'CASE CLOSED'
+                    : 'LIVE TRIAL'}
+              </span>
+            </span>
+
+            {/* Roman Hinglish (default) / Devanagari Toggle */}
+            <div className="inline-flex items-center rounded-md border-2 border-[#0A080D] bg-[#141119] p-0.5 shadow-[3px_3px_0_#FF3F91] ring-1 ring-white/15">
+              <Languages className="w-3.5 h-3.5 text-[#FFD84D] mx-1.5 hidden sm:block" />
+              <button
+                type="button"
+                onClick={() => setScriptMode('roman')}
+                className={`min-h-[30px] px-2.5 rounded text-xs font-bold uppercase tracking-wide transition cursor-pointer ${
+                  scriptMode === 'roman'
+                    ? 'bg-[#FFD84D] text-[#0A080D]'
+                    : 'text-[#AAA2B0] hover:text-[#F8F5F0]'
+                }`}
+              >
+                {copy.scriptToggleRoman}
+              </button>
+              <button
+                type="button"
+                onClick={() => setScriptMode('devanagari')}
+                className={`min-h-[30px] px-2.5 rounded text-xs font-bold transition cursor-pointer ${
+                  scriptMode === 'devanagari'
+                    ? 'bg-[#FF3F91] text-[#0A080D]'
+                    : 'text-[#AAA2B0] hover:text-[#F8F5F0]'
+                }`}
+              >
+                {copy.scriptToggleDevanagari}
+              </button>
+            </div>
+          </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 py-3 sm:py-5">
+      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-7">
         {currentStatus === 'setup' && (
           <SetupScreen
             scriptMode={scriptMode}
