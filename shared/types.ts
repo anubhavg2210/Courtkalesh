@@ -1,6 +1,7 @@
+import type { PlayerAvatarId } from './avatars';
 import type { JudgePersonaId } from './judges';
 
-export type { JudgePersonaId };
+export type { JudgePersonaId, PlayerAvatarId };
 
 export type ReactionKey =
   | 'court_open'
@@ -23,6 +24,8 @@ export interface Room {
   status: RoomStatus;
   player1Name: string;
   player2Name: string;
+  player1Avatar?: PlayerAvatarId;
+  player2Avatar?: PlayerAvatarId;
   currentTurn: PlayerSlot;
   caseText: string;
   createdAt: string;
@@ -96,8 +99,15 @@ export interface RoomLobbyInfo {
   hostName?: string;
 }
 
+export interface ParticipantProfilePayload {
+  playerSlot: PlayerSlot;
+  displayName?: string;
+  avatarId?: PlayerAvatarId;
+}
+
 export type RealtimeEvent =
   | { type: 'ROOM_CREATED'; payload: RoomLobbyInfo }
+  | { type: 'PARTICIPANT_UPDATED'; payload: ParticipantProfilePayload }
   | { type: 'CASE_OPENED'; payload: Room }
   | { type: 'TURN_SUBMITTED'; payload: Turn }
   | { type: 'VERDICT_REQUESTED'; payload: { requestedBy: PlayerSlot } }

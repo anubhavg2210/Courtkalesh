@@ -15,9 +15,28 @@ await build({
       export { default as roastHandler } from './api/judge/roast.ts';
       export { default as verdictHandler } from './api/judge/verdict.ts';
       export { default as ttsHandler } from './api/judge/tts.ts';
+      export { default as polishHandler } from './api/judge/polish.ts';
       export { resetProviderCooldowns } from './backend/judge/_providers.ts';
-      export { resetTtsState, setEdgeTtsSynthesizerForTest } from './backend/judge/tts.ts';
-      export { prepareEdgeHinglishText } from './shared/hinglishSpeech.ts';
+      export {
+        resetTtsState,
+        setEdgeTtsSynthesizerForTest,
+        setPiperTtsSynthesizerForTest,
+      } from './backend/judge/tts.ts';
+      export {
+        cleanSpokenHinglishSentence,
+        prepareEdgeHinglishText,
+        prepareGeminiHinglishText,
+        preparePiperHinglishText,
+      } from './shared/hinglishSpeech.ts';
+      export {
+        PLAYER_AVATARS,
+        isPlayerAvatarId,
+      } from './shared/avatars.ts';
+      export {
+        JUDGE_PERSONAS,
+        buildJudgeCourtOpenLine,
+        buildJudgeVerdictSpeechLine,
+      } from './shared/judges.ts';
       export { getMockRoast } from './shared/mockJudge.ts';
       export { getMockVerdict } from './shared/mockJudge.ts';
       export { buildTurnVoiceSpeech } from './frontend/src/lib/turnSpeech.ts';
@@ -38,10 +57,20 @@ const {
   roastHandler,
   verdictHandler,
   ttsHandler,
+  polishHandler,
   resetProviderCooldowns,
   resetTtsState,
   setEdgeTtsSynthesizerForTest,
+  setPiperTtsSynthesizerForTest,
+  cleanSpokenHinglishSentence,
   prepareEdgeHinglishText,
+  prepareGeminiHinglishText,
+  preparePiperHinglishText,
+  PLAYER_AVATARS,
+  isPlayerAvatarId,
+  JUDGE_PERSONAS,
+  buildJudgeCourtOpenLine,
+  buildJudgeVerdictSpeechLine,
   getMockRoast,
   getMockVerdict,
   buildTurnVoiceSpeech,
@@ -89,6 +118,7 @@ const KEY_VARS = [
   'GEMINI_TTS_FALLBACK_MODEL',
   'GEMINI_TTS_VOICE',
   'TTS_PROVIDER_ORDER',
+  'DISABLE_LOCAL_PIPER',
   'GROQ_API_KEY',
   'GROQ_MODEL',
   'CEREBRAS_API_KEY',
@@ -108,6 +138,7 @@ function snapshotEnv() {
 
 function clearProviderEnv() {
   for (const k of KEY_VARS) delete process.env[k];
+  process.env.DISABLE_LOCAL_PIPER = '1';
 }
 
 function restoreEnv(snap) {
@@ -834,6 +865,7 @@ try {
     let fetchCalls = 0;
     let requestedVoice = '';
     process.env.GEMINI_API_KEY = 'fake-gemini';
+    process.env.TTS_PROVIDER_ORDER = 'gemini';
 
     globalThis.fetch = async (_url, init) => {
       fetchCalls += 1;
@@ -892,6 +924,7 @@ try {
     const prevFetch = globalThis.fetch;
     const hitModels = [];
     process.env.GEMINI_API_KEY = 'fake-gemini';
+    process.env.TTS_PROVIDER_ORDER = 'gemini';
 
     globalThis.fetch = async (url) => {
       const m = /models\/([^:]+):generateContent/.exec(String(url))?.[1] || '';
@@ -952,6 +985,7 @@ try {
     clearProviderEnv();
     const prevFetch = globalThis.fetch;
     process.env.GEMINI_API_KEY = 'fake-gemini';
+    process.env.TTS_PROVIDER_ORDER = 'gemini,edge';
     globalThis.fetch = async () => new Response('rate limited', { status: 429 });
     setEdgeTtsSynthesizerForTest(async () => {
       throw new Error('Edge offline in test');
@@ -1002,7 +1036,7 @@ try {
       assert.equal(res.json.mimeType, 'audio/mpeg');
       assert.equal(res.json.voice, 'hi-IN-MadhurNeural');
       assert.equal(capturedPersona.id, 'nyayadhish');
-      assert.equal(capturedPersona.edgePitch, '-10Hz');
+      assert.equal(capturedPersona.edgePitch, '-16Hz');
     } finally {
       globalThis.fetch = prevFetch;
       restoreEnv(snap);
@@ -1057,7 +1091,7 @@ try {
     }
   });
 
-  await test('prepareEdgeHinglishText normalizes Hinglish for hi-IN, protects names, and XML-escapes', async () => {
+  await test('prepareEdgeHinglishText normalizes Hinglish for hi-IN, protects names, XML-escapes, and transliterates Devanagari for en-IN', async () => {
     const out = prepareEdgeHinglishText(
       'Faisla: Kabir & Aman <katghare> mein 18°C pe aaiye!',
       'hi-IN-MadhurNeural',
@@ -1068,6 +1102,143 @@ try {
     assert.match(out, /&lt;कटघरे&gt;/);
     assert.match(out, /18 degree/);
     assert.match(out, /आइए!/);
+
+    const enInFromHi = prepareEdgeHinglishText(
+      'हॉस्टल में सन्नाटा! अमन, सबूत पेश करो!',
+      'en-IN-PrabhatNeural',
+      ['Aman'],
+    );
+    assert.doesNotMatch(enInFromHi, /[\u0900-\u097F]/);
+    assert.match(enInFromHi, /saboot/i);
+  });
+
+  await test('TTS defaults to consistent edge provider without hitting Gemini or 15s Edge cooldown after a transient drop', async () => {
+    const snap = snapshotEnv();
+    clearProviderEnv();
+    const prevFetch = globalThis.fetch;
+    process.env.GEMINI_API_KEY = 'fake-gemini';
+    let geminiCalls = 0;
+    globalThis.fetch = async () => {
+      geminiCalls += 1;
+      return new Response('should stay on edge', { status: 500 });
+    };
+
+    let attempt = 0;
+    setEdgeTtsSynthesizerForTest(async () => {
+      attempt += 1;
+      if (attempt === 1) {
+        throw new Error('transient socket close');
+      }
+      return {
+        audioBase64: Buffer.from('edge-recovered').toString('base64'),
+        mimeType: 'audio/mpeg',
+      };
+    });
+
+    try {
+      const first = await invoke(ttsHandler, 'POST', {
+        text: 'Bhaiyon aur behno, test 1.',
+        judgeId: 'mantri',
+      });
+      assert.equal(first.status, 200);
+      assert.equal(first.json.fallback, true);
+      assert.equal(first.json.reason, 'edge_unavailable');
+
+      // Second request immediately retries Edge (NO 15s upstream_cooldown trap) and stays off Gemini
+      const second = await invoke(ttsHandler, 'POST', {
+        text: 'Bhaiyon aur behno, test 2.',
+        judgeId: 'mantri',
+      });
+      assert.equal(second.status, 200);
+      assert.equal(second.json.fallback, false);
+      assert.equal(second.json.provider, 'edge');
+      assert.equal(geminiCalls, 0);
+    } finally {
+      globalThis.fetch = prevFetch;
+      restoreEnv(snap);
+    }
+  });
+
+  await test('TTS lockProvider keeps full conversation on preferred edge voice even under gemini,edge config', async () => {
+    const snap = snapshotEnv();
+    clearProviderEnv();
+    const prevFetch = globalThis.fetch;
+    process.env.GEMINI_API_KEY = 'fake-gemini';
+    process.env.TTS_PROVIDER_ORDER = 'gemini,edge';
+    let geminiCalls = 0;
+    globalThis.fetch = async () => {
+      geminiCalls += 1;
+      return new Response('gemini should not hijack locked edge session', { status: 200 });
+    };
+
+    setEdgeTtsSynthesizerForTest(async () => ({
+      audioBase64: Buffer.from('locked-edge-audio').toString('base64'),
+      mimeType: 'audio/mpeg',
+    }));
+
+    try {
+      const res = await invoke(ttsHandler, 'POST', {
+        text: 'Chai-sabha ka faisla poora hua!',
+        judgeId: 'mantri',
+        preferredProvider: 'edge',
+        lockProvider: true,
+      });
+      assert.equal(res.status, 200);
+      assert.equal(res.json.fallback, false);
+      assert.equal(res.json.provider, 'edge');
+      assert.equal(geminiCalls, 0);
+    } finally {
+      globalThis.fetch = prevFetch;
+      restoreEnv(snap);
+    }
+  });
+
+  await test('preparePiperHinglishText maps both Hindi words and Hinglish English terms to Indian Devanagari phonetics', async () => {
+    const out = preparePiperHinglishText(
+      'Final faisla! Winner hain Aman! Rohit ki room safai aur Maggi packet record par hai.',
+    );
+    assert.match(out, /फ़ाइनल फैसला/);
+    assert.match(out, /विनर हैं अमन/);
+    assert.match(out, /रोहित की रूम सफ़ाई और मैगी पैकेट रिकॉर्ड पर है/);
+    assert.doesNotMatch(out, /[A-Za-z]/);
+  });
+
+  await test('TTS piper provider keeps full conversation on deterministic local Indian voice without switching providers', async () => {
+    const snap = snapshotEnv();
+    clearProviderEnv();
+    delete process.env.DISABLE_LOCAL_PIPER;
+    process.env.TTS_PROVIDER_ORDER = 'piper,edge';
+
+    let capturedModel = '';
+    setPiperTtsSynthesizerForTest(async (persona) => {
+      capturedModel = persona.piperModel;
+      return {
+        audioBase64: Buffer.from('RIFFpiper-wav').toString('base64'),
+        mimeType: 'audio/wav',
+      };
+    });
+    setEdgeTtsSynthesizerForTest(async () => {
+      throw new Error('Edge should never run when Piper succeeds');
+    });
+
+    try {
+      const res = await invoke(ttsHandler, 'POST', {
+        text: 'Bhaiyon aur behno, chai ke saath hisaab hoga!',
+        judgeId: 'mantri',
+        preferredProvider: 'piper',
+        lockProvider: true,
+      });
+      assert.equal(res.status, 200);
+      assert.equal(res.headers['X-TTS-Source'], 'live');
+      assert.equal(res.headers['X-TTS-Provider'], 'piper');
+      assert.equal(res.json.fallback, false);
+      assert.equal(res.json.provider, 'piper');
+      assert.equal(res.json.voice, 'hi_IN-pratham-medium');
+      assert.equal(res.json.mimeType, 'audio/wav');
+      assert.equal(capturedModel, 'pratham');
+    } finally {
+      restoreEnv(snap);
+    }
   });
 
   await test('Roast & Verdict honor judgeId persona in fallback & live prompts', async () => {
@@ -1096,6 +1267,104 @@ try {
     } finally {
       restoreEnv(snap);
     }
+  });
+
+  await test('Full conversation speech helpers customize openings, turn handoffs, and verdicts per Judge persona', async () => {
+    const openNyayadhish = buildJudgeCourtOpenLine('nyayadhish', 'Aman', 'Rohit', 'roman');
+    const openWarden = buildJudgeCourtOpenLine('warden', 'Aman', 'Rohit', 'roman');
+    assert.match(openNyayadhish, /Deviyon aur sajjano/i);
+    assert.match(openWarden, /Silence in hostel/i);
+    assert.match(openNyayadhish, /Aman/);
+    assert.match(openWarden, /Rohit/);
+
+    const fallbackTurnSpeech = buildTurnVoiceSpeech(
+      {
+        roomId: 'r-1',
+        player: 'player1',
+        transcript: 'Maine AC band rakha tha.',
+        submittedAt: '2026-12-27T00:00:00.000Z',
+        judgeRoasts: [{ player: 'player1', line: 'Aman ka AC point note hua.' }],
+        reactionKey: 'weak_excuse',
+      },
+      { player1: 'Aman', player2: 'Rohit' },
+      'roman',
+      'warden',
+    );
+    assert.match(fallbackTurnSpeech, /Silence in hostel/i);
+    assert.match(fallbackTurnSpeech, /Rohit/);
+
+    const verdictSpeech = buildJudgeVerdictSpeechLine(
+      'nyayadhish',
+      'Aman',
+      'Rohit',
+      'A'.repeat(200),
+      'B'.repeat(200),
+      'roman',
+    );
+    assert.ok(verdictSpeech.length <= 420);
+  });
+
+  await test('prepareGeminiHinglishText adapts Hindi Devanagari mapping for multilingual voices while keeping en-in Roman', async () => {
+    const standardVoiceText = prepareGeminiHinglishText(
+      'Deviyon aur sajjano, Aman ka faisla lock kiya jaye!',
+      'Charon',
+      ['Aman'],
+    );
+    assert.match(standardVoiceText, /देवियो और सज्जनो/);
+    assert.match(standardVoiceText, /Aman/);
+    assert.match(standardVoiceText, /फैसला/);
+    assert.match(standardVoiceText, /lock/);
+
+    const enInVoiceText = prepareGeminiHinglishText(
+      'Order! Aman ka faisla aur kalesh 18°C pe.',
+      'en-in-advisor-3',
+      ['Aman'],
+    );
+    assert.match(enInVoiceText, /faislaa/);
+    assert.match(enInVoiceText, /kalaysh/);
+    assert.match(enInVoiceText, /18 degree/);
+  });
+
+  await test('cleanSpokenHinglishSentence & /api/judge/polish auto-correct dictated Hindi/Hinglish sentences', async () => {
+    const snap = snapshotEnv();
+    clearProviderEnv();
+    try {
+      const cleaned = cleanSpokenHinglishSentence(
+        'mene a c remote nhi liya magi magi kyu khayi',
+        'roman',
+        140,
+      );
+      assert.match(cleaned, /^Maine AC remote nahi liya/i);
+      assert.doesNotMatch(cleaned, /\bmagi magi\b/i);
+      assert.match(cleaned, /\?$/);
+
+      const getRes = await invoke(polishHandler, 'GET');
+      assert.equal(getRes.status, 405);
+
+      const postRes = await invoke(polishHandler, 'POST', {
+        text: 'mene magi nhi khayi kyu bayaan maana jaye',
+        scriptMode: 'roman',
+        kind: 'case',
+        maxLength: 140,
+      });
+      assert.equal(postRes.status, 200);
+      assert.equal(postRes.headers['X-Judge-Source'], 'fallback');
+      assert.match(postRes.json.cleanedText, /Maggi/i);
+      assert.match(postRes.json.cleanedText, /\?$/);
+    } finally {
+      restoreEnv(snap);
+    }
+  });
+
+  await test('PLAYER_AVATARS and JUDGE_PERSONAS provide themed avatars for players and all 5 judges', async () => {
+    assert.equal(PLAYER_AVATARS.length, 6);
+    assert.equal(isPlayerAvatarId('chai_addict'), true);
+    assert.equal(isPlayerAvatarId('unknown_avatar'), false);
+    assert.equal(JUDGE_PERSONAS.length, 5);
+    assert.deepEqual(
+      JUDGE_PERSONAS.map((j) => j.id),
+      ['kalesh', 'nyayadhish', 'mantri', 'warden', 'mama'],
+    );
   });
 
   console.log(`\nAll ${passed} judge tests passed.`);

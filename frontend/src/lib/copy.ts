@@ -51,6 +51,20 @@ export interface AppCopy {
     realtimeErrorDesc: string;
     cancelJoin: string;
     startButton: string;
+    avatarLabel: string;
+    guestProfileTitle: string;
+    guestProfileDesc: string;
+    guestProfileSynced: string;
+    waitingPartnerBannerTitle: string;
+    waitingPartnerBannerDesc: (code: string) => string;
+    connectedTeammateReady: (name?: string) => string;
+    voiceAutoWriteButton: string;
+    voicePolishingLabel: string;
+    voiceAutoCorrectedBadge: string;
+    autoSubmitCountdown: (sec: number) => string;
+    autoSubmitCancel: string;
+    autoSubmitSendNow: string;
+    autoSubmitPausedByEdit: string;
     judgeSelectorLabel: string;
     testVoiceButton: string;
     testingVoiceButton: string;
@@ -73,7 +87,11 @@ export interface AppCopy {
     judgeName: string;
     judgeReady: string;
     judgeBuffering: string;
+    judgeBufferingNamed: (name: string) => string;
     judgeSpeaking: string;
+    judgeSpeakingNamed: (name: string) => string;
+    replayJudgeVoice: string;
+    replayVerdictVoice: string;
     judgeListening: string;
     judgeRoastDone: string;
     judgeVerdictPrep: string;
@@ -183,10 +201,25 @@ const DEVANAGARI_COPY: AppCopy = {
     joinRoomButton: 'रूम में जुड़ो',
     validationJoinCode: 'कृपया सही 4-अंक का रूम कोड डालें।',
     waitingHostTitle: (code) => `रूम ${code} से जुड़ गए!`,
-    waitingHostDesc: 'होस्ट के कलेश लिखकर अदालत शुरू करने का इंतज़ार हो रहा है...',
+    waitingHostDesc: 'अपना नाम और अवतार चुनें — होस्ट के कलेश लिखते ही अदालत शुरू हो जाएगी।',
     realtimeErrorDesc: 'Supabase कनेक्शन में दिक्कत आ रही है — .env में Supabase URL/key चेक करें।',
     cancelJoin: 'वापस जाएं',
     startButton: 'अदालत शुरू करो',
+    avatarLabel: 'अवतार चुनें',
+    guestProfileTitle: 'आपका नाम और अवतार',
+    guestProfileDesc: 'दोनों खिलाड़ी जुड़ गए! नीचे अपना नाम व अवतार सेट करें (होस्ट को लाइव दिखेगा)।',
+    guestProfileSynced: 'होस्ट के साथ लाइव सिंक हो गया!',
+    waitingPartnerBannerTitle: 'पहले पार्टनर को कोड से जोड़ें',
+    waitingPartnerBannerDesc: (code) => `ऊपर वाला कोड ${code} पार्टनर को दें — जुड़ते ही नाम, अवतार, जज और कलेश खुल जाएगा।`,
+    connectedTeammateReady: (name) =>
+      name ? `${name} जुड़ गए! अब नाम, अवतार, जज और कलेश सेट करें।` : 'दोनों खिलाड़ी जुड़ गए! अब नीचे नाम, अवतार, जज और कलेश सेट करें।',
+    voiceAutoWriteButton: 'बोलकर लिखें',
+    voicePolishingLabel: 'वाक्य ऑटो-सही हो रहा है...',
+    voiceAutoCorrectedBadge: 'ऑटो-सही किया गया',
+    autoSubmitCountdown: (sec) => `${sec} सेकंड में अपने आप सबमिट होगा — चाहें तो अभी एडिट करें`,
+    autoSubmitCancel: 'रुकें / एडिट करें',
+    autoSubmitSendNow: 'अभी भेजें',
+    autoSubmitPausedByEdit: 'एडिट के कारण ऑटो-सबमिट रोका गया — तैयार होने पर सबमिट दबाएं।',
     judgeSelectorLabel: 'अपना जज चुनें',
     testVoiceButton: 'आवाज़ सुनें',
     testingVoiceButton: 'जज बोल रहे हैं...',
@@ -209,7 +242,11 @@ const DEVANAGARI_COPY: AppCopy = {
     judgeName: 'जज कलेश',
     judgeReady: 'गवाह तैयार है — ऑर्डर, ऑर्डर!',
     judgeBuffering: 'जज साहब चाय पीकर फ़ैसला सोच रहे हैं...',
+    judgeBufferingNamed: (name) => `${name} सबूत देख रहे हैं...`,
     judgeSpeaking: 'जज कलेश बोल रहे हैं...',
+    judgeSpeakingNamed: (name) => `${name} बोल रहे हैं...`,
+    replayJudgeVoice: 'जज को सुनें',
+    replayVerdictVoice: 'फ़ैसला सुनें',
     judgeListening: 'माइक चालू है... अपनी सफ़ाई बोलो!',
     judgeRoastDone: 'पॉइंट नोट हो गया — अगली बारी!',
     judgeVerdictPrep: 'दोनों के पॉइंट आ गए — बहस जारी रखो या अंतिम फ़ैसला सुनो!',
@@ -319,10 +356,25 @@ const ROMAN_COPY: AppCopy = {
     joinRoomButton: 'Join Room',
     validationJoinCode: '4-digit ka valid room code enter karein.',
     waitingHostTitle: (code) => `Room ${code} connected!`,
-    waitingHostDesc: 'Host ab kalesh likh rahe hain — court shuru hone ka wait ho raha hai...',
+    waitingHostDesc: 'Apna naam aur avatar chunein — Host kalesh file karke court shuru kar rahe hain...',
     realtimeErrorDesc: 'Supabase realtime connection fail hua — .env mein Supabase URL/key check karein.',
     cancelJoin: 'Cancel',
     startButton: 'Court shuru karo',
+    avatarLabel: 'Choose Avatar',
+    guestProfileTitle: 'Apna Naam & Avatar Chunein',
+    guestProfileDesc: 'Connection ready! Ab apna naam aur Kalesh avatar select karo (Host ko live dikhega).',
+    guestProfileSynced: 'Live synced with Host!',
+    waitingPartnerBannerTitle: 'Pehle Teammate Ko Connect Karein',
+    waitingPartnerBannerDesc: (code) => `Yeh 4-digit code ${code} teammate ko do — connect hote hi Name, Avatar, Judge aur Kalesh khul jayega.`,
+    connectedTeammateReady: (name) =>
+      name ? `${name} connected! Ab names, avatars, judge aur kalesh set karo.` : 'Dono players connected! Ab names, avatars, judge aur kalesh set karo.',
+    voiceAutoWriteButton: 'Speak Kalesh',
+    voicePolishingLabel: 'Auto-correcting sentence...',
+    voiceAutoCorrectedBadge: 'Auto-corrected',
+    autoSubmitCountdown: (sec) => `Auto-submitting in ${sec}s — edit anytime to pause`,
+    autoSubmitCancel: 'Pause / Edit',
+    autoSubmitSendNow: 'Submit Now',
+    autoSubmitPausedByEdit: 'Auto-submit paused while editing — click Submit when ready.',
     judgeSelectorLabel: 'Apna Judge Chunein',
     testVoiceButton: 'Test Voice',
     testingVoiceButton: 'Speaking...',
@@ -345,7 +397,11 @@ const ROMAN_COPY: AppCopy = {
     judgeName: 'Judge Kalesh',
     judgeReady: 'Gawah taiyaar hai — Order, Order!',
     judgeBuffering: 'Judge sahab chai peekar reply soch rahe hain...',
+    judgeBufferingNamed: (name) => `${name} saboot dekh rahe hain...`,
     judgeSpeaking: 'Judge Kalesh bol rahe hain...',
+    judgeSpeakingNamed: (name) => `${name} bol rahe hain...`,
+    replayJudgeVoice: 'Hear Judge',
+    replayVerdictVoice: 'Hear Verdict',
     judgeListening: 'Mic chalu hai... apna point bolo!',
     judgeRoastDone: 'Point note ho gaya — ab agle player ki baari!',
     judgeVerdictPrep: 'Bahas garm hai! Aage reply karo ya final faisla & gharelu saza suno.',

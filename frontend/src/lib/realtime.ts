@@ -1,5 +1,6 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import type {
+  PlayerAvatarId,
   PlayerSlot,
   RealtimeEvent,
   Room,
@@ -7,6 +8,7 @@ import type {
   Turn,
   Verdict,
 } from '../../../shared/types';
+import { isPlayerAvatarId } from '../../../shared/avatars';
 
 const BROADCAST_EVENT_NAME = 'court_event';
 const JOIN_CODE_LENGTH = 4;
@@ -16,6 +18,7 @@ export interface PresenceParticipant {
   presenceKey: string;
   playerSlot?: PlayerSlot;
   displayName?: string;
+  avatarId?: PlayerAvatarId;
   joinedAt: string;
 }
 
@@ -38,6 +41,7 @@ export interface JoinRoomOptions {
   presenceKey?: string;
   playerSlot?: PlayerSlot;
   displayName?: string;
+  avatarId?: PlayerAvatarId;
   getHostState?: () => HostSyncSnapshot;
   onEvent?: (event: RealtimeEvent) => void;
   onPresenceSync?: (participants: PresenceParticipant[]) => void;
@@ -56,6 +60,7 @@ export interface RoomChannelHandle {
 
 const VALID_EVENT_TYPES = new Set<RealtimeEvent['type']>([
   'ROOM_CREATED',
+  'PARTICIPANT_UPDATED',
   'CASE_OPENED',
   'TURN_SUBMITTED',
   'VERDICT_REQUESTED',
@@ -159,6 +164,7 @@ function flattenPresenceState(
             ? record.playerSlot
             : undefined,
         displayName: typeof record.displayName === 'string' ? record.displayName : undefined,
+        avatarId: isPlayerAvatarId(record.avatarId) ? record.avatarId : undefined,
         joinedAt:
           typeof record.joinedAt === 'string' ? record.joinedAt : new Date().toISOString(),
       });
@@ -302,6 +308,7 @@ export function joinRoomChannel(
             presenceKey,
             playerSlot: options.playerSlot,
             displayName: options.displayName,
+            avatarId: options.avatarId,
             joinedAt: new Date().toISOString(),
           })
           .catch(() => {});
@@ -354,6 +361,7 @@ export function joinRoomChannel(
           presenceKey: participant.presenceKey || presenceKey,
           playerSlot: participant.playerSlot,
           displayName: participant.displayName,
+          avatarId: participant.avatarId,
           joinedAt: new Date().toISOString(),
         });
         return status === 'ok';

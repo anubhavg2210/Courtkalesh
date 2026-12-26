@@ -57,7 +57,8 @@ await build({
     contents: `
       export { default as roastHandler } from './backend/judge/roast.ts';
       export { default as verdictHandler } from './backend/judge/verdict.ts';
-      export { default as ttsHandler } from './backend/judge/tts.ts';
+      export { default as ttsHandler, warmTtsEngine } from './backend/judge/tts.ts';
+      export { default as polishHandler } from './backend/judge/polish.ts';
     `,
     resolveDir: rootDir,
     loader: 'ts',
@@ -69,9 +70,11 @@ await build({
   outfile: bundlePath,
 });
 
-const { roastHandler, verdictHandler, ttsHandler } = await import(
+const { roastHandler, verdictHandler, ttsHandler, polishHandler, warmTtsEngine } = await import(
   `${pathToFileURL(bundlePath).href}?t=${Date.now()}`
 );
+
+void warmTtsEngine?.();
 
 function createApiResponseAdapter(nodeRes) {
   const wrapper = {
@@ -141,6 +144,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (urlPath === '/api/judge/tts') {
       await ttsHandler(req, adaptedRes);
+      return;
+    }
+    if (urlPath === '/api/judge/polish') {
+      await polishHandler(req, adaptedRes);
       return;
     }
 

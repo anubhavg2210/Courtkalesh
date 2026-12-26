@@ -1,3 +1,4 @@
+import { cleanSpokenHinglishSentence } from '../../../shared/hinglishSpeech';
 import { getMockRoast, getMockVerdict, type JudgeScriptMode } from '../../../shared/mockJudge';
 import type {
   PlayerRoast,
@@ -145,4 +146,47 @@ export async function requestJudgeVerdict(
     data: getMockVerdict(payload, scriptMode),
     usedFallback: true,
   };
+}
+
+const POLISH_TIMEOUT_MS = 2400;
+
+export async function polishVoiceSentence(
+  text: string,
+  options: {
+    alternatives?: string[];
+    scriptMode?: JudgeScriptMode;
+    kind?: 'case' | 'turn';
+    maxLength?: number;
+  } = {},
+): Promise<string> {
+  const { alternatives = [], scriptMode = 'roman', kind = 'case', maxLength = 140 } = options;
+  const localCleaned = cleanSpokenHinglishSentence(text, scriptMode, maxLength);
+  if (!localCleaned) return '';
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), POLISH_TIMEOUT_MS);
+  try {
+    const response = await fetch(getApiUrl('/api/judge/polish'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: localCleaned,
+        ...(alternatives.length > 0 ? { alternatives } : {}),
+        scriptMode,
+        kind,
+        maxLength,
+      }),
+      signal: controller.signal,
+    });
+    if (!response.ok) return localCleaned;
+    const data = (await response.json()) as { cleanedText?: string };
+    if (typeof data?.cleanedText === 'string' && data.cleanedText.trim()) {
+      return cleanSpokenHinglishSentence(data.cleanedText, scriptMode, maxLength) || localCleaned;
+    }
+  } catch {
+    // Offline or timeout — return instant deterministic Hinglish auto-correction
+  } finally {
+    window.clearTimeout(timer);
+  }
+  return localCleaned;
 }

@@ -3,6 +3,7 @@ import { Languages, ArrowLeft } from 'lucide-react';
 import { CourtLogoMark } from './components/landing/LandingArtwork';
 import type {
   JudgePersonaId,
+  PlayerAvatarId,
   PlayerSlot,
   JudgeSource,
   ReactionKey,
@@ -12,7 +13,12 @@ import type {
   Turn,
   Verdict,
 } from '../../shared/types';
-import { DEFAULT_JUDGE_ID, getJudgePersona } from '../../shared/judges';
+import { DEFAULT_P1_AVATAR, DEFAULT_P2_AVATAR } from '../../shared/avatars';
+import {
+  buildJudgeCourtOpenLine,
+  buildJudgeVerdictSpeechLine,
+  DEFAULT_JUDGE_ID,
+} from '../../shared/judges';
 import { getCopy, type ScriptMode } from './lib/copy';
 import { requestJudgeRoast, requestJudgeVerdict } from './lib/judgeClient';
 import { buildTurnVoiceSpeech } from './lib/turnSpeech';
@@ -56,21 +62,31 @@ function getInitialRoomCodeFromUrl(): string {
 }
 
 function buildCourtOpenSpeech(targetRoom: Room, mode: ScriptMode): string {
-  const persona = getJudgePersona(targetRoom.judgeId);
-  if (mode === 'devanagari') {
-    return `${persona.openerPrefixHi} ${targetRoom.player1Name} और ${targetRoom.player2Name} का कलेश शुरू! ${targetRoom.player1Name}, पहले आप अपना पॉइंट बोलो!`;
-  }
-  return `${persona.openerPrefixRoman} ${targetRoom.player1Name} aur ${targetRoom.player2Name} ka court shuru! ${targetRoom.player1Name}, pehle aap apna point bolo!`;
+  return buildJudgeCourtOpenLine(
+    targetRoom.judgeId,
+    targetRoom.player1Name,
+    targetRoom.player2Name,
+    mode,
+  );
 }
 
 function buildVerdictVoiceSpeech(
   targetVerdict: Verdict,
+  targetRoom: Room,
   mode: ScriptMode,
 ): string {
-  if (mode === 'devanagari') {
-    return `${targetVerdict.ruling} सज़ा: ${targetVerdict.punishment}`;
-  }
-  return `${targetVerdict.ruling} Saza: ${targetVerdict.punishment}`;
+  const winnerName =
+    targetVerdict.winner === 'player1' ? targetRoom.player1Name : targetRoom.player2Name;
+  const loserName =
+    targetVerdict.winner === 'player1' ? targetRoom.player2Name : targetRoom.player1Name;
+  return buildJudgeVerdictSpeechLine(
+    targetRoom.judgeId,
+    winnerName,
+    loserName,
+    targetVerdict.ruling,
+    targetVerdict.punishment,
+    mode,
+  );
 }
 
 export default function App() {
@@ -90,6 +106,10 @@ export default function App() {
   const [createdLobby, setCreatedLobby] = useState<RoomLobbyInfo | null>(null);
   const [waitingLobbyInfo, setWaitingLobbyInfo] = useState<RoomLobbyInfo | null>(null);
   const [waitingForCode, setWaitingForCode] = useState<string | null>(null);
+  const [guestProfile, setGuestProfile] = useState<{
+    displayName?: string;
+    avatarId?: PlayerAvatarId;
+  } | null>(null);
   const [participants, setParticipants] = useState<PresenceParticipant[]>([]);
   const [realtimeStatus, setRealtimeStatus] = useState<RealtimeChannelStatus>('disabled');
   const [realtimeError, setRealtimeError] = useState<string | null>(null);
@@ -259,10 +279,12 @@ export default function App() {
     setIsJudgeSpeaking(false);
     setCreatedLobby(null);
     setWaitingLobbyInfo(null);
+    setGuestProfile(null);
     setRoom(null);
     setTurns([]);
     setVerdict(null);
     setWaitingForCode(null);
+    setGuestProfile(null);
     setIsBuffering(false);
     setIsListening(false);
     setJudgeSource(null);
@@ -308,6 +330,7 @@ export default function App() {
 
     const verdictSpeech = buildVerdictVoiceSpeech(
       finalVerdict,
+      currentRoom,
       scriptModeRef.current,
     );
     pendingVerdictSpeechRef.current = verdictSpeech;
@@ -334,6 +357,16 @@ export default function App() {
   const handleRealtimeEvent = (event: RealtimeEvent) => {
     if (event.type === 'ROOM_CREATED') {
       setWaitingLobbyInfo(event.payload);
+      return;
+    }
+
+    if (event.type === 'PARTICIPANT_UPDATED') {
+      if (event.payload.playerSlot === 'player2') {
+        setGuestProfile({
+          displayName: event.payload.displayName,
+          avatarId: event.payload.avatarId,
+        });
+      }
       return;
     }
 
@@ -393,6 +426,7 @@ export default function App() {
             player2: roomRef.current.player2Name,
           },
           scriptModeRef.current,
+          roomRef.current.judgeId,
         );
         triggerReaction(
           incomingTurn.reactionKey,
@@ -419,6 +453,7 @@ export default function App() {
       if (roomRef.current) {
         const verdictSpeech = buildVerdictVoiceSpeech(
           incomingVerdict,
+          roomRef.current,
           scriptModeRef.current,
         );
         pendingVerdictSpeechRef.current = verdictSpeech;
@@ -548,13 +583,38 @@ export default function App() {
     teardownChannel();
     lobbyRef.current = null;
     setCreatedLobby(null);
+    setGuestProfile(null);
     setSessionMode('local');
     setLocalSlot(null);
+  };
+
+  const handleUpdateGuestProfile = (profile: {
+    displayName: string;
+    avatarId: PlayerAvatarId;
+  }) => {
+    publishEvent({
+      type: 'PARTICIPANT_UPDATED',
+      payload: {
+        playerSlot: 'player2',
+        displayName: profile.displayName,
+        avatarId: profile.avatarId,
+      },
+    });
+    if (channelRef.current) {
+      void channelRef.current.trackPresence({
+        presenceKey: `guest-${waitingForCode ?? 'local'}`,
+        playerSlot: 'player2',
+        displayName: profile.displayName,
+        avatarId: profile.avatarId,
+      });
+    }
   };
 
   const handleStartCourt = (data: {
     player1Name: string;
     player2Name: string;
+    player1Avatar: PlayerAvatarId;
+    player2Avatar: PlayerAvatarId;
     caseText: string;
     judgeId: JudgePersonaId;
     mode: 'local' | 'online';
@@ -569,6 +629,8 @@ export default function App() {
       status: 'p1_turn',
       player1Name: data.player1Name,
       player2Name: data.player2Name,
+      player1Avatar: data.player1Avatar ?? DEFAULT_P1_AVATAR,
+      player2Avatar: data.player2Avatar ?? DEFAULT_P2_AVATAR,
       currentTurn: 'player1',
       caseText: data.caseText,
       createdAt: new Date().toISOString(),
@@ -611,6 +673,7 @@ export default function App() {
     setLocalSlot('player2');
     setCreatedLobby(null);
     setWaitingLobbyInfo(null);
+    setGuestProfile(null);
     setRoom(null);
     setTurns([]);
     setVerdict(null);
@@ -697,8 +760,33 @@ export default function App() {
       newTurn,
       { player1: room.player1Name, player2: room.player2Name },
       scriptMode,
+      room.judgeId,
     );
     triggerReaction(data.reactionKey, data.judgeLine, speech);
+  };
+
+  const handleReplayTurnSpeech = () => {
+    if (!room || isBuffering || muted || !ttsEnabled) return;
+    const latest = turns[turns.length - 1];
+    const speech = latest
+      ? buildTurnVoiceSpeech(
+          latest,
+          { player1: room.player1Name, player2: room.player2Name },
+          scriptMode,
+          room.judgeId,
+        )
+      : buildCourtOpenSpeech(room, scriptMode);
+    if (speech.trim()) {
+      speakCourtText(speech);
+    }
+  };
+
+  const handleReplayVerdictSpeech = () => {
+    if (!room || !verdict || muted || !ttsEnabled) return;
+    const speech = buildVerdictVoiceSpeech(verdict, room, scriptMode);
+    if (speech.trim()) {
+      speakCourtText(speech);
+    }
   };
 
   const handleRequestVerdict = async () => {
@@ -876,11 +964,13 @@ export default function App() {
             initialCaseText={prefilledCaseText}
             createdLobby={createdLobby}
             partnerConnected={partnerConnected}
-            partnerName={partnerParticipant?.displayName}
+            partnerName={guestProfile?.displayName ?? partnerParticipant?.displayName}
+            partnerAvatar={guestProfile?.avatarId ?? partnerParticipant?.avatarId}
             waitingForCode={waitingForCode}
             waitingLobbyInfo={waitingLobbyInfo}
             onCreateOnlineRoom={handleCreateOnlineRoom}
             onLeaveOnlineLobby={handleLeaveOnlineLobby}
+            onUpdateGuestProfile={handleUpdateGuestProfile}
             onStart={handleStartCourt}
             onJoinOnlineRoom={handleJoinOnlineRoom}
             onCancelJoin={handleCancelJoin}
@@ -911,6 +1001,7 @@ export default function App() {
             onToggleTts={handleToggleTts}
             onListeningChange={setIsListening}
             onSpeechReady={handleTurnSpeechReady}
+            onReplayJudgeSpeech={handleReplayTurnSpeech}
             onSubmitTurn={(transcript, voiceInput, voiceAlternatives) =>
               void handleSubmitTurn(transcript, voiceInput, voiceAlternatives)
             }
@@ -933,6 +1024,7 @@ export default function App() {
             localSlot={localSlot}
             isJudgeSpeaking={isJudgeSpeaking}
             onSpeechReady={handleVerdictSpeechReady}
+            onReplayVerdictSpeech={handleReplayVerdictSpeech}
             onToggleMute={handleToggleMute}
             onReplaySameCase={handleReplaySameCase}
             onNewCase={handleResetToSetup}
