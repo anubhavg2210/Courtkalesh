@@ -3,6 +3,7 @@ import type {
   ReactionKey,
   RoastRequest,
   RoastResponse,
+  Turn,
   VerdictRequest,
   VerdictResponse,
 } from './types';
@@ -61,10 +62,140 @@ function stableHash(input: string): number {
   return hash;
 }
 
-function detectReactionKey(transcript: string, priorTranscript: string): ReactionKey {
-  const text = transcript.toLowerCase();
-  const prev = priorTranscript.toLowerCase();
+function normalizeWhitespace(text: string): string {
+  return text.trim().replace(/\s+/g, ' ');
+}
 
+/**
+ * Extracts a short, natural phrase from a player's statement so mock lines
+ * reference what was ACTUALLY said instead of fabricating fake details.
+ */
+function extractClaimSnippet(transcript: string, maxChars = 48): string {
+  const clean = normalizeWhitespace(transcript).replace(/^["'“”]+|["'“”]+$/g, '');
+  if (!clean) return '';
+
+  // Prefer the clause after common excuse markers ("kyunki", "ki", "par", ",") if punchy
+  const parts = clean
+    .split(/(?:,\s*|\bkyunki\b|\bmagar\b|\blekin\b|\bpar\b|—|–)/i)
+    .map((part) => part.trim())
+    .filter((part) => part.length >= 6);
+
+  const chosen = parts.find((p) => /\d/.test(p)) ?? parts[0] ?? clean;
+  if (chosen.length <= maxChars) return chosen;
+
+  const cut = chosen.slice(0, maxChars);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > 16 ? cut.slice(0, lastSpace) : cut).trim()}...`;
+}
+
+function extractTimeOrNumberAnchor(transcript: string): string | null {
+  const match = transcript.match(
+    /\b\d+\s*(?:min|mins|minute|minutes|sec|ghante|ghanta|baje|din|rs|rupee|rupaye|°?c|gb|k)?\b/i
+  );
+  return match ? normalizeWhitespace(match[0]) : null;
+}
+
+function findKeywords(text: string, words: string[]): string[] {
+  const lower = text.toLowerCase();
+  return words.filter((w) => lower.includes(w));
+}
+
+function detectObjectAnchor(text: string): string | null {
+  const candidates: Array<{ pattern: RegExp; label: string }> = [
+    { pattern: /\b(chips|namkeen|kurkure|biscuit|packet)\b|चिप्स|पैकेट/i, label: 'chips packet' },
+    { pattern: /\b(plate|plates|bartan|patila|sink|spoon|chammach|cup|mug)\b|बर्तन|प्लेट|सिंक/i, label: 'plate/bartan' },
+    { pattern: /\b(maggi|noodles)\b|मैगी/i, label: 'Maggi' },
+    { pattern: /\b(ac|remote|temperature|temp|fan|pankha|kambal|blanket)\b|रिमोट|कंबल/i, label: 'AC remote' },
+    { pattern: /\b(wi-?fi|router|bill|recharge|data|reels)\b|वाई-फाई|बिल/i, label: 'Wi-Fi bill' },
+    { pattern: /\b(charger|cable|plug|adapter)\b|चार्जर/i, label: 'charger' },
+    { pattern: /\b(coffee|cold coffee|chai|milk|doodh|fridge)\b|चाय|कॉफी|फ्रिज/i, label: 'chai/fridge' },
+  ];
+
+  for (const item of candidates) {
+    if (item.pattern.test(text)) return item.label;
+  }
+  return null;
+}
+
+interface ContradictionHit {
+  priorAnchor: string;
+  currentDenial: string;
+}
+
+function detectCrossTurnContradiction(
+  currentTranscript: string,
+  speaker: PlayerSlot,
+  priorTurns: Turn[]
+): ContradictionHit | null {
+  const cur = currentTranscript.toLowerCase();
+  const denialWords = [
+    'use kiye hi nahi',
+    'use nahi kiya',
+    'use hi nahi',
+    'nahi khaya',
+    'nahi liya',
+    'nahi kiya',
+    'dekha hi nahi',
+    'dekha bhi nahi',
+    'haath nahi lagaya',
+    'mujhe nahi pata',
+    'नहीं किया',
+    'नहीं खाया',
+    'यूज़ नहीं',
+    'इस्तेमाल नहीं',
+  ];
+  const matchedDenial = denialWords.find((phrase) => cur.includes(phrase));
+  if (!matchedDenial) return null;
+
+  // Check if any prior turn (same player or opponent) explicitly mentions the object/plate/use
+  const objectWords = [
+    'plate',
+    'bartan',
+    'patila',
+    'sink',
+    'spoon',
+    'chips',
+    'packet',
+    'maggi',
+    'remote',
+    'ac',
+    'charger',
+    'chai',
+    'coffee',
+    'प्लेट',
+    'बर्तन',
+    'सिंक',
+    'मैगी',
+    'रिमोट',
+  ];
+
+  const relevantPrior = [
+    ...priorTurns.filter((t) => t.player === speaker),
+    ...priorTurns.filter((t) => t.player !== speaker),
+  ];
+
+  for (const turn of relevantPrior) {
+    const found = findKeywords(turn.transcript, objectWords);
+    if (found.length > 0) {
+      return {
+        priorAnchor: extractClaimSnippet(turn.transcript, 44),
+        currentDenial: matchedDenial,
+      };
+    }
+  }
+  return null;
+}
+
+function detectReactionKey(
+  transcript: string,
+  speaker: PlayerSlot,
+  priorTurns: Turn[]
+): ReactionKey {
+  if (detectCrossTurnContradiction(transcript, speaker, priorTurns)) {
+    return 'contradiction';
+  }
+
+  const text = transcript.toLowerCase();
   const poorMeSignals = [
     'मैं तो',
     'बेचारा',
@@ -75,196 +206,64 @@ function detectReactionKey(transcript: string, priorTranscript: string): Reactio
     'bechara',
     'hamesha main',
     'meri galti',
-    'main toh',
+    'main toh sirf',
+    'bas 2 minute',
     'bichaara',
+    'sorry',
   ];
   const contradictionSignals = [
     'झूठ',
     'नहीं किया',
     'सबूत',
     'उसने',
-    'कल रात',
+    'पहले से',
     'पहले तो',
     'jhoot',
     'jhooth',
-    'nahi kiya',
+    'pehle se',
     'saboot',
-    'pehle',
     'video',
     'cctv',
+    'lekin',
   ];
 
-  if (prev && contradictionSignals.some((word) => text.includes(word))) {
-    return 'contradiction';
-  }
   if (poorMeSignals.some((word) => text.includes(word))) {
     return 'poor_me';
   }
-  if (contradictionSignals.some((word) => text.includes(word))) {
+  if (priorTurns.length > 0 && contradictionSignals.some((word) => text.includes(word))) {
     return 'contradiction';
+  }
+  if (contradictionSignals.some((word) => text.includes(word))) {
+    return 'weak_excuse';
   }
   return 'weak_excuse';
 }
 
-function pickTopicBucket(caseText: string): 'ac' | 'dishes' | 'food' | 'wifi' | 'general' {
-  const text = caseText.toLowerCase();
-  if (text.includes('ac') || text.includes('18') || text.includes('24') || text.includes('रिमोट')) {
-    return 'ac';
+function pickUnused<T extends string>(pool: T[], seed: number, usedText: string): T {
+  const lowerUsed = usedText.toLowerCase();
+  for (let i = 0; i < pool.length; i += 1) {
+    const candidate = pool[(seed + i) % pool.length];
+    const probe = candidate.slice(0, 18).toLowerCase();
+    if (!lowerUsed.includes(probe)) return candidate;
   }
-  if (
-    text.includes('सिंक') ||
-    text.includes('बर्तन') ||
-    text.includes('sink') ||
-    text.includes('bartan') ||
-    text.includes('झाड़ू')
-  ) {
-    return 'dishes';
-  }
-  if (
-    text.includes('मैगी') ||
-    text.includes('maggi') ||
-    text.includes('चिप्स') ||
-    text.includes('chips') ||
-    text.includes('चाय') ||
-    text.includes('chai') ||
-    text.includes('फ्रिज')
-  ) {
-    return 'food';
-  }
-  if (
-    text.includes('wi-fi') ||
-    text.includes('wifi') ||
-    text.includes('वाई-फाई') ||
-    text.includes('बिल') ||
-    text.includes('bill')
-  ) {
-    return 'wifi';
-  }
-  return 'general';
+  return pool[seed % pool.length];
 }
 
-const JUDGE_OPENERS_HI = [
-  'सुन लिया, पर सबूत अभी भी चाय ब्रेक पर हैं।',
-  'दलील इतनी पतली थी कि पंखे से उड़ जाती।',
-  'कोर्ट हैरान है — इतनी ओवरएक्टिंग और लॉजिक जीरो!',
-  'ऑर्डर-ऑर्डर! ये बहाना तो ऑटो-रिक्शा भी रिजेक्ट कर दे।',
-];
-
-const JUDGE_OPENERS_ROMAN = [
-  'Sun liya, par saboot abhi bhi chai break par hain.',
-  'Daleel itni patli thi ki pankhe se ud jaati.',
-  'Court hairan hai — itni overacting aur logic zero!',
-  'Order-order! Ye bahana toh auto-rickshaw bhi reject kar de.',
-];
-
-const SPEAKER_ROASTS_HI: Record<string, string[]> = {
-  ac: [
-    '{name}, रिमोट को लोकतंत्र नहीं, अपने कब्जे का हथियार मान रहे हो।',
-    '{name}, तुम्हारे तर्क से ज़्यादा ठंडा तो AC का फैन मोड है।',
-  ],
-  dishes: [
-    '{name}, तीन दिन तक बर्तन भिगोना सफाई नहीं, आर्केयोलॉजी प्रोजेक्ट है।',
-    '{name}, इतनी सफाई से बहाने बनाए हैं, काश एक प्लेट भी धो देते।',
-  ],
-  food: [
-    '{name}, रात दो बजे की भूख तुम्हारी ईमानदारी से बड़ी साबित हुई।',
-    '{name}, मैगी केस में तुम्हारा बयान कच्चे मसाले जैसा अधूरा है।',
-  ],
-  wifi: [
-    '{name}, बिल बचाना चाहते हो पर स्पीड टेस्ट में खुद पहले आते हो।',
-    '{name}, डेटा का हिसाब तुम्हारे स्क्रीन-टाइम से मैच नहीं कर रहा।',
-  ],
-  general: [
-    '{name}, कॉन्फिडेंस पूरा हाई था, पर पॉइंट अभी भी बफर कर रहा है।',
-    '{name}, इतनी लंबी कहानी सुनाकर भी मेन सवाल को स्किप कर गए।',
-  ],
-};
-
-const LISTENER_ROASTS_HI: Record<string, string[]> = {
-  ac: [
-    '{name}, चुपचाप कंबल ओढ़कर मासूम बनने की एक्टिंग बढ़िया चल रही है।',
-    '{name}, तुम्हारी बारी में भी रिमोट गायब मिले तो कोर्ट हैरान नहीं होगा।',
-  ],
-  dishes: [
-    '{name}, तुम भी कम नहीं — स्टील वूल से ज़्यादा बहाने चमकते हैं।',
-    '{name}, चुप बैठने से सिंक अपने आप साफ़ नहीं होने वाला, भाई।',
-  ],
-  food: [
-    '{name}, तुम्हारे किचन रिकॉर्ड भी पूरे बेदाग नहीं, अलमारी चेक हो सकती है।',
-    '{name}, विक्टिम कार्ड अच्छा है, पर खाली पैकेट के राज़ सबको पता हैं।',
-  ],
-  wifi: [
-    '{name}, “सिर्फ़ पढ़ाई” वाले तुम्हारे डाउनलोड भी कोर्ट की नज़र में हैं।',
-    '{name}, शांत बैठकर बिल आधा कराने की ट्रिक पुरानी हो चुकी है।',
-  ],
-  general: [
-    '{name}, चुप बैठकर भोला चेहरा बनाना डिफेंस नहीं, सस्पेंस है।',
-    '{name}, अगला बयान तैयार रखो, कोर्ट को तुम्हारे बहाने भी सुनने हैं।',
-  ],
-};
-
-const SPEAKER_ROASTS_ROMAN: Record<string, string[]> = {
-  ac: [
-    '{name}, remote ko loktantra nahi, apne kabze ka hathiyar maan rahe ho.',
-    '{name}, tumhare tark se zyada thanda toh AC ka fan mode hai.',
-  ],
-  dishes: [
-    '{name}, teen din tak bartan bhigona safai nahi, archaeology project hai.',
-    '{name}, itni safai se bahane banaye hain, kaash ek plate bhi dho dete.',
-  ],
-  food: [
-    '{name}, raat do baje ki bhookh tumhari imaandari se badi saabit hui.',
-    '{name}, Maggi case mein tumhara bayaan kacche masale jaisa adhura hai.',
-  ],
-  wifi: [
-    '{name}, bill bachana chahte ho par speed test mein khud pehle aate ho.',
-    '{name}, data ka hisaab tumhare screen-time se match nahi kar raha.',
-  ],
-  general: [
-    '{name}, confidence poora high tha, par point abhi bhi buffer kar raha hai.',
-    '{name}, itni lambi kahani sunakar bhi main sawaal skip kar gaye.',
-  ],
-};
-
-const LISTENER_ROASTS_ROMAN: Record<string, string[]> = {
-  ac: [
-    '{name}, chupchaap kambal odhkar masoom banne ki acting badhiya chal rahi hai.',
-    '{name}, tumhari baari mein bhi remote gayab mile toh court hairan nahi hoga.',
-  ],
-  dishes: [
-    '{name}, tum bhi kam nahi — steel wool se zyada bahane chamakte hain.',
-    '{name}, chup baithne se sink apne aap saaf nahi hone wala, bhai.',
-  ],
-  food: [
-    '{name}, tumhare kitchen record bhi poore bedaag nahi, almari check ho sakti hai.',
-    '{name}, victim card achha hai, par khaali packet ke raaz sabko pata hain.',
-  ],
-  wifi: [
-    '{name}, "sirf padhai" wale tumhare download bhi court ki nazar mein hain.',
-    '{name}, shaant baithkar bill aadha karane ki trick purani ho chuki hai.',
-  ],
-  general: [
-    '{name}, chup baithkar bhola chehra banana defense nahi, suspense hai.',
-    '{name}, agla bayaan taiyaar rakho, court ko tumhare bahane bhi sunne hain.',
-  ],
-};
-
-const PUNISHMENTS_HI = [
-  'हारने वाला आज दोनों के लिए अदरक वाली चाय बनाएगा — बिना कड़वाहट।',
-  'सज़ा तय: कल तक एक बड़ा चिप्स पैकेट लाओ और दो बर्तन धोकर दिखाओ।',
-  'कोर्ट का हुक्म: आज रात की रसोई की सफ़ाई और पानी की बोतलें भरना तुम्हारे ज़िम्मे।',
-  'दो दिन तक रिमोट जीतने वाले का रहेगा, और हारने वाला स्नैक्स पास करेगा।',
-];
-
-const PUNISHMENTS_ROMAN = [
-  'Haarne wala aaj dono ke liye adrak wali chai banayega — bina kadwahat.',
-  'Saza tay: kal tak ek bada chips packet lao aur do bartan dhokar dikhao.',
-  'Court ka hukm: aaj raat ki rasoi ki safai aur paani ki bottle bharna tumhare zimme.',
-  'Do din tak remote jeetne wale ka rahega, aur haarne wala snacks pass karega.',
-];
-
-function fillName(template: string, name: string): string {
-  return template.replace('{name}', name);
+function buildCourtOpeners(mode: JudgeScriptMode, priorText: string, seed: number): string {
+  const romanPool = [
+    'Order-order! Yeh bayaan record par liya jaata hai.',
+    'Court ne note kar liya — ab sabooton ka post-mortem hoga.',
+    'Katghare mein sunwai jaari hai, aur excuse thoda shaky lag raha hai.',
+    'Sunwai interesting ho rahi hai — jirah jaari rahegi!',
+    'Courtroom mein sannata hai, file khul chuki hai.',
+  ];
+  const hiPool = [
+    'ऑर्डर-ऑर्डर! यह बयान रिकॉर्ड पर लिया जाता है।',
+    'कोर्ट ने नोट कर लिया — अब सबूतों का हिसाब होगा।',
+    'कटघरे में सुनवाई जारी है, दलील थोड़ी डगमगाती दिख रही है।',
+    'सुनवाई दिलचस्प हो रही है — जिरह जारी रहेगी!',
+  ];
+  return pickUnused(mode === 'roman' ? romanPool : hiPool, seed, priorText);
 }
 
 export function buildDefaultHandoffPrompt(
@@ -273,33 +272,235 @@ export function buildDefaultHandoffPrompt(
 ): string {
   const { playerNames, speaker, transcript } = request;
   const listener: PlayerSlot = speaker === 'player1' ? 'player2' : 'player1';
-  const speakerName = playerNames[speaker];
   const listenerName = playerNames[listener];
-  const cleanPoint = transcript.trim().replace(/\s+/g, ' ').slice(0, 90);
+  const snippet = extractClaimSnippet(transcript, 46);
+  const objectAnchor = detectObjectAnchor(`${transcript} ${request.caseText}`);
+  const timeAnchor = extractTimeOrNumberAnchor(transcript);
+  const contradiction = detectCrossTurnContradiction(transcript, speaker, request.priorTurns);
+  const seed = stableHash(`${request.caseText}|${speaker}|${transcript}|${request.priorTurns.length}`);
 
   if (mode === 'devanagari') {
-    return `${speakerName} का पॉइंट नोट हो गया! ${listenerName}, ${speakerName} आपसे कह रहे हैं: "${cleanPoint}" — आपकी क्या राय है इस पर? बोलो!`;
+    if (contradiction) {
+      const questions = [
+        `${listenerName}, जिरह में बताइए—पहले "${contradiction.priorAnchor}" और अब "${contradiction.currentDenial}", अदालत किस बयान को माने?`,
+        `${listenerName}, कटघरे में जवाब दीजिए—${contradiction.priorAnchor} वाला रिकॉर्ड इस इनकार से कैसे मेल खाता है?`,
+      ];
+      return questions[seed % questions.length];
+    }
+    if (objectAnchor === 'chips packet' && timeAnchor) {
+      const questions = [
+        `${listenerName}, अदालत पूछती है—"${snippet}" के बाद चिप्स पैकेट का असली हिसाब क्या है, गवाह पेश करेंगे?`,
+        `${listenerName}, कटघरे में बताइए—${timeAnchor} वाली दलील और खुले पैकेट का सबूत कहाँ है?`,
+      ];
+      return questions[seed % questions.length];
+    }
+    if (objectAnchor === 'AC remote' && timeAnchor) {
+      const questions = [
+        `${listenerName}, अदालत पूछती है—AC को ${timeAnchor} पर चलाने का सबूत किसके पास है?`,
+        `${listenerName}, कटघरे में बताइए—${timeAnchor} डिग्री वाली बात रिकॉर्ड पर कैसे साबित करेंगे?`,
+      ];
+      return questions[seed % questions.length];
+    }
+    const focus = objectAnchor ?? snippet;
+    const questions = [
+      `${listenerName}, कटघरे में बताइए—"${focus}" वाली बात का आपके पास क्या सबूत है?`,
+      `${listenerName}, अदालत जानना चाहती है—"${focus}" पर आपकी सफ़ाई क्या है, कोई गवाह है?`,
+    ];
+    return questions[seed % questions.length];
   }
-  return `${speakerName} ka point note ho gaya! ${listenerName}, ${speakerName} aapko yeh keh rahe hain: "${cleanPoint}" — aapki kya raai hai ispe? Bolo!`;
+
+  if (contradiction) {
+    const questions = [
+      `${listenerName}, jirah mein batao—pehle "${contradiction.priorAnchor}" aur ab "${contradiction.currentDenial}", adalat kis bayaan ko maane?`,
+      `${listenerName}, katghare mein jawab do—${contradiction.priorAnchor} wala record is inkaar se kaise match hua?`,
+    ];
+    return questions[seed % questions.length];
+  }
+  if (objectAnchor === 'chips packet' && timeAnchor) {
+    const questions = [
+      `${listenerName}, adalat poochti hai—"${snippet}" ke baad chips packet ka asli hisaab kya hai, gawah pesh karoge?`,
+      `${listenerName}, katghare mein batao—${timeAnchor} wali daleel aur khule packet ka saboot kahan hai?`,
+    ];
+    return questions[seed % questions.length];
+  }
+  if (objectAnchor === 'AC remote' && timeAnchor) {
+    const questions = [
+      `${listenerName}, adalat poochti hai—AC ko ${timeAnchor} par chalane ka saboot kiske paas hai?`,
+      `${listenerName}, katghare mein batao—${timeAnchor} degree wali baat record par kaise saabit karoge?`,
+    ];
+    return questions[seed % questions.length];
+  }
+
+  const focus = objectAnchor ?? snippet;
+  const questions = [
+    `${listenerName}, katghare mein batao—"${focus}" wali baat ka tumhare paas kya saboot hai?`,
+    `${listenerName}, adalat poochti hai—"${focus}" par tumhari safai kya hai, koi gawah pesh karoge?`,
+    `${listenerName}, jirah jaari hai—"${focus}" wale bayaan ko tum kaise challenge karoge?`,
+  ];
+  return questions[seed % questions.length];
+}
+
+function buildSpeakerSpecificRoast(
+  speakerName: string,
+  transcript: string,
+  caseText: string,
+  speaker: PlayerSlot,
+  priorTurns: Turn[],
+  mode: JudgeScriptMode,
+  seed: number
+): string {
+  const lower = transcript.toLowerCase();
+  const contradiction = detectCrossTurnContradiction(transcript, speaker, priorTurns);
+  const numAnchor = extractTimeOrNumberAnchor(transcript);
+  const objectAnchor = detectObjectAnchor(`${transcript} ${caseText}`);
+  const snippet = extractClaimSnippet(transcript, 46);
+  const isLongDefense = normalizeWhitespace(transcript).length >= 90;
+
+  if (contradiction) {
+    if (mode === 'devanagari') {
+      return `${speakerName}, पहले "${contradiction.priorAnchor}" का ज़िक्र और अब "${contradiction.currentDenial}" — कोर्ट में ये दो बयान आपस में ही लड़ रहे हैं!`;
+    }
+    return `${speakerName}, pehle "${contradiction.priorAnchor}" ka zikr aur ab "${contradiction.currentDenial}" — yeh dono bayaan record par hi bhid gaye!`;
+  }
+
+  // "packet toh pehle se khula tha" / blame-shift excuse
+  if (/pehle se|already open|khula tha|पहले से|खुला था/i.test(lower)) {
+    const timePart = numAnchor ? `${numAnchor} ` : '';
+    if (mode === 'devanagari') {
+      return `${speakerName}, "${timePart}के लिए लिया था और पैकेट पहले से खुला था" — ये डिफेंस नहीं, स्नैक-लॉ का नया नियम है!`;
+    }
+    return `${speakerName}, "${timePart}liya aur packet pehle se khula tha" — court ne note kiya, ye bahana toh khud khul kar gir gaya!`;
+  }
+
+  // "sirf / bas" small excuse with number/time
+  if (numAnchor && /\b(bas|sirf|just|only)\b|बस|सिर्फ/i.test(lower)) {
+    if (mode === 'devanagari') {
+      return `${speakerName}, कोर्ट के रिकॉर्ड में सिर्फ़ "${numAnchor}" बोलकर ${objectAnchor ?? 'इस मामले'} से बरी होना मुश्किल है!`;
+    }
+    return `${speakerName}, "${numAnchor}" bolkar ${objectAnchor ?? 'is case'} se clean chit maang rahe ho? Saboot pesh kijiye!`;
+  }
+
+  // Long monologue defense
+  if (isLongDefense) {
+    if (mode === 'devanagari') {
+      return `${speakerName}, इतना लंबा बयान तो सुप्रीम कोर्ट के वकील भी लंच से पहले न दें — "${snippet}" में सबूत अभी भी कम हैं!`;
+    }
+    return `${speakerName}, itni lambi speech sunke court ka chai break miss ho gaya — "${snippet}" mein saboot abhi bhi missing hai!`;
+  }
+
+  // General grounded snippet (never fabricates fake facts)
+  if (snippet.length >= 8) {
+    const romanLines = [
+      `${speakerName}, yeh "${snippet}" wala point record par toh gaya, par logic abhi bhi katghare se bahar hai.`,
+      `${speakerName}, aapka "${snippet}" suna — judge sahab ne eyebrow uthaya hai, solid saboot laaiye.`,
+    ];
+    const hiLines = [
+      `${speakerName}, यह "${snippet}" वाला पॉइंट रिकॉर्ड पर गया, पर लॉजिक अभी भी कटघरे से बाहर है।`,
+      `${speakerName}, आपका "${snippet}" सुना — ठोस सबूत अभी भी पेश नहीं हुआ है।`,
+    ];
+    const pool = mode === 'roman' ? romanLines : hiLines;
+    return pool[seed % pool.length];
+  }
+
+  return mode === 'roman'
+    ? `${speakerName}, itna chhota bayaan? Court ne note kar liya, par detail abhi pending hai.`
+    : `${speakerName}, इतना छोटा बयान? कोर्ट ने नोट कर लिया, पर बात अभी अधूरी है।`;
+}
+
+function buildListenerSpecificRoast(
+  listenerName: string,
+  listenerSlot: PlayerSlot,
+  speakerName: string,
+  currentTranscript: string,
+  priorTurns: Turn[],
+  objectAnchor: string | null,
+  mode: JudgeScriptMode,
+  seed: number
+): string {
+  const listenerPriorTurns = priorTurns.filter((t) => t.player === listenerSlot);
+
+  // Player HAS spoken before: ground strictly in their actual previous turn!
+  if (listenerPriorTurns.length > 0) {
+    const prevSnippet = extractClaimSnippet(
+      listenerPriorTurns[listenerPriorTurns.length - 1].transcript,
+      42
+    );
+    if (mode === 'devanagari') {
+      return `${listenerName}, आपके पिछले बयान "${prevSnippet}" को भी फाइल में रखा गया है — जिरह में दोनों पक्ष नपेंगे।`;
+    }
+    return `${listenerName}, aapka pichhla bayaan "${prevSnippet}" abhi bhi file mein hai — agali sunwai mein cross-check hoga!`;
+  }
+
+  // Player HAS NOT spoken yet: never fabricate an argument! Roast only silence / waiting turn.
+  const isLongOpponentDefense = normalizeWhitespace(currentTranscript).length >= 90;
+  if (isLongOpponentDefense) {
+    if (mode === 'devanagari') {
+      return `${listenerName}, उधर इतनी लंबी दलील चल रही है और आप शांत बैठे हैं — कटघरे में जवाब तैयार रखिए।`;
+    }
+    return `${listenerName}, udhar itni lambi speech khatam hui aur aap bilkul shaant hain — katghare mein apni baari ka jawab taiyaar rakhiye!`;
+  }
+
+  const topicHint = objectAnchor ? `${objectAnchor} case mein ` : '';
+  const romanUnspoken = [
+    `${listenerName}, abhi aapka bayaan aaya nahi hai, isliye court chupchap wait kar rahi hai — katghare mein aaiye!`,
+    `${listenerName}, ${topicHint}aapki taraf se abhi pin-drop silence hai; ${speakerName} ki baat record par chali gayi hai.`,
+  ];
+  const hiUnspoken = [
+    `${listenerName}, अभी आपका बयान आया नहीं है — कोर्ट शांति से आपकी बारी का इंतज़ार कर रही है, कटघरे में आइए!`,
+    `${listenerName}, अभी आपकी तरफ़ से पूरी ख़ामोशी है; ${speakerName} की बात रिकॉर्ड पर जा चुकी है।`,
+  ];
+  const pool = mode === 'roman' ? romanUnspoken : hiUnspoken;
+  return pool[seed % pool.length];
 }
 
 export function getMockRoast(
   request: RoastRequest,
   mode: JudgeScriptMode = 'roman'
 ): RoastResponse {
-  const { caseText, playerNames, speaker, transcript, priorTurns } = request;
+  const context = `${request.caseText} ${request.priorTurns.map((turn) => turn.transcript).join(' ')}`;
+  let normalizedTranscript = request.transcript.trim().replace(/\s+/g, ' ');
+  if (request.voiceInput) {
+    if (/\bmaggi\b/i.test(context)) {
+      normalizedTranscript = normalizedTranscript.replace(/\b(?:maigi|maaggi|megi|meggi)\b/gi, 'Maggi');
+    }
+    if (/\bchips?\b/i.test(context)) {
+      normalizedTranscript = normalizedTranscript
+        .replace(/\bchipp?as\b/gi, 'chips')
+        .replace(/\b(?:pakat|paket|packit)\b/gi, 'packet');
+    }
+    normalizedTranscript = normalizedTranscript
+      .replace(/\bkyoki\b/gi, 'kyunki')
+      .replace(/\bkyo\s+ki\b/gi, 'kyunki');
+  }
+  const normalizedRequest = { ...request, transcript: normalizedTranscript };
+  const { caseText, playerNames, speaker, transcript, priorTurns } = normalizedRequest;
   const listener: PlayerSlot = speaker === 'player1' ? 'player2' : 'player1';
-  const topic = pickTopicBucket(caseText);
   const seed = stableHash(`${caseText}|${speaker}|${transcript}|${priorTurns.length}`);
-  const priorTranscript = priorTurns.map((t) => t.transcript).join(' ');
-  const reactionKey = detectReactionKey(transcript, priorTranscript);
+  const priorJudgeText = priorTurns
+    .map((t) => `${t.judgeLine ?? ''} ${t.judgeRoasts.map((r) => r.line).join(' ')}`)
+    .join(' ');
+  const objectAnchor = detectObjectAnchor(`${transcript} ${caseText}`);
+  const reactionKey = detectReactionKey(transcript, speaker, priorTurns);
 
-  const openers = mode === 'roman' ? JUDGE_OPENERS_ROMAN : JUDGE_OPENERS_HI;
-  const speakerPool = (mode === 'roman' ? SPEAKER_ROASTS_ROMAN : SPEAKER_ROASTS_HI)[topic];
-  const listenerPool = (mode === 'roman' ? LISTENER_ROASTS_ROMAN : LISTENER_ROASTS_HI)[topic];
-
-  const speakerLine = fillName(speakerPool[seed % speakerPool.length], playerNames[speaker]);
-  const listenerLine = fillName(listenerPool[(seed + 1) % listenerPool.length], playerNames[listener]);
+  const speakerLine = buildSpeakerSpecificRoast(
+    playerNames[speaker],
+    transcript,
+    caseText,
+    speaker,
+    priorTurns,
+    mode,
+    seed
+  );
+  const listenerLine = buildListenerSpecificRoast(
+    playerNames[listener],
+    listener,
+    playerNames[speaker],
+    transcript,
+    priorTurns,
+    objectAnchor,
+    mode,
+    seed
+  );
 
   const roasts =
     speaker === 'player1'
@@ -314,10 +515,52 @@ export function getMockRoast(
 
   return {
     roasts,
-    judgeLine: openers[seed % openers.length],
-    handoffPrompt: buildDefaultHandoffPrompt(request, mode),
+    judgeLine: buildCourtOpeners(mode, priorJudgeText, seed),
+    handoffPrompt: buildDefaultHandoffPrompt(normalizedRequest, mode),
     reactionKey,
+    normalizedTranscript,
   };
+}
+
+function buildContextualPunishment(
+  loserName: string,
+  winnerName: string,
+  objectAnchor: string | null,
+  mode: JudgeScriptMode,
+  seed: number
+): string {
+  if (objectAnchor === 'chips packet') {
+    return mode === 'roman'
+      ? `${loserName}, kal ${winnerName} ke liye ek sealed chips packet laana aapki zimmedari hai — packet kholne ka haq winner ko.`
+      : `${loserName} को कल ${winnerName} के लिए एक नया सील्ड चिप्स पैकेट लाना होगा।`;
+  }
+  if (objectAnchor === 'plate/bartan') {
+    return mode === 'roman'
+      ? `${loserName}, aaj sink ke pending bartan dhona aapki zimmedari hai — sponge uthaiye, appeal baad mein.`
+      : `${loserName} आज सिंक की प्लेटें बिना बहस धोएगा और चाय भी बनाएगा।`;
+  }
+  if (objectAnchor === 'Maggi') {
+    return mode === 'roman'
+      ? `${loserName}, aaj ${winnerName} ke liye ek packet Maggi banana aapki saza hai — masala poora, bahana zero.`
+      : `${loserName} को ${winnerName} के लिए एक पैकेट फ्रेश मैगी बनाकर देनी होगी।`;
+  }
+  if (objectAnchor === 'AC remote') {
+    return mode === 'roman'
+      ? `Agale do din AC remote ${winnerName} ke paas rahega; ${loserName}, temperature par appeal sirf adalat mein.`
+      : `अगले 2 दिन AC रिमोट ${winnerName} की कस्टडी में रहेगा।`;
+  }
+
+  const romanPool = [
+    `${loserName}, aaj dono ke liye adrak wali chai banana aapki zimmedari hai — objection chai ke baad sunenge.`,
+    `${loserName}, kal snack packet laaiye aur paani ki bottles bhar dijiye; court ka order seedha hai.`,
+    `Adalat ka hukm: ${loserName} aaj kitchen counter saaf karenge; report saaf honi chahiye.`,
+  ];
+  const hiPool = [
+    `${loserName} आज दोनों के लिए अदरक वाली चाय बनाएगा — बिना किसी ऑब्जेक्शन के।`,
+    `${loserName} कल एक स्नैक पैकेट लाएगा और पानी की बोतलें भी भरेगा।`,
+  ];
+  const pool = mode === 'roman' ? romanPool : hiPool;
+  return pool[seed % pool.length];
 }
 
 export function getMockVerdict(
@@ -325,45 +568,75 @@ export function getMockVerdict(
   mode: JudgeScriptMode = 'roman'
 ): VerdictResponse {
   const { caseText, playerNames, turns } = request;
-  const p1Turn = turns
+  const p1TurnText = turns
     .filter((t) => t.player === 'player1')
     .map((t) => t.transcript)
     .join(' ');
-  const p2Turn = turns
+  const p2TurnText = turns
     .filter((t) => t.player === 'player2')
     .map((t) => t.transcript)
     .join(' ');
 
-  // Mild deterministic scoring: reward slightly clearer, non-empty reasoning with a hash tiebreak.
-  const p1Score = Math.min(p1Turn.trim().length, 160) + (p1Turn.includes('?') ? 6 : 0);
-  const p2Score = Math.min(p2Turn.trim().length, 160) + (p2Turn.includes('?') ? 6 : 0);
-  const hash = stableHash(`${caseText}|${p1Turn}|${p2Turn}`);
+  const p1Contradiction = detectCrossTurnContradiction(p1TurnText, 'player1', turns);
+  const p2Contradiction = detectCrossTurnContradiction(p2TurnText, 'player2', turns);
+  const p1Score =
+    Math.min(p1TurnText.trim().length, 160) +
+    (p1TurnText.includes('?') ? 6 : 0) -
+    (p1Contradiction ? 50 : 0);
+  const p2Score =
+    Math.min(p2TurnText.trim().length, 160) +
+    (p2TurnText.includes('?') ? 6 : 0) -
+    (p2Contradiction ? 50 : 0);
 
+  const hash = stableHash(`${caseText}|${p1TurnText}|${p2TurnText}`);
   let winner: PlayerSlot;
-  if (Math.abs(p1Score - p2Score) <= 12) {
+  if (Math.abs(p1Score - p2Score) <= 10) {
     winner = hash % 2 === 0 ? 'player1' : 'player2';
   } else {
     winner = p1Score >= p2Score ? 'player1' : 'player2';
   }
   const loser: PlayerSlot = winner === 'player1' ? 'player2' : 'player1';
 
-  const punishments = mode === 'roman' ? PUNISHMENTS_ROMAN : PUNISHMENTS_HI;
-  const punishment = punishments[hash % punishments.length];
+  const winnerName = playerNames[winner];
+  const loserName = playerNames[loser];
+  const winnerSnippet = extractClaimSnippet(
+    winner === 'player1' ? p1TurnText : p2TurnText,
+    40
+  );
+  const loserSnippet = extractClaimSnippet(
+    loser === 'player1' ? p1TurnText : p2TurnText,
+    40
+  );
+  const objectAnchor = detectObjectAnchor(`${caseText} ${p1TurnText} ${p2TurnText}`);
+
+  const punishment = buildContextualPunishment(
+    loserName,
+    winnerName,
+    objectAnchor,
+    mode,
+    hash
+  );
 
   const ruling =
     mode === 'roman'
-      ? `Sabhi bahane aur zero saboot dekhne ke baad, court ka faisla ${playerNames[winner]} ke haq mein hai!`
-      : `सभी बहाने और ज़ीरो सबूत देखने के बाद, कोर्ट का फ़ैसला ${playerNames[winner]} के हक़ में है!`;
+      ? loserSnippet
+        ? `Adalat ka faisla: ${winnerName} jeet gaye. ${loserName} ka "${loserSnippet}" wala bayaan court ko convince nahi kar paaya.`
+        : `Adalat ka faisla: ${winnerName} jeet gaye; unki daleel record par zyada saaf rahi.`
+      : `अदालत का फ़ैसला: ${loserName} की दलील ${winnerName} के सामने कमज़ोर पड़ी, इसलिए जीत ${winnerName} के हक़ में सुनाई जाती है!`;
 
   const winnerRoast =
     mode === 'roman'
-      ? `${playerNames[winner]}, jeet gaye par zyada hero mat bano — kal case phir khul sakta hai.`
-      : `${playerNames[winner]}, जीत गए पर ज़्यादा हीरो मत बनो — कल केस फिर खुल सकता है।`;
+      ? winnerSnippet
+        ? `${winnerName}, "${winnerSnippet}" wali daleel aaj chal gayi — jeet ka jashn zyada mat kheecho.`
+        : `${winnerName}, aaj jeet gaye — abhi se judge banna mat shuru kar dena.`
+      : `${winnerName}, जीत गए पर ज़्यादा हीरो मत बनो — कल केस फिर खुल सकता है।`;
 
   const loserRoast =
     mode === 'roman'
-      ? `${playerNames[loser]}, dil chhota mat karo — bartan ya chai mein redemption zaroor milega.`
-      : `${playerNames[loser]}, दिल छोटा मत करो — बर्तन या चाय में रिडेंप्शन ज़रूर मिलेगा।`;
+      ? loserSnippet
+        ? `${loserName}, "${loserSnippet}" wala point court ko convince nahi kar paaya — ab saza imaandari se poori kijiye.`
+        : `${loserName}, aaj aapki daleel kamzor padi — agali baar saboot saath laaiye.`
+      : `${loserName}, आज दलील हल्की पड़ी — सज़ा पूरी करके ही अगली अपील करना।`;
 
   return {
     winner,

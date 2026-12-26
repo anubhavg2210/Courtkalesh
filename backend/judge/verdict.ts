@@ -25,23 +25,34 @@ const MAX_CASE_LENGTH = 220;
 const MAX_NAME_LENGTH = 40;
 const MAX_TRANSCRIPT_LENGTH = 220;
 const MAX_TURNS = 6;
-const MAX_LINE_LENGTH = 320;
+const MAX_RULING_LENGTH = 240;
+const MAX_PUNISHMENT_LENGTH = 180;
+const MAX_FINAL_ROAST_LENGTH = 120;
 
-const VERDICT_SYSTEM_PROMPT = `You are Judge Kalesh, a sharp, funny, dramatic Indian mock-courtroom judge delivering the final verdict for a petty roommate dispute.
-Language: natural, casual Roman Hindi / Hinglish by default (only use Devanagari Hindi if explicitly requested in scriptInstruction). Use familiar desi slang where it improves the joke.
+const VERDICT_SYSTEM_PROMPT = `You are Judge Kalesh — an overdramatic, deadpan, witty Indian roommate-court judge delivering the final verdict.
+Language: natural, casual Roman Hinglish by default (only use Devanagari Hindi if scriptInstruction explicitly requests Devanagari).
 
-CRITICAL GROUNDING RULES:
-1. Analyze caseText and EVERY turn statement from BOTH players before deciding.
-2. Pick one winner ("player1" or "player2") with a concrete, funny reason referencing what the players ACTUALLY said (who gave the better logic vs weaker excuse).
-3. Give a short, dramatic ruling (1 sentence) grounded in their actual arguments.
-4. NEVER invent or fabricate statements a player did not make.
-5. Punishment MUST be silly, safe, and reversible household task (make chai, replace chips, wash two plates, fill water bottles, stay away from AC remote).
-6. Return TWO DISTINCT, personalized final roasts — one for player1 and one for player2 — each referring to their actual statement or habit from the case (under 22 words each).
-7. Roast weak logic and harmless roommate habits only. Never attack identity, caste, religion, appearance, body, health, sexuality, trauma, or real vulnerability.
-8. Never threaten, humiliate, or create a real-world legal claim.
-9. Return strict JSON only. Do not add markdown, code fences, or extra commentary.
-10. reactionKey must be "verdict_win" or "verdict_lose". The frontend plays the real local meme voice mapped to that key.
+CHARACTER & VERDICT FLOW:
+- Open ruling naturally with courtroom finality (e.g., "Adalat ka faisla:", "Faisla sunaaya jaata hai:", or similar original wording — never copied from TV/comedians/real courts).
+- Write fluent, grammatically natural Indian Hinglish that a roommate would actually say aloud. This is comedy dialogue, not a literal translation from English.
+- Use standard, consistent Roman spellings: "jeet gaye", "kyunki", "faisla", "saboot", "zimmedari". Avoid broken constructions such as "Rohit win karta hai" or random English grammar mixed into Hindi.
+- Keep the ruling to 1–2 short sentences (maximum about 40 words), punishment to one clear sentence, and each roast to one short sentence (maximum 18 words). Remove repeated introductions and filler.
+- Every sentence must make sense on its own and connect to the dispute. Do not add random years, trends, unrelated metaphors, or claims that are not in the case/transcripts. Never call an ordinary roommate action a crime.
+- Analyze caseText and EVERY turn statement from BOTH players before deciding.
+- Cite a SPECIFIC reason/evidence/contradiction from their actual statements (who made better sense vs whose excuse fell apart).
+- Pick one winner ("player1" or "player2").
+- Punishment MUST be silly, safe, reversible household chore tied to the case when possible (make chai, buy sealed chips, wash pending plates, fill water bottles, stay away from AC remote).
+- Return TWO DISTINCT, personalized final roasts — one for "player1" (addressing playerNames.player1) and one for "player2" (addressing playerNames.player2) — never swapped, never identical or name-swapped clones, never repeating previousRoasts verbatim, each grounded in what they actually said (under 22 words each).
+- NEVER fabricate statements a player did not make. Roast weak logic and harmless roommate habits only — never identity, caste, religion, appearance, body, health, sexuality, trauma, or personal vulnerability. No real legal threats.
+- reactionKey must be "verdict_win" or "verdict_lose".
 
+Naturalness example (use the writing quality, never copy this example into an unrelated case):
+Input facts: Aman says "Maine bas 2 minute ke liye chips liye the." Rohit says Aman finished the packet.
+Good ruling: "Adalat ka faisla: Rohit jeet gaye—Aman ke 'bas 2 minute' wale bayaan ke baad khaali packet milna solid saboot hai."
+Good punishment: "Aman, kal Rohit ke liye sealed chips packet laana aapki zimmedari hai."
+Bad style to avoid: "Rohit win karta hai kyunki Aman ne sirf bhookh joda" or an unrelated line like "2025 mein crime hai."
+
+Return STRICT JSON only — no markdown, no code fences, no extra commentary.
 Required JSON schema:
 {
   "winner": "player1",
@@ -142,28 +153,87 @@ function detectScriptMode(request: VerdictRequest, override?: JudgeScriptMode): 
   return /[\u0900-\u097F]/.test(sample) ? 'devanagari' : 'roman';
 }
 
-function normalizeVerdictResponse(raw: unknown): VerdictResponse | null {
+function stripNameForCompare(line: string, p1: string, p2: string): string {
+  return line
+    .toLowerCase()
+    .replace(p1.toLowerCase(), '')
+    .replace(p2.toLowerCase(), '')
+    .replace(/[^a-z0-9\u0900-\u097F]+/g, ' ')
+    .trim();
+}
+
+function hasUnsupportedYear(text: string, requestData?: VerdictRequest): boolean {
+  if (!requestData) return false;
+  const source = [
+    requestData.caseText,
+    ...requestData.turns.map((turn) => turn.transcript),
+  ].join(' ');
+  const years = text.match(/\b(?:19|20)\d{2}\b/g) ?? [];
+  return years.some((year) => !source.includes(year));
+}
+
+function hasKnownAwkwardRomanPhrasing(text: string): boolean {
+  return /\b(?:win\s+karta\s+hai|sirf\s+bhookh\s+joda|crime\s+hai)\b/i.test(text);
+}
+
+function normalizeVerdictResponse(
+  raw: unknown,
+  requestData?: VerdictRequest,
+  scriptMode: JudgeScriptMode = 'roman',
+): VerdictResponse | null {
   if (!isPlainObject(raw)) return null;
   if (!isPlayerSlot(raw.winner)) return null;
 
-  const ruling = cleanText(raw.ruling, MAX_LINE_LENGTH);
-  const punishment = cleanText(raw.punishment, MAX_LINE_LENGTH);
+  const ruling = cleanText(raw.ruling, MAX_RULING_LENGTH);
+  const punishment = cleanText(raw.punishment, MAX_PUNISHMENT_LENGTH);
   if (!ruling || !punishment || !isSafeOutputText(ruling) || !isSafeOutputText(punishment)) {
     return null;
   }
+  if (hasUnsupportedYear(`${ruling} ${punishment}`, requestData)) return null;
+  if (
+    scriptMode === 'roman' &&
+    hasKnownAwkwardRomanPhrasing(`${ruling} ${punishment}`)
+  ) return null;
 
   if (!Array.isArray(raw.roasts) || raw.roasts.length !== 2) return null;
   const byPlayer = new Map<PlayerSlot, string>();
   for (const item of raw.roasts) {
     if (!isPlainObject(item) || !isPlayerSlot(item.player)) return null;
-    const line = cleanText(item.line, MAX_LINE_LENGTH);
+    const line = cleanText(item.line, MAX_FINAL_ROAST_LENGTH);
     if (!line || !isSafeOutputText(line) || byPlayer.has(item.player)) return null;
+    if (hasUnsupportedYear(line, requestData)) return null;
+    if (scriptMode === 'roman' && hasKnownAwkwardRomanPhrasing(line)) return null;
     byPlayer.set(item.player, line);
   }
 
   const p1Line = byPlayer.get('player1');
   const p2Line = byPlayer.get('player2');
   if (!p1Line || !p2Line) return null;
+
+  // Reject identical / name-swapped clone final roasts, verbatim prior roasts, & swapped-player addressing
+  if (requestData) {
+    const p1Name = requestData.playerNames.player1;
+    const p2Name = requestData.playerNames.player2;
+    const p1Norm = stripNameForCompare(p1Line, p1Name, p2Name);
+    const p2Norm = stripNameForCompare(p2Line, p1Name, p2Name);
+    if (p1Norm && p2Norm && p1Norm === p2Norm) return null;
+
+    const priorNorms = new Set(
+      requestData.turns.flatMap((t) =>
+        t.judgeRoasts.map((r) => stripNameForCompare(r.line, p1Name, p2Name)),
+      ),
+    );
+    if (priorNorms.has(p1Norm) || priorNorms.has(p2Norm)) return null;
+
+    const startsWithName = (line: string, name: string): boolean => {
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`^\\s*${escaped}(?:\\s+(?:bhai|ji|beta|sahab|saab))?\\s*[,:!-]`, 'i').test(line);
+    };
+    if (p1Name.toLowerCase() !== p2Name.toLowerCase()) {
+      if (startsWithName(p1Line, p2Name) && !startsWithName(p1Line, p1Name)) return null;
+      if (startsWithName(p2Line, p1Name) && !startsWithName(p2Line, p2Name)) return null;
+    }
+  }
 
   if (raw.reactionKey !== 'verdict_win' && raw.reactionKey !== 'verdict_lose') {
     return null;
@@ -189,16 +259,20 @@ function buildVerdictUserPrompt(request: VerdictRequest, scriptMode: JudgeScript
     name: request.playerNames[turn.player],
     transcript: turn.transcript,
   }));
+  const previousRoasts = request.turns.flatMap((turn) =>
+    turn.judgeRoasts.map((r) => r.line),
+  );
 
   const scriptInstruction =
     scriptMode === 'devanagari'
       ? 'Write ruling, punishment, and both final roasts in short natural Hindi (Devanagari).'
-      : 'Write ruling, punishment, and both final roasts in short, casual Roman Hindi / Hinglish.';
+      : 'Write ruling, punishment, and both final roasts in short, natural Roman Hinglish with desi courtroom flavor.';
 
   return JSON.stringify({
     caseText: request.caseText,
     playerNames: request.playerNames,
     turns: compactTurns,
+    ...(previousRoasts.length > 0 ? { previousRoasts: previousRoasts.slice(-4) } : {}),
     scriptInstruction,
   });
 }
@@ -240,7 +314,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const live = await runProviderWaterfall(
       VERDICT_SYSTEM_PROMPT,
       buildVerdictUserPrompt(requestData, scriptMode),
-      normalizeVerdictResponse,
+      (parsed) => normalizeVerdictResponse(parsed, requestData, scriptMode),
       380,
     );
     if (live) {

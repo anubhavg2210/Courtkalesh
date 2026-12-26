@@ -16,7 +16,11 @@ await build({
       export { default as verdictHandler } from './api/judge/verdict.ts';
       export { default as ttsHandler } from './api/judge/tts.ts';
       export { resetProviderCooldowns } from './backend/judge/_providers.ts';
-      export { resetTtsState } from './backend/judge/tts.ts';
+      export { getMockRoast } from './shared/mockJudge.ts';
+      export { getMockVerdict } from './shared/mockJudge.ts';
+      export { buildTurnVoiceSpeech } from './frontend/src/lib/turnSpeech.ts';
+      export { formatJudgeSpeechText } from './frontend/src/lib/speech.ts';
+      export { playMemeAudio, duckMemeAudio, stopMemeAudio } from './frontend/src/lib/memeMap.ts';
     `,
     resolveDir: process.cwd(),
     loader: 'ts',
@@ -27,7 +31,7 @@ await build({
   outfile,
 });
 
-const { roastHandler, verdictHandler, ttsHandler, resetProviderCooldowns, resetTtsState } = await import(
+const { roastHandler, verdictHandler, resetProviderCooldowns, getMockRoast, getMockVerdict, buildTurnVoiceSpeech, formatJudgeSpeechText, playMemeAudio, duckMemeAudio, stopMemeAudio } = await import(
   pathToFileURL(outfile).href
 );
 
@@ -141,6 +145,171 @@ async function test(name, fn) {
 }
 
 try {
+  await test('Mock verdict uses grammatical, case-grounded Hinglish', async () => {
+    const verdict = getMockVerdict({
+      caseText: 'Chips packet kisne khatam kiya?',
+      playerNames: { player1: 'Aman', player2: 'Rohit' },
+      turns: [
+        {
+          roomId: 'room-verdict',
+          player: 'player1',
+          transcript: 'Maine bas 2 minute ke liye chips liye the, packet pehle se khula tha.',
+          submittedAt: '2026-12-25T00:00:00.000Z',
+          judgeRoasts: [],
+          reactionKey: 'weak_excuse',
+        },
+        {
+          roomId: 'room-verdict',
+          player: 'player2',
+          transcript: 'Packet sealed tha. Maine photo bhi li thi.',
+          submittedAt: '2026-12-25T00:01:00.000Z',
+          judgeRoasts: [],
+          reactionKey: 'contradiction',
+        },
+      ],
+    });
+    assert.match(verdict.ruling, /^Adalat ka faisla:/);
+    assert.match(verdict.ruling.toLowerCase(), /chips|packet|bayaan|daleel/);
+    assert.doesNotMatch(verdict.ruling.toLowerCase(), /win karta|crime|2025/);
+    assert.ok(verdict.punishment.length > 0);
+  });
+
+  await test('Hindi speech text pronounces Hinglish court words and preserves player names', async () => {
+    const spoken = formatJudgeSpeechText(
+      'Bina, adalat ka faisla: aap jeet gaye. AC remote aapki zimmedari hai.',
+      'hi-IN',
+      ['Bina'],
+    );
+    assert.match(spoken, /^Bina,/);
+    assert.match(spoken, /अदालत का फैसला/);
+    assert.match(spoken, /आप जीत गए/);
+    assert.match(spoken, /AC/);
+    assert.match(spoken, /ज़िम्मेदारी/);
+  });
+
+  await test('Meme audio ducks under Judge Kalesh speech', async () => {
+    const previousWindow = globalThis.window;
+    const previousAudio = globalThis.Audio;
+    let latestAudio;
+    class FakeAudio {
+      constructor(path) {
+        this.path = path;
+        this.volume = 1;
+        this.currentTime = 0;
+        this.paused = false;
+        latestAudio = this;
+      }
+      addEventListener() {}
+      play() { this.paused = false; return Promise.resolve(); }
+      pause() { this.paused = true; }
+    }
+    globalThis.window = { setTimeout, clearTimeout };
+    globalThis.Audio = FakeAudio;
+    try {
+      playMemeAudio('/memes/test.mp3', 0.8, false);
+      assert.equal(latestAudio.volume, 0.8);
+      duckMemeAudio();
+      assert.ok(Math.abs(latestAudio.volume - 0.096) < 0.001);
+      stopMemeAudio();
+      assert.equal(latestAudio.paused, true);
+    } finally {
+      stopMemeAudio();
+      globalThis.window = previousWindow;
+      globalThis.Audio = previousAudio;
+    }
+  });
+
+  await test('Mock handoff asks a court-style question grounded in the current chips claim', async () => {
+    const request = {
+      caseText: 'Chips packet kisne khatam kiya?',
+      playerNames: { player1: 'Aman', player2: 'Rohit' },
+      speaker: 'player1',
+      transcript: 'Maine bas 2 minute ke liye chips liye the, packet toh pehle se khula tha.',
+      priorTurns: [],
+    };
+    const response = getMockRoast(request, 'roman');
+    const currentRoast = response.roasts.find((roast) => roast.player === 'player1')?.line ?? '';
+    assert.match(currentRoast.toLowerCase(), /2 minute|packet/);
+    assert.match(currentRoast.toLowerCase(), /court|adalat|order|katghare|record|saboot/);
+    assert.match(response.handoffPrompt ?? '', /Rohit/);
+    assert.match(response.handoffPrompt ?? '', /\?/);
+    assert.match((response.handoffPrompt ?? '').toLowerCase(), /chips|packet|minute/);
+    assert.match((response.handoffPrompt ?? '').toLowerCase(), /adalat|katghare|saboot|jirah/);
+  });
+
+  await test('Mock handoff uses prior plate evidence when challenging a denial', async () => {
+    const request = {
+      caseText: 'Sink mein plate kisne chhodi?',
+      playerNames: { player1: 'Aman', player2: 'Rohit' },
+      speaker: 'player1',
+      transcript: 'Maine bartan use hi nahi kiye.',
+      priorTurns: [
+        {
+          roomId: 'room-plate',
+          player: 'player1',
+          transcript: 'Meri plate abhi sink mein rakhi hai.',
+          submittedAt: '2026-12-25T00:00:00.000Z',
+          judgeRoasts: [
+            { player: 'player1', line: 'Aman ka plate point record par hai.' },
+            { player: 'player2', line: 'Rohit abhi apni baari ka wait kar raha hai.' },
+          ],
+          reactionKey: 'weak_excuse',
+        },
+      ],
+    };
+    const response = getMockRoast(request, 'roman');
+    assert.equal(response.reactionKey, 'contradiction');
+    assert.match(response.handoffPrompt ?? '', /Rohit/);
+    assert.match(response.handoffPrompt ?? '', /\?/);
+    assert.match((response.handoffPrompt ?? '').toLowerCase(), /plate|sink/);
+    assert.match((response.handoffPrompt ?? '').toLowerCase(), /pehle|record|bayaan|adalat|katghare|jirah/);
+  });
+
+  await test('Mock follow-up changes with the new claim and keeps the case detail in the question', async () => {
+    const first = getMockRoast({
+      caseText: 'AC ka bill kaun dega?',
+      playerNames: { player1: 'Aman', player2: 'Rohit' },
+      speaker: 'player1',
+      transcript: 'AC 18 degree par chala tha, bill aadha mera nahi.',
+      priorTurns: [],
+    }).handoffPrompt;
+    const second = getMockRoast({
+      caseText: 'AC ka bill kaun dega?',
+      playerNames: { player1: 'Aman', player2: 'Rohit' },
+      speaker: 'player1',
+      transcript: 'Remote mere paas tha, par temperature 24 degree tha.',
+      priorTurns: [],
+    }).handoffPrompt;
+    assert.match(first ?? '', /Rohit/);
+    assert.match(second ?? '', /Rohit/);
+    assert.match(first ?? '', /\?/);
+    assert.match(second ?? '', /\?/);
+    assert.notEqual(first, second);
+    assert.match(`${first} ${second}`.toLowerCase(), /18|24|ac|remote|temperature|bill/);
+  });
+
+  await test('Online clients build the same spoken current-speaker roast and handoff', async () => {
+    const turn = {
+      roomId: 'room-voice',
+      player: 'player1',
+      transcript: 'Maine bas 2 minute ke liye chips liye the.',
+      submittedAt: '2026-12-25T00:00:00.000Z',
+      judgeRoasts: [
+        { player: 'player1', line: 'Court ne note kiya: Aman ka 2 minute wala daawa record par hai.' },
+        { player: 'player2', line: 'Rohit ka private roast alag rahega.' },
+      ],
+      handoffPrompt: 'Rohit, katghare mein batao—chips packet ka saboot kahan hai?',
+      reactionKey: 'weak_excuse',
+    };
+    const names = { player1: 'Aman', player2: 'Rohit' };
+    const p1Speech = buildTurnVoiceSpeech(turn, names, 'roman');
+    const p2Speech = buildTurnVoiceSpeech(turn, names, 'roman');
+    assert.equal(p1Speech, p2Speech);
+    assert.match(p1Speech, /Aman ka 2 minute wala daawa/);
+    assert.match(p1Speech, /Rohit, katghare mein batao/);
+    assert.doesNotMatch(p1Speech, /Rohit ka private roast alag rahega/);
+  });
+
   await test('OPTIONS preflight returns 204', async () => {
     const res = await invoke(roastHandler, 'OPTIONS');
     assert.equal(res.status, 204);
@@ -216,6 +385,79 @@ try {
       assert.doesNotMatch(res.json.judgeLine, /[\u0900-\u097F]/);
       assert.ok(['poor_me', 'weak_excuse', 'contradiction'].includes(res.json.reactionKey));
     } finally {
+      restoreEnv(snap);
+    }
+  });
+
+  await test('Ungrounded live roast is rejected and falls back to a case-grounded reply', async () => {
+    const snap = snapshotEnv();
+    clearProviderEnv();
+    const prevFetch = globalThis.fetch;
+    process.env.GEMINI_API_KEY = 'fake-gemini';
+    process.env.GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+    globalThis.fetch = async () => new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: JSON.stringify({
+        roasts: [
+          { player: 'player1', line: 'Rohan, aap toh bade funny ho!' },
+          { player: 'player2', line: 'Kabir, abhi aap chup hain—court aapka bayaan sunegi.' },
+        ],
+        judgeLine: 'Court ne aapki baat note kar li.',
+        handoffPrompt: 'Kabir, jirah mein batao—Maggi wali baat ka saboot kya hai?',
+        reactionKey: 'weak_excuse',
+      }) }] } }],
+    }), { status: 200 });
+
+    try {
+      const res = await invoke(roastHandler, 'POST', {
+        caseText,
+        playerNames,
+        speaker: 'player1',
+        transcript: 'Main toh so raha tha bhai, maine Maggi dekhi bhi nahi!',
+        priorTurns: [],
+      });
+      assert.equal(res.status, 200);
+      assert.equal(res.headers['X-Judge-Source'], 'fallback');
+      assert.match(res.json.roasts[0].line.toLowerCase(), /maggi|dekhi|so raha/);
+    } finally {
+      globalThis.fetch = prevFetch;
+      restoreEnv(snap);
+    }
+  });
+
+  await test('Generic live handoff is replaced with a case-specific court question', async () => {
+    const snap = snapshotEnv();
+    clearProviderEnv();
+    const prevFetch = globalThis.fetch;
+    process.env.GEMINI_API_KEY = 'fake-gemini';
+    process.env.GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+    globalThis.fetch = async () => new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: JSON.stringify({
+        roasts: [
+          { player: 'player1', line: 'Rohan, Maggi ka zikr karke neend wali safai de rahe ho?' },
+          { player: 'player2', line: 'Kabir, aap abhi chup hain—court aapka bayaan sunegi.' },
+        ],
+        judgeLine: 'Court ne naya bayaan note kiya.',
+        handoffPrompt: 'Kabir, aapki kya raai hai?',
+        reactionKey: 'weak_excuse',
+      }) }] } }],
+    }), { status: 200 });
+
+    try {
+      const res = await invoke(roastHandler, 'POST', {
+        caseText,
+        playerNames,
+        speaker: 'player1',
+        transcript: 'Main toh so raha tha bhai, maine Maggi dekhi bhi nahi!',
+        priorTurns: [],
+      });
+      assert.equal(res.status, 200);
+      assert.equal(res.headers['X-Judge-Source'], 'live');
+      assert.match(res.json.handoffPrompt, /Kabir/);
+      assert.match(res.json.handoffPrompt, /\?/);
+      assert.match(res.json.handoffPrompt.toLowerCase(), /maggi/);
+      assert.match(res.json.handoffPrompt.toLowerCase(), /adalat|katghare|saboot|jirah/);
+    } finally {
+      globalThis.fetch = prevFetch;
       restoreEnv(snap);
     }
   });
@@ -329,6 +571,27 @@ try {
       }
       if (u.includes('openrouter.ai')) {
         visited.push('openrouter');
+        const userPrompt = JSON.parse(body.messages[1].content);
+        const player2Turn = userPrompt.speaker === 'player2';
+        const mockContent = player2Turn
+          ? {
+              roasts: [
+                { player: 'player1', line: 'Rohan, abhi aap chup hain—court aapka bayaan bhi sunegi.' },
+                { player: 'player2', line: 'Kabir, "bahar gaya" bol rahe ho, par gate ka gawah kahan hai?' },
+              ],
+              judgeLine: 'Court ne naya bayaan note kiya.',
+              handoffPrompt: 'Rohan, jirah mein batao—Kabir bahar kab gaya tha?',
+              reactionKey: 'weak_excuse',
+            }
+          : {
+              roasts: [
+                { player: 'player1', line: 'Rohan, Maggi ka zikr karke neend wali safai de rahe ho?' },
+                { player: 'player2', line: 'Kabir, aap abhi chup hain—court aapka bayaan bhi sunna chahti hai.' },
+              ],
+              judgeLine: 'Court mein jhooth ki smell aa rahi hai!',
+              handoffPrompt: 'Kabir, jirah mein batao—Rohan so raha tha toh Maggi kisne dekhi?',
+              reactionKey: 'contradiction',
+            };
         return new Response(
           JSON.stringify({
             choices: [
@@ -336,14 +599,7 @@ try {
                 message: {
                   content:
                     '<think>analyzing Hinglish dispute</think>\n```json\n' +
-                    JSON.stringify({
-                      roasts: [
-                        { player: 'player1', line: 'Rohan, neend mein bhi Maggi yaad rehti hai kya?' },
-                        { player: 'player2', line: 'Kabir, tumhara spoon evidence pakda gaya.' },
-                      ],
-                      judgeLine: 'Court mein jhooth ki smell aa rahi hai!',
-                      reactionKey: 'contradiction',
-                    }) +
+                    JSON.stringify(mockContent) +
                     '\n```',
                 },
               },
@@ -360,14 +616,12 @@ try {
         caseText,
         playerNames,
         speaker: 'player1',
-        transcript: 'Main so raha tha!',
+        transcript: 'Main toh so raha tha bhai, maine Maggi dekhi bhi nahi!',
         priorTurns: [],
       });
       assert.deepEqual(visited, [
-        'groq',
         'gemini-primary',
         'gemini-secondary',
-        'cerebras',
         'openrouter',
       ]);
       assert.equal(res.status, 200);
@@ -376,6 +630,12 @@ try {
       assert.equal(res.json.roasts[0].player, 'player1');
       assert.equal(res.json.roasts[1].player, 'player2');
       assert.ok(typeof res.json.handoffPrompt === 'string' && res.json.handoffPrompt.includes('Kabir'));
+      assert.match(res.json.handoffPrompt, /\?/);
+      assert.match(res.json.handoffPrompt.toLowerCase(), /maggi/);
+      assert.match(res.json.handoffPrompt.toLowerCase(), /adalat|katghare|saboot|jirah/);
+      assert.match(res.json.roasts[0].line.toLowerCase(), /court|adalat|order|katghare|record|saboot/);
+      assert.match(res.json.roasts[0].line.toLowerCase(), /maggi/);
+      assert.match(res.json.roasts[1].line.toLowerCase(), /chup|bayaan/);
 
       visited.length = 0;
       const res2 = await invoke(roastHandler, 'POST', {
@@ -458,10 +718,10 @@ try {
                   {
                     text: JSON.stringify({
                       roasts: [
-                        { player: 'player1', line: 'Rohan excuse weak hai.' },
-                        { player: 'player2', line: 'Kabir tum bhi suspect ho.' },
+                        { player: 'player1', line: 'Rohan, "statement" record par hai—court ne sirf title suna!' },
+                        { player: 'player2', line: 'Kabir, abhi aap chup hain; court aapka bayaan sunegi.' },
                       ],
-                      judgeLine: 'Live judge line.',
+                      judgeLine: 'Court ne statement record kiya.',
                       reactionKey: 'weak_excuse',
                     }),
                   },

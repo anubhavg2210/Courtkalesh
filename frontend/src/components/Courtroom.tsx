@@ -17,12 +17,13 @@ import {
   MessageCircleQuestion,
   Flame,
 } from 'lucide-react';
-import type { PlayerRoast, PlayerSlot, ReactionKey, Room, Turn } from '../../../shared/types';
+import type { JudgeSource, PlayerRoast, PlayerSlot, ReactionKey, Room, Turn } from '../../../shared/types';
 import type { MemeAvailabilityReport } from '../lib/memeMap';
 import type { AppCopy, ScriptMode } from '../lib/copy';
 import { JudgeFallbackSvg } from './landing/LandingArtwork';
 import { MemeOverlay } from './MemeOverlay';
 import { TurnInput } from './TurnInput';
+import { JudgeStatusLight } from './JudgeStatusLight';
 
 const MAX_DEBATE_TURNS = 6;
 
@@ -35,7 +36,7 @@ interface CourtroomProps {
   activeReaction: ReactionKey;
   reactionTriggerId: number;
   activeJudgeLine: string;
-  usedFallbackLast: boolean;
+  judgeSource: JudgeSource | null;
   muted: boolean;
   ttsEnabled: boolean;
   ttsSupported: boolean;
@@ -48,8 +49,8 @@ interface CourtroomProps {
   onToggleMute: () => void;
   onToggleTts: () => void;
   onListeningChange: (listening: boolean) => void;
-  onMemeEnded?: (triggerId: number) => void;
-  onSubmitTurn: (transcript: string) => void;
+  onSpeechReady?: (triggerId: number) => void;
+  onSubmitTurn: (transcript: string, voiceInput: boolean, voiceAlternatives: string[]) => void;
   onRequestVerdict: () => void;
   onReset: () => void;
 }
@@ -98,7 +99,7 @@ export function Courtroom({
   activeReaction,
   reactionTriggerId,
   activeJudgeLine,
-  usedFallbackLast,
+  judgeSource,
   muted,
   ttsEnabled,
   ttsSupported,
@@ -111,13 +112,13 @@ export function Courtroom({
   onToggleMute,
   onToggleTts,
   onListeningChange,
-  onMemeEnded,
+  onSpeechReady,
   onSubmitTurn,
   onRequestVerdict,
   onReset,
 }: CourtroomProps) {
   const [copiedInvite, setCopiedInvite] = useState(false);
-  const [judgeImgFailed, setJudgeImgFailed] = useState(false);
+  const [turnTimerEnabled, setTurnTimerEnabled] = useState(false);
 
   const p1TurnsCount = turns.filter((t) => t.player === 'player1').length;
   const p2TurnsCount = turns.filter((t) => t.player === 'player2').length;
@@ -131,6 +132,27 @@ export function Courtroom({
     canContinueDebate && (sessionMode === 'local' || localSlot === activeSlot);
   const latestTurn = turns.length > 0 ? turns[turns.length - 1] : null;
   const progressStep = canContinueDebate ? turns.length + 1 : turns.length;
+  const progressStages = [
+    { label: copy.court.caseStage, done: true, active: false, ready: true },
+    {
+      label: copy.court.turnStage(room.player1Name),
+      done: p1Done,
+      active: canContinueDebate && activeSlot === 'player1',
+      ready: p1Done,
+    },
+    {
+      label: copy.court.turnStage(room.player2Name),
+      done: p2Done,
+      active: canContinueDebate && activeSlot === 'player2',
+      ready: p2Done,
+    },
+    {
+      label: copy.court.verdictStage,
+      done: false,
+      active: false,
+      ready: canFinalize,
+    },
+  ];
 
   const heat = getKaleshHeatLevel(turns.length, isBuffering, scriptMode);
 
@@ -194,11 +216,7 @@ export function Courtroom({
               <span className="inline-block rounded border border-[#0A080D] bg-[#FFD84D] px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#0A080D]">
                 {copy.court.roundProgress(progressStep)} / {MAX_DEBATE_TURNS}
               </span>
-              {usedFallbackLast && (
-                <span className="inline-block rounded border border-white/15 bg-[#0A080D] px-2 py-0.5 font-mono-label text-[10px] font-bold text-[#AAA2B0]">
-                  {copy.court.fallbackBadge}
-                </span>
-              )}
+              <JudgeStatusLight source={judgeSource} />
               {sessionMode === 'online' && (
                 <>
                   <button
@@ -279,62 +297,62 @@ export function Courtroom({
           </div>
         </div>
 
-        {/* Turn Stepper + Live Kalesh Heat Meter */}
-        <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-center pt-1 border-t border-white/10">
-          <div className="grid grid-cols-3 gap-2">
-            <div className="space-y-1">
-              <div
-                className={`h-2 rounded-sm border border-[#0A080D] ${
-                  p1Done ? 'bg-[#FF3F91]' : 'bg-[#FF3F91]/45 animate-pulse'
-                }`}
-              />
-              <p className="font-mono-label text-[9px] uppercase tracking-wider text-[#AAA2B0]">
-                01. {room.player1Name}
-              </p>
-            </div>
-            <div className="space-y-1">
-              <div
-                className={`h-2 rounded-sm border border-[#0A080D] ${
-                  p2Done
-                    ? 'bg-[#22E6FF]'
-                    : p1Done
-                      ? 'bg-[#22E6FF]/45 animate-pulse'
-                      : 'bg-[#0A080D]'
-                }`}
-              />
-              <p className="font-mono-label text-[9px] uppercase tracking-wider text-[#AAA2B0]">
-                02. {room.player2Name}
-              </p>
-            </div>
-            <div className="space-y-1">
-              <div
-                className={`h-2 rounded-sm border border-[#0A080D] ${
-                  canFinalize ? 'bg-[#FFD84D] animate-pulse' : 'bg-[#0A080D]'
-                }`}
-              />
-              <p className="font-mono-label text-[9px] uppercase tracking-wider text-[#AAA2B0]">
-                03. VERDICT
-              </p>
-            </div>
-          </div>
-
-          {/* Kalesh Heat Gauge */}
-          <div className="flex items-center gap-2 rounded-md border border-white/10 bg-[#0A080D] px-2.5 py-1.5">
-            <Flame className="w-3.5 h-3.5 text-[#FF3F91] shrink-0" />
-            <span className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#AAA2B0]">
-              KALESH:
-            </span>
-            <div className="w-20 h-2 rounded-full bg-[#1C1721] overflow-hidden border border-white/10">
-              <div
-                className="h-full bg-gradient-to-r from-[#FFD84D] to-[#FF3F91] transition-all duration-500"
-                style={{ width: `${heat.pct}%` }}
-              />
-            </div>
-            <span className="font-mono-label text-[10px] font-bold uppercase text-[#FFD84D]">
-              {heat.label}
-            </span>
-          </div>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            aria-pressed={turnTimerEnabled}
+            onClick={() => setTurnTimerEnabled((enabled) => !enabled)}
+            className={`rounded-lg border border-[#0b0410] px-2 py-1 text-[10px] font-extrabold cursor-pointer ${
+              turnTimerEnabled
+                ? 'bg-[#ffd21f] text-[#120718]'
+                : 'bg-[#120718] text-[#c7b3d6]'
+            }`}
+          >
+            {copy.court.turnTimerLabel}: {turnTimerEnabled ? copy.court.turnTimerOn : copy.court.turnTimerOff}
+          </button>
         </div>
+
+        {/* Named progress stages keep the active turn and final step clear. */}
+        <ol
+          aria-label={copy.court.progressLabel}
+          className="grid grid-cols-4 gap-1.5"
+        >
+          {progressStages.map((stage, index) => (
+            <li
+              key={`${index}-${stage.label}`}
+              aria-current={stage.active ? 'step' : undefined}
+              className="min-w-0 space-y-1"
+            >
+              <div
+                className={`h-2 rounded-full border border-[#0b0410] ${
+                  stage.active
+                    ? index === 1
+                      ? 'bg-[#ff2e88] animate-pulse'
+                      : index === 2
+                        ? 'bg-[#22e6ff] animate-pulse'
+                        : 'bg-[#ffd21f] animate-pulse'
+                    : stage.done
+                      ? index === 1
+                        ? 'bg-[#ff2e88]'
+                        : index === 2
+                          ? 'bg-[#22e6ff]'
+                          : 'bg-[#ffd21f]'
+                      : stage.ready
+                        ? 'bg-[#ffd21f]/70'
+                        : 'bg-[#120718]'
+                }`}
+              />
+              <span
+                className={`block truncate text-[9px] sm:text-[10px] font-bold ${
+                  stage.active || stage.ready ? 'text-[#fff6e5]' : 'text-[#987fa9]'
+                }`}
+                title={stage.label}
+              >
+                {stage.label}
+              </span>
+            </li>
+          ))}
+        </ol>
       </div>
 
       {/* Courtroom Trial Stage: Left Litigant / Center Judge Bench / Right Litigant */}
@@ -436,10 +454,10 @@ export function Courtroom({
             scriptMode={scriptMode}
             copy={copy}
             assetReport={assetReport}
-            playGavel={activeReaction === 'court_open'}
+            isJudgeSpeaking={isJudgeSpeaking}
             judgeLine={activeJudgeLine}
             compact
-            onClipEnded={onMemeEnded}
+            onSpeechReady={onSpeechReady}
           />
         </div>
 
@@ -544,6 +562,7 @@ export function Courtroom({
             playerSlot={activeSlot}
             playerName={activeName}
             turnNumber={turns.length + 1}
+            timedMode={turnTimerEnabled}
             isSubmitting={isBuffering}
             scriptMode={scriptMode}
             copy={copy}

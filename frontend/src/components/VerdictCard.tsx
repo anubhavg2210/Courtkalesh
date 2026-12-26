@@ -12,11 +12,12 @@ import {
   VolumeX,
   Lock,
 } from 'lucide-react';
-import type { PlayerSlot, ReactionKey, Room, Verdict } from '../../../shared/types';
+import type { JudgeSource, PlayerSlot, ReactionKey, Room, Verdict } from '../../../shared/types';
 import type { MemeAvailabilityReport } from '../lib/memeMap';
 import type { AppCopy, ScriptMode } from '../lib/copy';
 import { RoommateAvatarArt } from './landing/LandingArtwork';
 import { MemeOverlay } from './MemeOverlay';
+import { JudgeStatusLight } from './JudgeStatusLight';
 
 interface VerdictCardProps {
   room: Room;
@@ -25,11 +26,12 @@ interface VerdictCardProps {
   scriptMode: ScriptMode;
   copy: AppCopy;
   assetReport: MemeAvailabilityReport | null;
-  usedFallbackLast: boolean;
+  judgeSource: JudgeSource | null;
   canReplay?: boolean;
   sessionMode?: 'local' | 'online';
   localSlot?: PlayerSlot | null;
-  onMemeEnded?: (triggerId: number) => void;
+  isJudgeSpeaking?: boolean;
+  onSpeechReady?: (triggerId: number) => void;
   onToggleMute: () => void;
   onReplaySameCase: () => void;
   onNewCase: () => void;
@@ -42,11 +44,12 @@ export function VerdictCard({
   scriptMode,
   copy,
   assetReport,
-  usedFallbackLast,
+  judgeSource,
   canReplay = true,
   sessionMode = 'local',
   localSlot = null,
-  onMemeEnded,
+  isJudgeSpeaking = false,
+  onSpeechReady,
   onToggleMute,
   onReplaySameCase,
   onNewCase,
@@ -127,11 +130,7 @@ export function VerdictCard({
               <Gavel className="w-3.5 h-3.5" />
               {copy.verdict.badge}
             </span>
-            {usedFallbackLast && (
-              <span className="inline-block rounded border border-[#0A080D]/30 bg-[#FAF4E8] px-2 py-0.5 font-mono-label text-[10px] font-bold text-[#5A4E63]">
-                {copy.court.fallbackBadge}
-              </span>
-            )}
+            <JudgeStatusLight source={judgeSource} />
           </div>
 
           <button
@@ -214,8 +213,8 @@ export function VerdictCard({
             scriptMode={scriptMode}
             copy={copy}
             assetReport={assetReport}
-            playGavel={triggerId === 1}
-            onClipEnded={onMemeEnded}
+            isJudgeSpeaking={isJudgeSpeaking}
+            onSpeechReady={onSpeechReady}
           />
         </div>
 

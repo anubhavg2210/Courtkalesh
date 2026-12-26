@@ -9,6 +9,7 @@ export type ReactionKey =
 
 export type PlayerSlot = 'player1' | 'player2';
 export type RoomStatus = 'setup' | 'p1_turn' | 'p2_turn' | 'verdict';
+export type JudgeSource = 'live' | 'fallback';
 
 export interface Room {
   id: string;
@@ -36,6 +37,7 @@ export interface Turn {
   reactionKey: ReactionKey;
   judgeLine?: string;
   handoffPrompt?: string;
+  judgeSource?: JudgeSource;
 }
 
 export interface Verdict {
@@ -46,6 +48,7 @@ export interface Verdict {
   roasts: PlayerRoast[]; // final roast for both players
   reactionKey: 'verdict_win' | 'verdict_lose';
   createdAt: string;
+  judgeSource?: JudgeSource;
 }
 
 export interface RoastRequest {
@@ -53,6 +56,8 @@ export interface RoastRequest {
   playerNames: { player1: string; player2: string };
   speaker: PlayerSlot;
   transcript: string;
+  voiceInput?: boolean;
+  voiceAlternatives?: string[];
   priorTurns: Turn[];
 }
 
@@ -61,6 +66,7 @@ export interface RoastResponse {
   judgeLine: string;
   handoffPrompt?: string;
   reactionKey: ReactionKey;
+  normalizedTranscript?: string;
 }
 
 export interface VerdictRequest {
