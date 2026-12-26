@@ -150,16 +150,49 @@ export function startHindiRecognition(
   };
 }
 
-function pickBestIndianVoice(): SpeechSynthesisVoice | null {
-  if (!isSpeechSynthesisSupported()) return null;
-  const voices = window.speechSynthesis.getVoices();
-  if (!voices.length) return null;
+const TTS_ENDPOINT = '/api/judge/tts';
+const TTS_FETCH_TIMEOUT_MS = 9000;
+const NEURAL_COOLDOWN_MS = 15_000;
+const MAX_CLIENT_AUDIO_CACHE = 32;
+
+const MALE_VOICE_HINT_RE =
+  /\b(madhur|prabhat|ravi|hemant|rishi|arjun|kiran|kabir|rohan|vikram|manoj|george|ryan|daniel|david|mark|guy|andrew|male|man)\b/i;
+const FEMALE_VOICE_HINT_RE =
+  /\b(swara|heera|kalpana|neerja|aditi|raveena|lekha|priya|kanya|isha|divya|shruti|veena|sangeeta|female|woman|zira|hazel|samantha|victoria|karen|tessa|aria|jenny|sonia)\b/i;
+
+const HINGLISH_PHONETIC_MAP: Array<[RegExp, string]> = [
+  [/\bkalesh\b/gi, 'kalaysh'],
+  [/\braai\b/gi, 'raaye'],
+  [/\bfaisla\b/gi, 'faislaa'],
+  [/\bsaza\b/gi, 'sazaa'],
+  [/\bgharelu\b/gi, 'gharaylu'],
+  [/\bshuru\b/gi, 'shuroo'],
+  [/\bkyun\b/gi, 'kyoon'],
+  [/\bispe\b/gi, 'is pay'],
+  [/\btumpe\b/gi, 'tum pay'],
+  [/\busspe\b/gi, 'us pay'],
+  [/\buspe\b/gi, 'us pay'],
+  [/\bpe\b/gi, 'pay'],
+  [/\bmaggi\b/gi, 'maigee'],
+  [/\bkhaai\b/gi, 'khaayee'],
+  [/\bkhayi\b/gi, 'khaayee'],
+];
+
+const neuralAudioUrlCache = new Map<string, string>();
+const inFlightTtsRequests = new Map<string, Promise<string | null>>();
+
+let speechGeneration = 0;
+let neuralCooldownUntil = 0;
+let activeJudgeAudio: HTMLAudioElement | null = null;
+let activeUtterance: SpeechSynthesisUtterance | null = null;
+let activeFinishCallback: (() => void) | null = null;
+let cachedVoices: SpeechSynthesisVoice[] = [];
+let voicesListenerAttached = false;
+
+export function isJudgeVoiceSupported(): boolean {
   return (
-    voices.find((v) => v.lang.toLowerCase() === 'hi-in') ??
-    voices.find((v) => v.lang.toLowerCase() === 'en-in') ??
-    voices.find((v) => v.lang.toLowerCase().startsWith('hi')) ??
-    voices.find((v) => /india|hindi/i.test(v.name)) ??
-    null
+    typeof window !== 'undefined' &&
+    (typeof Audio !== 'undefined' || 'speechSynthesis' in window)
   );
 }
 
@@ -393,25 +426,128 @@ export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): 
       utterance.voice = voice;
       utterance.lang = voice.lang;
     } else {
-      utterance.lang = 'hi-IN';
+      utterance.lang = 'en-IN';
     }
-    utterance.rate = rate;
-    utterance.pitch = 1.0;
 
-    let finished = false;
-    const finish = () => {
-      if (finished) return;
-      finished = true;
-      onEnd?.();
+    utterance.rate = Math.min(Math.max(rate, 0.85), 1.08);
+    utterance.pitch = 0.88;
+    utterance.volume = 1;
+
+    activeUtterance = utterance;
+
+    utterance.onstart = () => {
+      if (expectedGen === speechGeneration) {
+        onStart?.();
+      }
+    };
+    utterance.onend = () => {
+      if (activeUtterance === utterance) activeUtterance = null;
+      finish();
+    };
+    utterance.onerror = () => {
+      if (activeUtterance === utterance) activeUtterance = null;
+      finish();
     };
 
-    utterance.onstart = () => onStart?.();
-    utterance.onend = finish;
-    utterance.onerror = finish;
     window.speechSynthesis.speak(utterance);
   } catch {
-    onEnd?.();
+    activeUtterance = null;
+    finish();
   }
+}
+
+export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): void {
+  const { enabled = true, muted = false, rate = 0.97, onStart, onEnd } = options;
+  const clean = text.trim();
+  if (!enabled || muted || !clean || !isJudgeVoiceSupported()) {
+    onEnd?.();
+    return;
+  }
+
+  stopJudgeVoice();
+  const myGen = ++speechGeneration;
+
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    if (activeFinishCallback === finish) {
+      activeFinishCallback = null;
+    }
+    onEnd?.();
+  };
+  activeFinishCallback = finish;
+
+  void (async () => {
+    const neuralUrl = await fetchNeuralJudgeAudioUrl(clean);
+    if (myGen !== speechGeneration) {
+      finish();
+      return;
+    }
+
+    if (neuralUrl && typeof Audio !== 'undefined') {
+      try {
+        const audio = new Audio(neuralUrl);
+        audio.preload = 'auto';
+        audio.volume = 1;
+        activeJudgeAudio = audio;
+
+        let settled = false;
+        const cleanupAudio = () => {
+          if (settled) return;
+          settled = true;
+          if (activeJudgeAudio === audio) {
+            activeJudgeAudio = null;
+          }
+          finish();
+        };
+
+        audio.onended = cleanupAudio;
+        audio.onerror = () => {
+          if (settled) return;
+          settled = true;
+          if (activeJudgeAudio === audio) {
+            activeJudgeAudio = null;
+          }
+          speakWithMaleBrowserFallback(clean, myGen, rate, onStart, finish);
+        };
+        audio.onplay = () => {
+          if (!settled && myGen === speechGeneration) {
+            onStart?.();
+          }
+        };
+
+        await audio.play();
+        if (myGen !== speechGeneration) {
+          settled = true;
+          try {
+            audio.pause();
+          } catch {
+            // Ignore pause error
+          }
+          if (activeJudgeAudio === audio) {
+            activeJudgeAudio = null;
+          }
+          finish();
+        }
+        return;
+      } catch {
+        if (activeJudgeAudio) {
+          try {
+            activeJudgeAudio.onended = null;
+            activeJudgeAudio.onerror = null;
+            activeJudgeAudio.onplay = null;
+            activeJudgeAudio.pause();
+          } catch {
+            // Ignore pause error
+          }
+          activeJudgeAudio = null;
+        }
+      }
+    }
+
+    speakWithMaleBrowserFallback(clean, myGen, rate, onStart, finish);
+  })();
 }
 
 /**
@@ -422,11 +558,35 @@ export function speakAccessibilityFallback(text: string, enabled: boolean): void
 }
 
 export function stopJudgeVoice(): void {
-  if (!isSpeechSynthesisSupported()) return;
-  try {
-    window.speechSynthesis.cancel();
-  } catch {
-    // Graceful no-op
+  speechGeneration += 1;
+
+  if (activeJudgeAudio) {
+    try {
+      activeJudgeAudio.onended = null;
+      activeJudgeAudio.onerror = null;
+      activeJudgeAudio.onplay = null;
+      activeJudgeAudio.pause();
+      activeJudgeAudio.currentTime = 0;
+    } catch {
+      // Graceful no-op
+    }
+    activeJudgeAudio = null;
+  }
+
+  activeUtterance = null;
+
+  if (isSpeechSynthesisSupported()) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Graceful no-op
+    }
+  }
+
+  if (activeFinishCallback) {
+    const cb = activeFinishCallback;
+    activeFinishCallback = null;
+    cb();
   }
 }
 

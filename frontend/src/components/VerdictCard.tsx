@@ -15,6 +15,7 @@ import {
 import type { JudgeSource, PlayerSlot, ReactionKey, Room, Verdict } from '../../../shared/types';
 import type { MemeAvailabilityReport } from '../lib/memeMap';
 import type { AppCopy, ScriptMode } from '../lib/copy';
+import { RoommateAvatarArt } from './landing/LandingArtwork';
 import { MemeOverlay } from './MemeOverlay';
 import { JudgeStatusLight } from './JudgeStatusLight';
 
@@ -70,7 +71,11 @@ export function VerdictCard({
     `🏆 ${copy.verdict.winnerLabel}: ${winnerName}`,
     `🔨 ${copy.verdict.punishmentTitle} (${loserName}): ${verdict.punishment}`,
     ...(sessionMode === 'online' && localSlot
-      ? [`• ${localSlot === 'player1' ? room.player1Name : room.player2Name}: ${localSlot === 'player1' ? p1Roast : p2Roast}`]
+      ? [
+          `• ${localSlot === 'player1' ? room.player1Name : room.player2Name}: ${
+            localSlot === 'player1' ? p1Roast : p2Roast
+          }`,
+        ]
       : [`• ${room.player1Name}: ${p1Roast}`, `• ${room.player2Name}: ${p2Roast}`]),
   ].join('\n');
 
@@ -102,13 +107,26 @@ export function VerdictCard({
   };
 
   return (
-    <section className="w-full max-w-2xl mx-auto space-y-4">
-      {/* Main Verdict Poster */}
-      <div className="rounded-3xl border-[3px] border-[#0b0410] bg-gradient-to-b from-[#2f113c] via-[#1e0d28] to-[#16081e] p-4 sm:p-6 shadow-[7px_7px_0_#0b0410] space-y-5">
-        {/* Header Bar */}
-        <div className="flex items-center justify-between gap-2">
+    <section className="w-full max-w-3xl mx-auto space-y-5 py-2">
+      {/* Main Stamped Court Judgment Paper matching Landing Page Section 6 */}
+      <div className="relative paper-card border-[3px] border-[#0A080D] p-5 sm:p-7 shadow-[8px_8px_0_#FF3F91] space-y-5">
+        {/* Masking tape strip */}
+        <span
+          aria-hidden="true"
+          className="absolute -top-3 left-10 w-20 h-4 bg-[#E3D1AE] border border-[#0A080D]/25 -rotate-2"
+        />
+
+        {/* Animated Red WINNER Rubber Stamp */}
+        <div className="anim-stamp-slam hidden sm:block absolute top-5 right-5 z-10 border-[3px] border-[#C82333] bg-[#F3E8D2]/95 px-3 py-1 shadow-[2px_2px_0_rgba(182,29,46,0.3)] pointer-events-none">
+          <span className="font-editorial text-lg sm:text-xl font-black uppercase tracking-widest text-[#B61D2E]">
+            {copy.verdict.winnerLabel}
+          </span>
+        </div>
+
+        {/* Top Header Bar */}
+        <div className="flex items-center justify-between gap-2 sm:pr-28">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0b0410] bg-[#ffd21f] px-3 py-1 text-xs font-extrabold uppercase text-[#120718] -rotate-2 shadow-[2px_2px_0_#0b0410]">
+            <span className="inline-flex items-center gap-1.5 rounded border-2 border-[#0A080D] bg-[#FFD84D] px-2.5 py-1 font-mono-label text-[11px] font-bold uppercase text-[#0A080D] -rotate-1 shadow-[2px_2px_0_#0A080D]">
               <Gavel className="w-3.5 h-3.5" />
               {copy.verdict.badge}
             </span>
@@ -118,30 +136,54 @@ export function VerdictCard({
           <button
             type="button"
             onClick={onToggleMute}
-            className={`min-h-[38px] min-w-[38px] rounded-xl border-2 border-[#0b0410] px-2.5 flex items-center justify-center gap-1 text-xs font-extrabold cursor-pointer shadow-[2px_2px_0_#0b0410] ${
-              muted ? 'bg-[#3a1d4c] text-[#d4c2e2]' : 'bg-[#ffd21f] text-[#120718]'
+            title={muted ? copy.court.unmuteAudio : copy.court.muteAudio}
+            className={`min-h-[36px] min-w-[36px] rounded-md border-2 border-[#0A080D] px-2.5 flex items-center justify-center gap-1 text-xs font-bold cursor-pointer shadow-[2px_2px_0_#0A080D] ${
+              muted ? 'bg-[#141119] text-[#AAA2B0]' : 'bg-[#FFD84D] text-[#0A080D]'
             }`}
           >
             {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
         </div>
 
-        {/* Winner Spotlight */}
-        <div className="text-center rounded-2xl border-[3px] border-[#ffd21f] bg-[#120718] p-4 shadow-[4px_4px_0_#0b0410]">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl border-[3px] border-[#0b0410] bg-[#ffd21f] text-[#120718] mb-2 shadow-[3px_3px_0_#0b0410]">
-            <Trophy className="w-7 h-7" />
+        {/* Document Heading */}
+        <div className="border-b-2 border-[#0A080D]/20 pb-3 sm:pr-24">
+          <div className="flex items-start justify-between gap-2">
+            <h2 className="font-editorial font-extrabold text-2xl sm:text-3xl uppercase tracking-tight text-[#16111C]">
+              {scriptMode === 'devanagari' ? 'अदालत का अंतिम निर्णय।' : 'THE COURT HAS DECIDED.'}
+            </h2>
+            <span className="sm:hidden shrink-0 border-2 border-[#C82333] bg-[#F3E8D2] px-2 py-0.5 font-editorial text-xs font-black uppercase tracking-wider text-[#B61D2E] -rotate-6">
+              {copy.verdict.winnerLabel}
+            </span>
           </div>
-          <p className="text-xs font-extrabold uppercase tracking-widest text-[#ffd21f]">
-            {copy.verdict.winnerLabel}
+          <p className="font-mono-label text-xs font-bold uppercase tracking-wider text-[#5A4E63] mt-1">
+            CASE: {room.caseText}
           </p>
-          <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#fff6e5] mt-1">
-            {winnerName}
-          </h2>
-          <p className="text-xs font-semibold text-[#c7b3d6] mt-1.5">{room.caseText}</p>
         </div>
 
-        {/* Winner / Loser Real Meme Reaction Switch */}
-        <div className="space-y-2">
+        {/* Winner Spotlight Row */}
+        <div className="grid grid-cols-[1fr_auto] gap-4 items-center rounded-lg border-2 border-[#0A080D] bg-[#FAF4E8] p-4 shadow-[4px_4px_0_#0A080D]">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <RoommateAvatarArt />
+            <div className="min-w-0">
+              <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#5A4E63]">
+                VERDICT ISSUED TO // {copy.verdict.winnerLabel}
+              </p>
+              <h3 className="font-editorial font-extrabold text-2xl sm:text-4xl uppercase leading-tight text-[#16111C] truncate">
+                {winnerName}
+              </h3>
+            </div>
+          </div>
+
+          <div className="rounded-md border-2 border-[#0A080D] bg-[#FFD84D] px-3 py-2 text-center shadow-[3px_3px_0_#FF3F91] shrink-0">
+            <Trophy className="w-6 h-6 text-[#0A080D] mx-auto" />
+            <p className="font-mono-label text-[9px] font-extrabold uppercase tracking-wider text-[#0A080D] mt-0.5">
+              CASE WON
+            </p>
+          </div>
+        </div>
+
+        {/* Dark Broadcast Reaction Box embedded on the Paper */}
+        <div className="rounded-xl border-2 border-[#0A080D] bg-[#0A080D] p-3 space-y-2.5 shadow-[4px_4px_0_#0A080D]">
           <div className="grid grid-cols-2 gap-2">
             {(['verdict_win', 'verdict_lose'] as const).map((key: ReactionKey) => {
               const active = selectedMeme === key;
@@ -150,12 +192,12 @@ export function VerdictCard({
                   key={key}
                   type="button"
                   onClick={() => switchReaction(key as 'verdict_win' | 'verdict_lose')}
-                  className={`min-h-[38px] rounded-xl border-2 border-[#0b0410] text-xs font-extrabold cursor-pointer shadow-[2px_2px_0_#0b0410] active:translate-y-0.5 active:shadow-none ${
+                  className={`min-h-[38px] rounded-md border-2 border-[#0A080D] font-mono-label text-xs font-bold uppercase tracking-wider cursor-pointer transition ${
                     active
                       ? key === 'verdict_win'
-                        ? 'bg-[#22e6ff] text-[#120718]'
-                        : 'bg-[#ff2e88] text-[#120718]'
-                      : 'bg-[#2c143a] text-[#e5d6ee]'
+                        ? 'bg-[#22E6FF] text-[#0A080D] shadow-[2px_2px_0_#FFD84D]'
+                        : 'bg-[#FF3F91] text-[#0A080D] shadow-[2px_2px_0_#FFD84D]'
+                      : 'bg-[#1C1721] text-[#AAA2B0] hover:text-[#F8F5F0]'
                   }`}
                 >
                   {key === 'verdict_win' ? copy.verdict.winnerLabel : copy.verdict.loserLabel}
@@ -176,24 +218,32 @@ export function VerdictCard({
           />
         </div>
 
-        {/* Ruling & Punishment */}
+        {/* Court Order (Ruling) & Penalty Warrant (Gharelu Saza) */}
         <div className="space-y-3">
-          <div className="rounded-2xl border-2 border-[#0b0410] bg-[#2a1238] p-3.5 shadow-[3px_3px_0_#0b0410]">
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#22e6ff] mb-1">
+          <div className="rounded-lg border-2 border-[#0A080D] bg-[#FAF4E8] p-4 shadow-[3px_3px_0_#0A080D]">
+            <p className="font-mono-label text-[10px] font-extrabold uppercase tracking-wider text-[#5A4E63] mb-1">
               {copy.verdict.rulingTitle}
             </p>
-            <p className="text-sm sm:text-base font-bold text-[#fff6e5] leading-relaxed">
-              {verdict.ruling}
-            </p>
+            <div className="flex items-end justify-between gap-3">
+              <p className="text-sm sm:text-base font-bold text-[#16111C] leading-relaxed">
+                {verdict.ruling}
+              </p>
+              <span
+                aria-hidden="true"
+                className="hidden sm:inline-block font-editorial italic font-bold text-sm text-[#16111C]/70 shrink-0"
+              >
+                — Judge Kalesh
+              </span>
+            </div>
           </div>
 
-          <div className="rounded-2xl border-[3px] border-[#0b0410] bg-[#ffd21f] p-3.5 text-[#120718] shadow-[4px_4px_0_#0b0410]">
-            <div className="flex items-center justify-between gap-2 mb-1">
-              <p className="text-[11px] font-extrabold uppercase tracking-wider">
-                {copy.verdict.punishmentTitle}
+          <div className="rounded-lg border-[3px] border-[#0A080D] bg-[#FFD84D] p-4 text-[#0A080D] shadow-[4px_4px_0_#0A080D]">
+            <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+              <p className="font-mono-label text-[11px] font-extrabold uppercase tracking-wider">
+                SENTENCE // {copy.verdict.punishmentTitle}
               </p>
-              <span className="rounded-md bg-[#120718] px-2 py-0.5 text-[10px] font-extrabold text-[#ffd21f]">
-                {loserName}
+              <span className="rounded border-2 border-[#C82333] bg-[#F3E8D2] px-2 py-0.5 font-mono-label text-[10px] font-black uppercase text-[#B61D2E]">
+                GUILTY: {loserName}
               </span>
             </div>
             <p className="text-sm sm:text-base font-extrabold leading-snug">
@@ -202,11 +252,11 @@ export function VerdictCard({
           </div>
         </div>
 
-        {/* Private Roast on Online 2-phone mode; Final Roast summary in Pass & Play */}
-        <div className="space-y-2">
+        {/* Final Double Roast / Online Private Roast */}
+        <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#ffd21f]">
-              <Sparkles className="w-4 h-4" />
+            <div className="flex items-center gap-1.5 font-mono-label text-xs font-extrabold uppercase tracking-wide text-[#16111C]">
+              <Sparkles className="w-4 h-4 text-[#B61D2E]" />
               <span>
                 {sessionMode === 'online' && localSlot
                   ? copy.court.privateRoastTitle(
@@ -216,42 +266,45 @@ export function VerdictCard({
               </span>
             </div>
             {sessionMode === 'online' && localSlot && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#d4c2e2]">
-                <Lock className="w-3 h-3 text-[#ffd21f]" />
+              <span className="inline-flex items-center gap-1 font-mono-label text-[10px] font-bold text-[#5A4E63]">
+                <Lock className="w-3 h-3 text-[#B61D2E]" />
                 {copy.court.privateRoastBadge}
               </span>
             )}
           </div>
+
           {sessionMode === 'online' && localSlot ? (
             <div
-              className={`rounded-2xl border-2 p-3 ${
-                localSlot === 'player1'
-                  ? 'border-[#ff2e88] bg-[#2a1030]'
-                  : 'border-[#22e6ff] bg-[#102436]'
+              className={`rounded-lg border-2 bg-[#141119] p-3.5 shadow-[4px_4px_0_#0A080D] ${
+                localSlot === 'player1' ? 'border-[#FF3F91]' : 'border-[#22E6FF]'
               }`}
             >
               <p
-                className={`text-xs font-extrabold mb-1 ${
-                  localSlot === 'player1' ? 'text-[#ff70ae]' : 'text-[#5ceeff]'
+                className={`font-mono-label text-xs font-bold uppercase mb-1 ${
+                  localSlot === 'player1' ? 'text-[#FF3F91]' : 'text-[#22E6FF]'
                 }`}
               >
                 {localSlot === 'player1' ? room.player1Name : room.player2Name}
               </p>
-              <p className="text-xs sm:text-sm font-semibold text-[#fff6e5] leading-relaxed">
+              <p className="text-xs sm:text-sm font-semibold text-[#F8F5F0] leading-relaxed">
                 {localSlot === 'player1' ? p1Roast : p2Roast}
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="rounded-2xl border-2 border-[#ff2e88] bg-[#2a1030] p-3">
-                <p className="text-xs font-extrabold text-[#ff70ae] mb-1">{room.player1Name}</p>
-                <p className="text-xs sm:text-sm font-semibold text-[#fff6e5] leading-relaxed">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="rounded-lg border-2 border-[#FF3F91] bg-[#141119] p-3.5 shadow-[4px_4px_0_#0A080D]">
+                <p className="font-mono-label text-xs font-bold uppercase text-[#FF3F91] mb-1">
+                  {room.player1Name}
+                </p>
+                <p className="text-xs sm:text-sm font-semibold text-[#F8F5F0] leading-relaxed">
                   {p1Roast}
                 </p>
               </div>
-              <div className="rounded-2xl border-2 border-[#22e6ff] bg-[#102436] p-3">
-                <p className="text-xs font-extrabold text-[#5ceeff] mb-1">{room.player2Name}</p>
-                <p className="text-xs sm:text-sm font-semibold text-[#fff6e5] leading-relaxed">
+              <div className="rounded-lg border-2 border-[#22E6FF] bg-[#141119] p-3.5 shadow-[4px_4px_0_#0A080D]">
+                <p className="font-mono-label text-xs font-bold uppercase text-[#22E6FF] mb-1">
+                  {room.player2Name}
+                </p>
+                <p className="text-xs sm:text-sm font-semibold text-[#F8F5F0] leading-relaxed">
                   {p2Roast}
                 </p>
               </div>
@@ -259,12 +312,12 @@ export function VerdictCard({
           )}
         </div>
 
-        {/* Share + Replay Actions */}
-        <div className="space-y-2.5 pt-1">
+        {/* Share + Replay Controls */}
+        <div className="space-y-2.5 pt-2 border-t-2 border-[#0A080D]/15">
           <button
             type="button"
             onClick={() => void handleShare()}
-            className="w-full min-h-[52px] rounded-2xl border-[3px] border-[#0b0410] bg-gradient-to-r from-[#22e6ff] to-[#6fffb0] px-5 py-3 text-base font-display font-extrabold text-[#120718] flex items-center justify-center gap-2 shadow-[4px_4px_0_#0b0410] hover:brightness-105 active:translate-y-0.5 active:shadow-none transition cursor-pointer"
+            className="w-full min-h-[52px] rounded-md border-2 border-[#0A080D] bg-[#22E6FF] px-5 py-3 text-base font-editorial font-extrabold uppercase tracking-wide text-[#0A080D] flex items-center justify-center gap-2 shadow-[4px_4px_0_#0A080D] hover:-translate-y-0.5 hover:shadow-[6px_6px_0_#0A080D] active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
           >
             {copied ? (
               <>
@@ -289,7 +342,7 @@ export function VerdictCard({
               <button
                 type="button"
                 onClick={onReplaySameCase}
-                className="min-h-[48px] rounded-2xl border-2 border-[#0b0410] bg-[#ff2e88] px-4 py-2.5 text-sm font-display font-extrabold text-[#120718] flex items-center justify-center gap-2 shadow-[3px_3px_0_#0b0410] hover:brightness-105 active:translate-y-0.5 active:shadow-none transition cursor-pointer"
+                className="min-h-[48px] rounded-md border-2 border-[#0A080D] bg-[#FF3F91] px-4 py-2.5 text-sm font-editorial font-extrabold uppercase tracking-wide text-[#0A080D] flex items-center justify-center gap-2 shadow-[4px_4px_0_#0A080D] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>{copy.verdict.replaySame}</span>
@@ -298,16 +351,16 @@ export function VerdictCard({
             <button
               type="button"
               onClick={onNewCase}
-              className="min-h-[48px] rounded-2xl border-2 border-[#0b0410] bg-[#2c143a] px-4 py-2.5 text-sm font-display font-extrabold text-[#fff6e5] flex items-center justify-center gap-2 shadow-[3px_3px_0_#0b0410] hover:bg-[#3c1c4e] active:translate-y-0.5 active:shadow-none transition cursor-pointer"
+              className="min-h-[48px] rounded-md border-2 border-[#0A080D] bg-[#141119] px-4 py-2.5 text-sm font-editorial font-extrabold uppercase tracking-wide text-[#F8F5F0] flex items-center justify-center gap-2 shadow-[4px_4px_0_#0A080D] hover:bg-[#1C1721] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
             >
-              <PlusCircle className="w-4 h-4" />
+              <PlusCircle className="w-4 h-4 text-[#FFD84D]" />
               <span>{copy.verdict.newCase}</span>
             </button>
           </div>
         </div>
       </div>
 
-      <p className="text-center text-xs font-extrabold uppercase tracking-widest text-[#b9a2ca]">
+      <p className="text-center font-mono-label text-xs font-bold uppercase tracking-widest text-[#AAA2B0]">
         {copy.verdict.courtClosed}
       </p>
     </section>

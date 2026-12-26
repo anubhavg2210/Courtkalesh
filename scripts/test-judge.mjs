@@ -14,6 +14,7 @@ await build({
     contents: `
       export { default as roastHandler } from './api/judge/roast.ts';
       export { default as verdictHandler } from './api/judge/verdict.ts';
+      export { default as ttsHandler } from './api/judge/tts.ts';
       export { resetProviderCooldowns } from './backend/judge/_providers.ts';
       export { getMockRoast } from './shared/mockJudge.ts';
       export { getMockVerdict } from './shared/mockJudge.ts';
@@ -66,6 +67,9 @@ const KEY_VARS = [
   'GEMINI_API_KEY',
   'GEMINI_MODEL',
   'GEMINI_FALLBACK_MODEL',
+  'GEMINI_TTS_MODEL',
+  'GEMINI_TTS_FALLBACK_MODEL',
+  'GEMINI_TTS_VOICE',
   'GROQ_API_KEY',
   'GROQ_MODEL',
   'CEREBRAS_API_KEY',
@@ -134,6 +138,7 @@ async function invoke(handlerFn, method, bodyObj, rawBody, headers = {}) {
 let passed = 0;
 async function test(name, fn) {
   resetProviderCooldowns();
+  resetTtsState();
   await fn();
   passed += 1;
   console.log(`PASS: ${name}`);
@@ -766,6 +771,176 @@ try {
       assert.equal(throttled.headers['X-Judge-Source'], 'fallback');
       assert.equal(throttled.headers['X-Judge-Provider'], 'rate-limit');
       assert.equal(fetchCalls, 20);
+    } finally {
+      globalThis.fetch = prevFetch;
+      restoreEnv(snap);
+    }
+  });
+
+  await test('TTS OPTIONS preflight returns 204 and GET returns 405', async () => {
+    const optRes = await invoke(ttsHandler, 'OPTIONS');
+    assert.equal(optRes.status, 204);
+    const getRes = await invoke(ttsHandler, 'GET');
+    assert.equal(getRes.status, 405);
+  });
+
+  await test('TTS empty or overlong text returns 400', async () => {
+    const emptyRes = await invoke(ttsHandler, 'POST', { text: '   ' });
+    assert.equal(emptyRes.status, 400);
+    const longRes = await invoke(ttsHandler, 'POST', { text: 'a'.repeat(451) });
+    assert.equal(longRes.status, 400);
+  });
+
+  await test('TTS missing GEMINI_API_KEY returns 200 fallback:true', async () => {
+    const snap = snapshotEnv();
+    clearProviderEnv();
+    try {
+      const res = await invoke(ttsHandler, 'POST', {
+        text: 'Order, order! Aman ka point note ho gaya.',
+      });
+      assert.equal(res.status, 200);
+      assert.equal(res.headers['X-TTS-Source'], 'fallback');
+      assert.equal(res.json.fallback, true);
+      assert.equal(res.json.reason, 'missing_api_key');
+    } finally {
+      restoreEnv(snap);
+    }
+  });
+
+  await test('TTS Gemini WAV synthesis succeeds with male voice and caches repeat lines', async () => {
+    const snap = snapshotEnv();
+    clearProviderEnv();
+    const prevFetch = globalThis.fetch;
+    let fetchCalls = 0;
+    let requestedVoice = '';
+    process.env.GEMINI_API_KEY = 'fake-gemini';
+
+    globalThis.fetch = async (_url, init) => {
+      fetchCalls += 1;
+      const bodyJson = JSON.parse(String(init?.body || '{}'));
+      requestedVoice = bodyJson?.generationConfig?.speechConfig?.voiceConfig?.prebuiltVoiceConfig?.voiceName || '';
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    inlineData: {
+                      mimeType: 'audio/wav',
+                      data: 'UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=',
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    };
+
+    try {
+      const first = await invoke(ttsHandler, 'POST', {
+        text: 'Order, order! Rohit, aapki kya raai hai ispe?',
+      });
+      assert.equal(first.status, 200);
+      assert.equal(first.headers['X-TTS-Source'], 'live');
+      assert.equal(first.json.fallback, false);
+      assert.equal(first.json.mimeType, 'audio/wav');
+      assert.equal(first.json.voice, 'en-in-advisor-3');
+      assert.equal(requestedVoice, 'en-in-advisor-3');
+      assert.ok(typeof first.json.audioBase64 === 'string' && first.json.audioBase64.length > 10);
+      assert.equal(fetchCalls, 1);
+
+      const second = await invoke(ttsHandler, 'POST', {
+        text: 'Order, order! Rohit, aapki kya raai hai ispe?',
+      });
+      assert.equal(second.status, 200);
+      assert.equal(second.headers['X-TTS-Source'], 'cache');
+      assert.equal(second.json.audioBase64, first.json.audioBase64);
+      assert.equal(fetchCalls, 1);
+    } finally {
+      globalThis.fetch = prevFetch;
+      restoreEnv(snap);
+    }
+  });
+
+  await test('TTS upstream 429 on primary fails over to fallback TTS model and converts L16 PCM to WAV', async () => {
+    const snap = snapshotEnv();
+    clearProviderEnv();
+    const prevFetch = globalThis.fetch;
+    const hitModels = [];
+    process.env.GEMINI_API_KEY = 'fake-gemini';
+
+    globalThis.fetch = async (url) => {
+      const m = /models\/([^:]+):generateContent/.exec(String(url))?.[1] || '';
+      hitModels.push(m);
+      if (m === 'gemini-3.8-flash-lite-tts') {
+        return new Response('rate limited', { status: 429 });
+      }
+      if (m === 'gemini-3.8-flash-tts') {
+        return new Response('rate limited', { status: 429 });
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    inlineData: {
+                      mimeType: 'audio/L16;codec=pcm;rate=24000',
+                      data: Buffer.from([1, 2, 3, 4]).toString('base64'),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    };
+
+    try {
+      const res = await invoke(ttsHandler, 'POST', {
+        text: 'Final faisla! Winner hain Aman!',
+      });
+      assert.equal(res.status, 200);
+      assert.equal(res.headers['X-TTS-Source'], 'live');
+      assert.equal(res.json.fallback, false);
+      assert.equal(res.json.model, 'gemini-2.5-flash-preview-tts');
+      assert.equal(res.json.voice, 'Orus');
+      assert.equal(res.json.mimeType, 'audio/wav');
+      const wavBuf = Buffer.from(res.json.audioBase64, 'base64');
+      assert.equal(wavBuf.subarray(0, 4).toString('ascii'), 'RIFF');
+      assert.equal(wavBuf.length, 48);
+      assert.deepEqual(hitModels, [
+        'gemini-3.8-flash-lite-tts',
+        'gemini-3.8-flash-tts',
+        'gemini-2.5-flash-preview-tts',
+      ]);
+    } finally {
+      globalThis.fetch = prevFetch;
+      restoreEnv(snap);
+    }
+  });
+
+  await test('TTS all models 429 falls back cleanly to 200 fallback:true', async () => {
+    const snap = snapshotEnv();
+    clearProviderEnv();
+    const prevFetch = globalThis.fetch;
+    process.env.GEMINI_API_KEY = 'fake-gemini';
+    globalThis.fetch = async () => new Response('rate limited', { status: 429 });
+
+    try {
+      const res = await invoke(ttsHandler, 'POST', {
+        text: 'Final faisla! Winner hain Aman!',
+      });
+      assert.equal(res.status, 200);
+      assert.equal(res.headers['X-TTS-Source'], 'fallback');
+      assert.equal(res.json.fallback, true);
     } finally {
       globalThis.fetch = prevFetch;
       restoreEnv(snap);

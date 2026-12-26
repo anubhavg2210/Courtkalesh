@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   Gavel,
-  Scale,
   Volume2,
   VolumeX,
   RotateCcw,
@@ -16,10 +15,12 @@ import {
   Hourglass,
   Lock,
   MessageCircleQuestion,
+  Flame,
 } from 'lucide-react';
 import type { JudgeSource, PlayerRoast, PlayerSlot, ReactionKey, Room, Turn } from '../../../shared/types';
 import type { MemeAvailabilityReport } from '../lib/memeMap';
 import type { AppCopy, ScriptMode } from '../lib/copy';
+import { JudgeFallbackSvg } from './landing/LandingArtwork';
 import { MemeOverlay } from './MemeOverlay';
 import { TurnInput } from './TurnInput';
 import { JudgeStatusLight } from './JudgeStatusLight';
@@ -58,6 +59,37 @@ function getRoastForPlayer(roasts: PlayerRoast[], slot: PlayerSlot): string {
   return roasts.find((r) => r.player === slot)?.line ?? '';
 }
 
+function getKaleshHeatLevel(turnsCount: number, isBuffering: boolean, mode: ScriptMode) {
+  if (isBuffering) {
+    return {
+      pct: Math.min(100, Math.max(30, turnsCount * 16 + 24)),
+      label: mode === 'devanagari' ? 'जज सोच रहे हैं...' : 'DELIBERATING',
+    };
+  }
+  if (turnsCount === 0) {
+    return {
+      pct: 18,
+      label: mode === 'devanagari' ? 'शुरुआत' : 'WARMING UP',
+    };
+  }
+  if (turnsCount === 1) {
+    return {
+      pct: 42,
+      label: mode === 'devanagari' ? 'तीखी बहस' : 'SPICY BEEF',
+    };
+  }
+  if (turnsCount < 4) {
+    return {
+      pct: 72,
+      label: mode === 'devanagari' ? 'फुल कलेश' : 'HEATED DRAMA',
+    };
+  }
+  return {
+    pct: 100,
+    label: mode === 'devanagari' ? 'महा-कलेश!' : 'PURE CHAOS',
+  };
+}
+
 export function Courtroom({
   room,
   turns,
@@ -88,8 +120,10 @@ export function Courtroom({
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [turnTimerEnabled, setTurnTimerEnabled] = useState(false);
 
-  const p1Done = turns.some((t) => t.player === 'player1');
-  const p2Done = turns.some((t) => t.player === 'player2');
+  const p1TurnsCount = turns.filter((t) => t.player === 'player1').length;
+  const p2TurnsCount = turns.filter((t) => t.player === 'player2').length;
+  const p1Done = p1TurnsCount > 0;
+  const p2Done = p2TurnsCount > 0;
   const canFinalize = turns.length >= 2;
   const canContinueDebate = turns.length < MAX_DEBATE_TURNS;
   const activeSlot: PlayerSlot = turns.length % 2 === 0 ? 'player1' : 'player2';
@@ -119,6 +153,12 @@ export function Courtroom({
       ready: canFinalize,
     },
   ];
+
+  const heat = getKaleshHeatLevel(turns.length, isBuffering, scriptMode);
+
+  // Use Judge Menace when buffering/listening/skeptical, Judge Hero when presiding/speaking/verdict ready
+  const useMenaceArt = isBuffering || isListening;
+  const judgeImgSrc = useMenaceArt ? '/landing/judge-menace.jpg' : '/landing/judge-hero.jpg';
 
   // Strict roast privacy: in 2-phone mode only show local player's roast; in 1-phone mode only show current turn speaker's roast.
   const visibleRoastSlot: PlayerSlot | null = latestTurn
@@ -160,17 +200,21 @@ export function Courtroom({
             : copy.court.judgeReady;
 
   return (
-    <section className="w-full max-w-4xl mx-auto space-y-4">
-      {/* Top Arcade HUD Strip */}
-      <div className="rounded-2xl border-[3px] border-[#0b0410] bg-[#1e0d28] p-3 shadow-[4px_4px_0_#0b0410] flex flex-col gap-2.5">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
+    <section className="w-full max-w-6xl mx-auto space-y-5">
+      {/* Top Trial Docket HUD */}
+      <div className="rounded-xl border border-white/15 bg-[#141119] p-3.5 sm:p-4 shadow-[6px_6px_0_#0A080D] space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-block rounded-md border border-[#0b0410] bg-[#ff2e88] px-2 py-0.5 text-[11px] font-extrabold uppercase text-[#120718]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#1C1721] px-2.5 py-0.5 font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#F8F5F0]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#FF3F91] animate-pulse" />
+                <span>TRIAL LIVE</span>
+              </span>
+              <span className="inline-block rounded border border-[#0A080D] bg-[#FF3F91] px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#0A080D]">
                 {copy.court.caseBanner}
               </span>
-              <span className="inline-block rounded-md border border-[#0b0410] bg-[#ffd21f] px-2 py-0.5 text-[11px] font-extrabold text-[#120718]">
-                {copy.court.roundProgress(progressStep)}
+              <span className="inline-block rounded border border-[#0A080D] bg-[#FFD84D] px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#0A080D]">
+                {copy.court.roundProgress(progressStep)} / {MAX_DEBATE_TURNS}
               </span>
               <JudgeStatusLight source={judgeSource} />
               {sessionMode === 'online' && (
@@ -178,7 +222,7 @@ export function Courtroom({
                   <button
                     type="button"
                     onClick={() => void handleCopyInvite()}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#0b0410] bg-[#22e6ff] px-2 py-0.5 text-[11px] font-extrabold text-[#120718] cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded border border-[#0A080D] bg-[#22E6FF] px-2 py-0.5 font-mono-label text-[10px] font-extrabold uppercase text-[#0A080D] cursor-pointer"
                   >
                     {copiedInvite ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                     <span>
@@ -188,10 +232,10 @@ export function Courtroom({
                     </span>
                   </button>
                   <span
-                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold ${
+                    className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase ${
                       partnerConnected
-                        ? 'border-[#6fffb0]/60 bg-[#6fffb0]/15 text-[#8affc1]'
-                        : 'border-[#ff9f1c]/50 bg-[#ff9f1c]/15 text-[#ffd89b]'
+                        ? 'border-[#6fffb0]/50 bg-[#6fffb0]/15 text-[#8affc1]'
+                        : 'border-[#FFD84D]/50 bg-[#FFD84D]/10 text-[#FFD84D]'
                     }`}
                   >
                     <Radio className="w-3 h-3" />
@@ -200,19 +244,22 @@ export function Courtroom({
                 </>
               )}
             </div>
-            <h2 className="mt-1.5 text-sm sm:text-base font-extrabold text-[#fff6e5] leading-snug break-words">
-              {room.caseText}
+
+            <h2 className="font-editorial text-base sm:text-xl font-bold text-[#F8F5F0] leading-snug break-words">
+              “{room.caseText}”
             </h2>
           </div>
 
           {/* Utility Buttons */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 self-start">
             <button
               type="button"
               onClick={onToggleMute}
               title={muted ? copy.court.unmuteAudio : copy.court.muteAudio}
-              className={`min-h-[38px] min-w-[38px] rounded-xl border-2 border-[#0b0410] px-2 flex items-center justify-center gap-1 text-xs font-extrabold cursor-pointer shadow-[2px_2px_0_#0b0410] active:translate-y-0.5 active:shadow-none ${
-                muted ? 'bg-[#3a1d4c] text-[#d4c2e2]' : 'bg-[#ffd21f] text-[#120718]'
+              className={`min-h-[36px] min-w-[36px] rounded-md border-2 border-[#0A080D] px-2.5 flex items-center justify-center gap-1.5 font-mono-label text-[11px] font-bold uppercase cursor-pointer shadow-[2px_2px_0_#0A080D] active:translate-y-0.5 active:shadow-none ${
+                muted
+                  ? 'bg-[#1C1721] text-[#AAA2B0] border-white/15'
+                  : 'bg-[#FFD84D] text-[#0A080D]'
               }`}
             >
               {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
@@ -226,8 +273,10 @@ export function Courtroom({
                 type="button"
                 onClick={onToggleTts}
                 title={ttsEnabled ? copy.court.ttsOn : copy.court.ttsOff}
-                className={`min-h-[38px] rounded-xl border-2 border-[#0b0410] px-2 text-[11px] font-extrabold cursor-pointer shadow-[2px_2px_0_#0b0410] active:translate-y-0.5 active:shadow-none ${
-                  ttsEnabled ? 'bg-[#22e6ff] text-[#120718]' : 'bg-[#120718] text-[#b9a2ca]'
+                className={`min-h-[36px] rounded-md border-2 border-[#0A080D] px-2.5 font-mono-label text-[11px] font-bold uppercase cursor-pointer shadow-[2px_2px_0_#0A080D] active:translate-y-0.5 active:shadow-none ${
+                  ttsEnabled
+                    ? 'bg-[#22E6FF] text-[#0A080D]'
+                    : 'bg-[#1C1721] text-[#AAA2B0] border-white/15'
                 }`}
               >
                 {ttsEnabled ? copy.court.ttsOn : copy.court.ttsOff}
@@ -238,9 +287,12 @@ export function Courtroom({
               type="button"
               onClick={onReset}
               title={copy.court.resetGame}
-              className="min-h-[38px] min-w-[38px] rounded-xl border-2 border-[#0b0410] bg-[#2c143a] px-2 text-[#fff6e5] flex items-center justify-center hover:bg-[#3c1c4e] cursor-pointer shadow-[2px_2px_0_#0b0410] active:translate-y-0.5 active:shadow-none"
+              className="min-h-[36px] min-w-[36px] rounded-md border border-white/20 bg-[#1C1721] px-2.5 text-[#F8F5F0] flex items-center justify-center gap-1.5 hover:border-[#FF3F91] hover:text-[#FF3F91] cursor-pointer shadow-[2px_2px_0_#0A080D] active:translate-y-0.5 active:shadow-none"
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline font-mono-label text-[10px] font-bold uppercase">
+                {copy.court.resetGame}
+              </span>
             </button>
           </div>
         </div>
@@ -303,61 +355,96 @@ export function Courtroom({
         </ol>
       </div>
 
-      {/* Courtroom Arena: Left Fighter / Center Judge / Right Fighter */}
-      <div className="grid grid-cols-2 lg:grid-cols-[1fr_1.45fr_1fr] gap-3 items-stretch">
-        {/* Player 1 Card */}
+      {/* Courtroom Trial Stage: Left Litigant / Center Judge Bench / Right Litigant */}
+      <div className="grid grid-cols-2 lg:grid-cols-[0.9fr_1.45fr_0.9fr] gap-4 items-stretch">
+        {/* Player 1 Card (Plaintiff) */}
         <div
-          className={`rounded-2xl border-[3px] p-3 flex flex-col justify-between transition shadow-[4px_4px_0_#0b0410] ${
+          className={`rounded-xl border-2 p-3.5 flex flex-col justify-between transition-all shadow-[5px_5px_0_#0A080D] ${
             canContinueDebate && activeSlot === 'player1'
-              ? 'border-[#ff2e88] bg-[#2f1034] ring-2 ring-[#ff2e88]/40'
-              : 'border-[#0b0410] bg-[#1e0d28]'
+              ? 'border-[#FF3F91] bg-[#1C1721] shadow-[5px_5px_0_#FF3F91] -translate-y-0.5'
+              : 'border-white/15 bg-[#141119]'
           }`}
         >
-          <div className="flex items-start justify-between gap-1.5">
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl border-2 border-[#0b0410] bg-[#ff2e88] text-[#120718] font-display text-lg font-extrabold shrink-0">
+          <div className="flex items-start justify-between gap-1.5 flex-wrap">
+            <span className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-lg border-2 border-[#0A080D] bg-[#FF3F91] text-[#0A080D] font-editorial text-base sm:text-lg font-extrabold shrink-0 shadow-[2px_2px_0_#0A080D]">
               {room.player1Name.slice(0, 1).toUpperCase()}
             </span>
             {canContinueDebate && activeSlot === 'player1' ? (
-              <span className="inline-block rounded-md bg-[#ff2e88] px-1.5 py-0.5 text-[10px] font-extrabold text-[#120718] uppercase">
+              <span className="inline-block rounded bg-[#FF3F91] px-2 py-0.5 font-mono-label text-[10px] font-extrabold text-[#0A080D] uppercase -rotate-2">
                 {copy.court.activeSpeaker}
               </span>
             ) : p1Done ? (
-              <span className="inline-flex items-center gap-1 rounded-md bg-[#22e6ff]/15 border border-[#22e6ff]/50 px-1.5 py-0.5 text-[10px] font-bold text-[#7df1ff]">
+              <span className="inline-flex items-center gap-1 rounded bg-[#FF3F91]/15 border border-[#FF3F91]/40 px-2 py-0.5 font-mono-label text-[10px] font-bold text-[#ffb0d0]">
                 <CheckCircle2 className="w-3 h-3" />
                 {copy.court.doneTurn}
               </span>
             ) : (
-              <span className="inline-block rounded-md bg-[#120718] border border-[#3a1d4c] px-1.5 py-0.5 text-[10px] font-bold text-[#b9a2ca]">
+              <span className="inline-block rounded bg-[#0A080D] border border-white/10 px-2 py-0.5 font-mono-label text-[10px] font-bold text-[#AAA2B0]">
                 {copy.court.waitingTurn}
               </span>
             )}
           </div>
-          <div className="mt-2.5">
-            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#ff70ae]">
-              Player 1{localSlot === 'player1' ? ' (You)' : ''}
+
+          <div className="mt-4 space-y-1">
+            <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#FF3F91]">
+              PLAINTIFF · P1{localSlot === 'player1' ? ' (YOU)' : ''}
             </p>
-            <p className="font-display text-lg font-extrabold text-[#fff6e5] truncate">
+            <p className="font-editorial text-xl font-extrabold text-[#F8F5F0] truncate">
               {room.player1Name}
+            </p>
+            <p className="font-mono-label text-[10px] text-[#AAA2B0]">
+              {p1TurnsCount} {p1TurnsCount === 1 ? 'statement' : 'statements'} filed
             </p>
           </div>
         </div>
 
-        {/* Center Judge Bench + Live Meme Reaction */}
-        <div className="col-span-2 lg:col-span-1 order-3 lg:order-2 space-y-2.5">
-          <div className="rounded-2xl border-[3px] border-[#0b0410] bg-gradient-to-b from-[#331746] to-[#1e0d28] p-3 text-center shadow-[4px_4px_0_#0b0410]">
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl border-2 border-[#0b0410] bg-[#ffd21f] text-[#120718] shadow-[2px_2px_0_#0b0410] mb-1.5">
-              {isBuffering ? (
-                <Scale className="w-6 h-6 animate-bounce" />
-              ) : isJudgeSpeaking ? (
-                <Volume2 className="w-6 h-6 animate-pulse" />
-              ) : (
-                <Gavel className="w-6 h-6" />
-              )}
+        {/* Center Judge Bench + Live Reaction Monitor */}
+        <div className="col-span-2 lg:col-span-1 order-3 lg:order-2 space-y-3">
+          <div className="relative rounded-xl border-2 border-[#FFD84D]/80 bg-[#141119] p-3.5 shadow-[6px_6px_0_#0A080D] overflow-hidden">
+            <div className="flex items-center gap-3.5">
+              <div className="relative w-24 h-20 sm:w-28 sm:h-24 rounded-xl border-2 border-[#0A080D] bg-[#1C1721] overflow-hidden shrink-0 shadow-[3px_3px_0_#FF3F91]">
+                {!judgeImgFailed ? (
+                  <img
+                    src={judgeImgSrc}
+                    alt="Judge Kalesh presiding on the bench"
+                    onError={() => setJudgeImgFailed(true)}
+                    className={`w-full h-full object-cover object-top select-none transition-transform duration-300 ${
+                      isBuffering ? 'scale-105' : ''
+                    }`}
+                  />
+                ) : (
+                  <JudgeFallbackSvg compact />
+                )}
+
+                {isBuffering && (
+                  <div className="absolute inset-0 bg-[#0A080D]/45 flex items-center justify-center">
+                    <Gavel className="w-6 h-6 text-[#FFD84D] animate-bounce" />
+                  </div>
+                )}
+              </div>
+
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-block rounded bg-[#FFD84D] px-2 py-0.5 font-mono-label text-[10px] font-extrabold uppercase tracking-wider text-[#0A080D]">
+                    {copy.court.judgeName}
+                  </span>
+
+                  {isJudgeSpeaking && (
+                    <span className="inline-flex items-center gap-1 font-mono-label text-[10px] font-bold uppercase text-[#22E6FF]">
+                      <span className="inline-flex items-end gap-0.5 h-3">
+                        <span className="w-0.5 h-full bg-[#22E6FF] anim-eq-bar" style={{ animationDelay: '0ms' }} />
+                        <span className="w-0.5 h-full bg-[#FFD84D] anim-eq-bar" style={{ animationDelay: '160ms' }} />
+                        <span className="w-0.5 h-full bg-[#FF3F91] anim-eq-bar" style={{ animationDelay: '320ms' }} />
+                      </span>
+                      <span>SPEAKING</span>
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs sm:text-sm font-bold text-[#F8F5F0] leading-snug">
+                  {judgeStatusText}
+                </p>
+              </div>
             </div>
-            <p className="font-display text-base font-extrabold text-[#ffd21f]">
-              {copy.court.judgeName}
-            </p>
-            <p className="text-xs font-bold text-[#f2e4fc] mt-0.5">{judgeStatusText}</p>
           </div>
 
           <MemeOverlay
@@ -374,83 +461,92 @@ export function Courtroom({
           />
         </div>
 
-        {/* Player 2 Card */}
+        {/* Player 2 Card (Defendant) */}
         <div
-          className={`order-2 lg:order-3 rounded-2xl border-[3px] p-3 flex flex-col justify-between transition shadow-[4px_4px_0_#0b0410] ${
+          className={`order-2 lg:order-3 rounded-xl border-2 p-3.5 flex flex-col justify-between transition-all shadow-[5px_5px_0_#0A080D] ${
             canContinueDebate && activeSlot === 'player2'
-              ? 'border-[#22e6ff] bg-[#10263a] ring-2 ring-[#22e6ff]/40'
-              : 'border-[#0b0410] bg-[#1e0d28]'
+              ? 'border-[#22E6FF] bg-[#1C1721] shadow-[5px_5px_0_#22E6FF] -translate-y-0.5'
+              : 'border-white/15 bg-[#141119]'
           }`}
         >
-          <div className="flex items-start justify-between gap-1.5">
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl border-2 border-[#0b0410] bg-[#22e6ff] text-[#120718] font-display text-lg font-extrabold shrink-0">
+          <div className="flex items-start justify-between gap-1.5 flex-wrap">
+            <span className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-lg border-2 border-[#0A080D] bg-[#22E6FF] text-[#0A080D] font-editorial text-base sm:text-lg font-extrabold shrink-0 shadow-[2px_2px_0_#0A080D]">
               {room.player2Name.slice(0, 1).toUpperCase()}
             </span>
             {canContinueDebate && activeSlot === 'player2' ? (
-              <span className="inline-block rounded-md bg-[#22e6ff] px-1.5 py-0.5 text-[10px] font-extrabold text-[#120718] uppercase">
+              <span className="inline-block rounded bg-[#22E6FF] px-2 py-0.5 font-mono-label text-[10px] font-extrabold text-[#0A080D] uppercase -rotate-2">
                 {copy.court.activeSpeaker}
               </span>
             ) : p2Done ? (
-              <span className="inline-flex items-center gap-1 rounded-md bg-[#22e6ff]/15 border border-[#22e6ff]/50 px-1.5 py-0.5 text-[10px] font-bold text-[#7df1ff]">
+              <span className="inline-flex items-center gap-1 rounded bg-[#22E6FF]/15 border border-[#22E6FF]/40 px-2 py-0.5 font-mono-label text-[10px] font-bold text-[#8beeff]">
                 <CheckCircle2 className="w-3 h-3" />
                 {copy.court.doneTurn}
               </span>
             ) : (
-              <span className="inline-block rounded-md bg-[#120718] border border-[#3a1d4c] px-1.5 py-0.5 text-[10px] font-bold text-[#b9a2ca]">
+              <span className="inline-block rounded bg-[#0A080D] border border-white/10 px-2 py-0.5 font-mono-label text-[10px] font-bold text-[#AAA2B0]">
                 {copy.court.waitingTurn}
               </span>
             )}
           </div>
-          <div className="mt-2.5">
-            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#5ceeff]">
-              Player 2{localSlot === 'player2' ? ' (You)' : ''}
+
+          <div className="mt-4 space-y-1">
+            <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#22E6FF]">
+              DEFENDANT · P2{localSlot === 'player2' ? ' (YOU)' : ''}
             </p>
-            <p className="font-display text-lg font-extrabold text-[#fff6e5] truncate">
+            <p className="font-editorial text-xl font-extrabold text-[#F8F5F0] truncate">
               {room.player2Name}
+            </p>
+            <p className="font-mono-label text-[10px] text-[#AAA2B0]">
+              {p2TurnsCount} {p2TurnsCount === 1 ? 'statement' : 'statements'} filed
             </p>
           </div>
         </div>
       </div>
 
-      {/* Private Roast Card (NEVER reveals the other player's roast) + Judge Handoff Question */}
+      {/* Private Roast Confidential Memo + Torn-Paper Judge Handoff Question */}
       {latestTurn && !isBuffering && (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
           {visibleRoastLine && (
             <div
-              className={`rounded-3xl border-[3px] p-3.5 sm:p-4 shadow-[5px_5px_0_#0b0410] space-y-2 ${
+              className={`rounded-xl border-2 p-4 shadow-[5px_5px_0_#0A080D] space-y-2 ${
                 visibleRoastSlot === 'player1'
-                  ? 'border-[#ff2e88] bg-[#2a1030]'
-                  : 'border-[#22e6ff] bg-[#102436]'
+                  ? 'border-[#FF3F91] bg-[#1C1721]'
+                  : 'border-[#22E6FF] bg-[#1C1721]'
               }`}
             >
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-[#ffd21f]" />
-                  <h3 className="font-display text-base font-extrabold text-[#ffd21f]">
+                  <Sparkles className="w-4 h-4 text-[#FFD84D]" />
+                  <h3 className="font-editorial text-sm sm:text-base font-extrabold uppercase tracking-tight text-[#FFD84D]">
                     {copy.court.privateRoastTitle(visibleRoastName)}
                   </h3>
                 </div>
-                <span className="inline-flex items-center gap-1 rounded-md border border-[#3a1d4c] bg-[#120718] px-2 py-0.5 text-[10px] font-bold text-[#d4c2e2]">
-                  <Lock className="w-3 h-3 text-[#ffd21f]" />
+                <span className="inline-flex items-center gap-1 rounded border border-[#C82333]/60 bg-[#C82333]/15 px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#ffb0d0]">
+                  <Lock className="w-3 h-3 text-[#FF3F91]" />
                   <span>{copy.court.privateRoastBadge}</span>
                 </span>
               </div>
-              <p className="text-sm sm:text-base font-bold text-[#fff6e5] leading-relaxed">
+              <p className="text-sm sm:text-base font-bold text-[#F8F5F0] leading-relaxed">
                 {visibleRoastLine}
               </p>
             </div>
           )}
 
           {latestTurn.handoffPrompt && canContinueDebate && (
-            <div className="rounded-2xl border-2 border-[#ffd21f] bg-[#231030] p-3.5 shadow-[4px_4px_0_#0b0410] flex items-start gap-2.5">
-              <div className="rounded-xl border-2 border-[#0b0410] bg-[#ffd21f] p-2 text-[#120718] shrink-0">
+            <div className="relative paper-card border-2 border-[#0A080D] p-4 shadow-[5px_5px_0_#FFD84D] flex items-start gap-3">
+              <div className="rounded-md border-2 border-[#0A080D] bg-[#FFD84D] p-2 text-[#0A080D] shrink-0 shadow-[2px_2px_0_#0A080D]">
                 <MessageCircleQuestion className="w-4 h-4" />
               </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#ffd21f]">
-                  {copy.court.handoffBannerTitle}
-                </p>
-                <p className="text-sm font-bold text-[#fff6e5] leading-snug mt-0.5">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-mono-label text-[10px] font-extrabold uppercase tracking-wider text-[#B61D2E]">
+                    {copy.court.handoffBannerTitle}
+                  </p>
+                  <span className="border border-[#C82333] bg-[#C82333]/10 px-1.5 py-0.5 font-mono-label text-[9px] font-black uppercase text-[#B61D2E] -rotate-2">
+                    CROSS-EXAM
+                  </span>
+                </div>
+                <p className="text-sm font-bold text-[#16111C] leading-snug mt-1">
                   “{latestTurn.handoffPrompt}”
                 </p>
               </div>
@@ -474,72 +570,79 @@ export function Courtroom({
             onListeningChange={onListeningChange}
           />
         ) : (
-          <div className="rounded-3xl border-[3px] border-[#3a1d4c] bg-[#1e0d28] p-5 shadow-[5px_5px_0_#0b0410] text-center space-y-2">
-            <div className="inline-flex items-center justify-center w-11 h-11 rounded-2xl border-2 border-[#0b0410] bg-[#2c143a] text-[#ffd21f]">
+          <div className="rounded-xl border border-white/15 bg-[#141119] p-5 shadow-[5px_5px_0_#0A080D] text-center space-y-2">
+            <div className="inline-flex items-center justify-center w-11 h-11 rounded-lg border-2 border-[#0A080D] bg-[#FFD84D] text-[#0A080D] shadow-[3px_3px_0_#FF3F91]">
               <Hourglass className="w-5 h-5 animate-pulse" />
             </div>
-            <p className="text-sm sm:text-base font-extrabold text-[#fff6e5]">
+            <p className="font-editorial text-sm sm:text-base font-bold text-[#F8F5F0]">
               {copy.court.waitingForOpponentTurn(activeName)}
             </p>
           </div>
         )
       ) : (
-        <div className="rounded-2xl border-2 border-[#ff2e88] bg-[#2a1030] p-3.5 text-center">
-          <p className="text-sm font-extrabold text-[#ffd21f]">{copy.court.maxTurnsReached}</p>
+        <div className="rounded-xl border-2 border-[#FF3F91] bg-[#1C1721] p-4 text-center shadow-[4px_4px_0_#0A080D]">
+          <p className="font-editorial text-sm sm:text-base font-extrabold uppercase text-[#FFD84D]">
+            {copy.court.maxTurnsReached}
+          </p>
         </div>
       )}
 
-      {/* Both Players Can Finalize Winner & Gharelu Saza Once Both Spoke */}
+      {/* Finalize Verdict CTA Once Both Spoke */}
       {canFinalize && (
-        <div className="rounded-3xl border-[3px] border-[#ffd21f] bg-[#2a1238] p-4 shadow-[5px_5px_0_#0b0410] text-center space-y-2.5">
-          <p className="text-xs sm:text-sm font-bold text-[#f2e4fc]">
+        <div className="rounded-xl border-2 border-[#FFD84D] bg-[#141119] p-4 sm:p-5 shadow-[6px_6px_0_#FF3F91] text-center space-y-3">
+          <p className="text-xs sm:text-sm font-semibold text-[#F8F5F0]">
             {canContinueDebate ? copy.court.continueHint : copy.court.judgeVerdictPrep}
           </p>
           <button
             type="button"
             disabled={isBuffering}
             onClick={onRequestVerdict}
-            className="w-full min-h-[54px] rounded-2xl border-[3px] border-[#0b0410] bg-gradient-to-r from-[#ffd21f] via-[#ff7b00] to-[#ff2e88] px-6 py-3 text-base sm:text-lg font-display font-extrabold text-[#120718] shadow-[5px_5px_0_#0b0410] hover:brightness-105 active:translate-y-1 active:shadow-[1px_1px_0_#0b0410] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            className="group w-full min-h-[54px] rounded-md bg-[#FFD84D] px-6 py-3 text-base sm:text-lg font-editorial font-extrabold uppercase tracking-wide text-[#0A080D] border-2 border-[#0A080D] shadow-[4px_4px_0_#FF3F91] hover:-translate-y-0.5 hover:bg-[#ffe170] hover:shadow-[6px_6px_0_#FF3F91] active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
           >
             <Gavel className="w-5 h-5" />
             <span>{isBuffering ? copy.court.submitting : copy.court.verdictTrigger}</span>
-            <ChevronRight className="w-5 h-5" />
+            <ChevronRight className="w-5 h-5 transition-transform duration-200 group-hover:translate-x-1" />
           </button>
         </div>
       )}
 
-      {/* Transcript Timeline (Statements only — keeps private roasts hidden) */}
+      {/* Transcript Timeline (Exhibit Log — Statements Only) */}
       {turns.length > 0 && (
-        <div className="rounded-2xl border-2 border-[#0b0410] bg-[#180a21] p-3.5 shadow-[3px_3px_0_#0b0410] space-y-2.5">
-          <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#c7b3d6]">
-            <MessageSquareQuote className="w-4 h-4 text-[#ffd21f]" />
-            <span>{copy.court.timelineTitle}</span>
+        <div className="rounded-xl border border-white/15 bg-[#141119] p-4 shadow-[5px_5px_0_#0A080D] space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 font-mono-label text-xs font-bold uppercase tracking-wider text-[#AAA2B0]">
+              <MessageSquareQuote className="w-4 h-4 text-[#FFD84D]" />
+              <span>{copy.court.timelineTitle}</span>
+            </div>
+            <span className="font-mono-label text-[10px] uppercase text-[#AAA2B0]">
+              {turns.length} EXHIBITS
+            </span>
           </div>
-          <div className="space-y-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {turns.map((turn, idx) => {
               const isP1Turn = turn.player === 'player1';
               const speakerName = isP1Turn ? room.player1Name : room.player2Name;
               return (
                 <div
                   key={`${turn.player}-${turn.submittedAt}-${idx}`}
-                  className={`rounded-xl border-2 border-[#0b0410] p-2.5 ${
-                    isP1Turn ? 'bg-[#2a1030]' : 'bg-[#102436]'
+                  className={`rounded-lg border border-white/10 border-l-4 bg-[#1C1721] p-3 ${
+                    isP1Turn ? 'border-l-[#FF3F91]' : 'border-l-[#22E6FF]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <span
-                      className={`text-xs font-extrabold ${
-                        isP1Turn ? 'text-[#ff70ae]' : 'text-[#5ceeff]'
+                      className={`font-mono-label text-[11px] font-bold uppercase ${
+                        isP1Turn ? 'text-[#FF3F91]' : 'text-[#22E6FF]'
                       }`}
                     >
-                      #{idx + 1} · {speakerName} {copy.court.statementLabel}
+                      EXHIBIT #{idx + 1} · {speakerName} {copy.court.statementLabel}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[10px] rounded bg-[#120718] px-1.5 py-0.5 text-[#ffd21f] border border-[#3a1d4c]">
+                    <span className="inline-flex items-center gap-1 font-mono-label text-[10px] rounded bg-[#0A080D] px-1.5 py-0.5 text-[#FFD84D] border border-white/10">
                       <Mic className="w-2.5 h-2.5" />
                       <code>{turn.reactionKey}</code>
                     </span>
                   </div>
-                  <p className="text-xs sm:text-sm text-[#fff6e5] font-medium">
+                  <p className="text-xs sm:text-sm text-[#F8F5F0] font-medium leading-relaxed">
                     “{turn.transcript}”
                   </p>
                 </div>
