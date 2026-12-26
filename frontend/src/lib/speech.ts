@@ -1,3 +1,16 @@
+import {
+  formatJudgeSpeechText,
+  HINGLISH_PHONETIC_MAP,
+} from '../../../shared/hinglishSpeech';
+import {
+  DEFAULT_JUDGE_ID,
+  getJudgePersona,
+  type JudgePersonaId,
+} from '../../../shared/judges';
+import type { JudgeScriptMode } from '../../../shared/mockJudge';
+
+export { formatJudgeSpeechText };
+
 export interface SpeechRecognitionEventLike {
   resultIndex: number;
   results: ArrayLike<{
@@ -150,7 +163,12 @@ export function startHindiRecognition(
   };
 }
 
-const TTS_ENDPOINT = '/api/judge/tts';
+function getTtsEndpointUrl(): string {
+  const rawBase = import.meta.env?.VITE_API_BASE_URL;
+  const base = typeof rawBase === 'string' ? rawBase.trim().replace(/\/+$/, '') : '';
+  return base ? `${base}/api/judge/tts` : '/api/judge/tts';
+}
+
 const TTS_FETCH_TIMEOUT_MS = 9000;
 const NEURAL_COOLDOWN_MS = 15_000;
 const MAX_CLIENT_AUDIO_CACHE = 32;
@@ -160,30 +178,14 @@ const MALE_VOICE_HINT_RE =
 const FEMALE_VOICE_HINT_RE =
   /\b(swara|heera|kalpana|neerja|aditi|raveena|lekha|priya|kanya|isha|divya|shruti|veena|sangeeta|female|woman|zira|hazel|samantha|victoria|karen|tessa|aria|jenny|sonia)\b/i;
 
-const HINGLISH_PHONETIC_MAP: Array<[RegExp, string]> = [
-  [/\bkalesh\b/gi, 'kalaysh'],
-  [/\braai\b/gi, 'raaye'],
-  [/\bfaisla\b/gi, 'faislaa'],
-  [/\bsaza\b/gi, 'sazaa'],
-  [/\bgharelu\b/gi, 'gharaylu'],
-  [/\bshuru\b/gi, 'shuroo'],
-  [/\bkyun\b/gi, 'kyoon'],
-  [/\bispe\b/gi, 'is pay'],
-  [/\btumpe\b/gi, 'tum pay'],
-  [/\busspe\b/gi, 'us pay'],
-  [/\buspe\b/gi, 'us pay'],
-  [/\bpe\b/gi, 'pay'],
-  [/\bmaggi\b/gi, 'maigee'],
-  [/\bkhaai\b/gi, 'khaayee'],
-  [/\bkhayi\b/gi, 'khaayee'],
-];
-
 const neuralAudioUrlCache = new Map<string, string>();
 const inFlightTtsRequests = new Map<string, Promise<string | null>>();
 
 let speechGeneration = 0;
 let neuralCooldownUntil = 0;
 let activeJudgeAudio: HTMLAudioElement | null = null;
+let activeAudioCleanup: (() => void) | null = null;
+let studioAudioCtx: AudioContext | null = null;
 let activeUtterance: SpeechSynthesisUtterance | null = null;
 let activeFinishCallback: (() => void) | null = null;
 let cachedVoices: SpeechSynthesisVoice[] = [];
@@ -196,202 +198,12 @@ export function isJudgeVoiceSupported(): boolean {
   );
 }
 
-/**
- * Curated whole-word Roman Hinglish -> Devanagari pronunciation map for TTS ONLY.
- * Inspired by OpenHinglish's display-vs-speech separation while keeping English words,
- * numbers, and proper player names completely untouched.
- * Never used to alter UI display text.
- */
-const HI_TTS_WORD_MAP: Record<string, string> = {
-  adalat: 'अदालत',
-  faisla: 'फैसला',
-  sunaaya: 'सुनाया',
-  sunaya: 'सुनाया',
-  jaata: 'जाता',
-  jata: 'जाता',
-  jaati: 'जाती',
-  jati: 'जाती',
-  bayaan: 'बयान',
-  bayan: 'बयान',
-  katghare: 'कटघरे',
-  katghara: 'कटघरा',
-  aaiye: 'आइए',
-  aiye: 'आइए',
-  saboot: 'सबूत',
-  pesh: 'पेश',
-  kijiye: 'कीजिए',
-  jirah: 'जिरह',
-  jaari: 'जारी',
-  rahegi: 'रहेगी',
-  sunwai: 'सुनवाई',
-  agali: 'अगली',
-  agli: 'अगली',
-  saza: 'सज़ा',
-  kalesh: 'कलेश',
-  bartan: 'बर्तन',
-  bahana: 'बहाना',
-  bahane: 'बहाने',
-  chup: 'चुप',
-  chupchap: 'चुपचाप',
-  chupchaap: 'चुपचाप',
-  shaant: 'शांत',
-  pehle: 'पहले',
-  khula: 'खुला',
-  khuli: 'खुली',
-  kyunki: 'क्योंकि',
-  maine: 'मैंने',
-  nahi: 'नहीं',
-  nahin: 'नहीं',
-  hai: 'है',
-  hain: 'हैं',
-  hoga: 'होगा',
-  hogi: 'होगी',
-  hua: 'हुआ',
-  hui: 'हुई',
-  kar: 'कर',
-  karo: 'करो',
-  karenge: 'करेंगे',
-  liya: 'लिया',
-  liye: 'लिए',
-  diya: 'दिया',
-  raha: 'रहा',
-  rahi: 'रही',
-  rahe: 'रहे',
-  toh: 'तो',
-  bhi: 'भी',
-  abhi: 'अभी',
-  yeh: 'यह',
-  ye: 'ये',
-  aapki: 'आपकी',
-  aapka: 'आपका',
-  tumhara: 'तुम्हारा',
-  tumhari: 'तुम्हारी',
-  mera: 'मेरा',
-  meri: 'मेरी',
-  kya: 'क्या',
-  raai: 'राय',
-  ispe: 'इसपे',
-  par: 'पर',
-  mein: 'में',
-  se: 'से',
-  ko: 'को',
-  ka: 'का',
-  ki: 'की',
-  ke: 'के',
-  aur: 'और',
-  ya: 'या',
-  bas: 'बस',
-  sirf: 'सिर्फ़',
-  bahut: 'बहुत',
-  thoda: 'थोड़ा',
-  zyada: 'ज़्यादा',
-  chhota: 'छोटा',
-  lamba: 'लंबा',
-  lambi: 'लंबी',
-  baat: 'बात',
-  bina: 'बिना',
-  suno: 'सुनो',
-  bolo: 'बोलो',
-  chai: 'चाय',
-  adrak: 'अदरक',
-  paani: 'पानी',
-  ghar: 'घर',
-  kal: 'कल',
-  aaj: 'आज',
-  raat: 'रात',
-  subah: 'सुबह',
-  baje: 'बजे',
-  kamzor: 'कमज़ोर',
-  mazboot: 'मज़बूत',
-  daleel: 'दलील',
-  daleelein: 'दलीलें',
-  zimmedari: 'ज़िम्मेदारी',
-  zimmedaari: 'ज़िम्मेदारी',
-  jeet: 'जीत',
-  gaye: 'गए',
-  gaya: 'गया',
-  gayi: 'गई',
-  aap: 'आप',
-  aapko: 'आपको',
-  aapne: 'आपने',
-  aapke: 'आपके',
-  unki: 'उनकी',
-  unka: 'उनका',
-  unke: 'उनके',
-  wali: 'वाली',
-  wale: 'वाले',
-  wala: 'वाला',
-  paaya: 'पाया',
-  karna: 'करना',
-  record: 'रिकॉर्ड',
-  jhoot: 'झूठ',
-  jhooth: 'झूठ',
-  sacch: 'सच',
-  sach: 'सच',
-  haar: 'हार',
-  haq: 'हक़',
-  dono: 'दोनों',
-  bhai: 'भाई',
-  saab: 'साहब',
-  sahab: 'साहब',
-  naya: 'नया',
-  pichhla: 'पिछला',
-  pichhle: 'पिछले',
-  zikr: 'ज़िक्र',
-  dhoya: 'धोया',
-  dhoyega: 'धोएगा',
-  banayega: 'बनाएगा',
-  laana: 'लाना',
-  suna: 'सुना',
-  pakad: 'पकड़',
-  pakde: 'पकड़े',
-  phir: 'फिर',
-};
-
-/**
- * Formats display Roman Hinglish text for Web Speech API synthesis WITHOUT changing UI text.
- * - For `hi-IN` voices: maps known common Roman-Hindi words to Devanagari while preserving
- *   English words, acronyms, numbers, and proper names verbatim.
- * - For `en-IN`/other voices: keeps clean Roman text with smoothed punctuation/units.
- */
-export function formatJudgeSpeechText(
-  displayText: string,
-  voiceLang = 'hi-IN',
-  protectedWords: string[] = [],
-): string {
-  const smoothed = displayText
-    .replace(/°\s*C\b/gi, ' degree ')
-    .replace(/[—–]/g, ', ')
-    .replace(/["“”]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  if (!smoothed) return '';
-
-  // Only convert curated Hindi words when the selected TTS voice is Hindi (`hi*`)
-  if (!voiceLang.toLowerCase().startsWith('hi')) {
-    return smoothed;
-  }
-
-  const protectedWordSet = new Set(
-    protectedWords.map((word) => word.trim().toLocaleLowerCase()).filter(Boolean),
-  );
-
-  return smoothed.replace(/\b[A-Za-z]+\b/g, (word) => {
-    // Keep ALL-CAPS acronyms (e.g., AC, CID, CCTV) and capitalized proper names intact
-    if (word.length >= 2 && word === word.toUpperCase()) {
-      return word;
-    }
-    const lower = word.toLowerCase();
-    if (protectedWordSet.has(lower)) return word;
-    return HI_TTS_WORD_MAP[lower] ?? word;
-  });
-}
-
 export interface SpeakJudgeOptions {
   enabled?: boolean;
   muted?: boolean;
   rate?: number;
+  judgeId?: JudgePersonaId;
+  scriptMode?: JudgeScriptMode;
   protectedWords?: string[];
   onStart?: () => void;
   onEnd?: () => void;
@@ -538,15 +350,77 @@ function setCachedAudioUrl(key: string, url: string): void {
   neuralAudioUrlCache.set(key, url);
 }
 
-async function fetchNeuralJudgeAudioUrl(cleanText: string): Promise<string | null> {
+function attachCourtroomStudioChain(audio: HTMLAudioElement): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const AudioCtx =
+    window.AudioContext ||
+    (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return () => {};
+
+  try {
+    if (!studioAudioCtx || studioAudioCtx.state === 'closed') {
+      studioAudioCtx = new AudioCtx();
+    }
+    if (studioAudioCtx.state === 'suspended') {
+      void studioAudioCtx.resume().catch(() => {});
+    }
+
+    const source = studioAudioCtx.createMediaElementSource(audio);
+
+    // Subtle low-shelf courtroom body + crisp vocal presence + broadcast compressor
+    const lowShelf = studioAudioCtx.createBiquadFilter();
+    lowShelf.type = 'lowshelf';
+    lowShelf.frequency.value = 140;
+    lowShelf.gain.value = 2.4;
+
+    const presencePeak = studioAudioCtx.createBiquadFilter();
+    presencePeak.type = 'peaking';
+    presencePeak.frequency.value = 2800;
+    presencePeak.Q.value = 1.0;
+    presencePeak.gain.value = 2.2;
+
+    const compressor = studioAudioCtx.createDynamicsCompressor();
+    compressor.threshold.value = -18;
+    compressor.knee.value = 12;
+    compressor.ratio.value = 4;
+    compressor.attack.value = 0.004;
+    compressor.release.value = 0.18;
+
+    source.connect(lowShelf);
+    lowShelf.connect(presencePeak);
+    presencePeak.connect(compressor);
+    compressor.connect(studioAudioCtx.destination);
+
+    return () => {
+      try {
+        source.disconnect();
+        lowShelf.disconnect();
+        presencePeak.disconnect();
+        compressor.disconnect();
+      } catch {
+        // Ignore disconnect errors
+      }
+    };
+  } catch {
+    return () => {};
+  }
+}
+
+async function fetchNeuralJudgeAudioUrl(
+  cleanText: string,
+  judgeId: JudgePersonaId = DEFAULT_JUDGE_ID,
+  scriptMode: JudgeScriptMode = 'roman',
+  protectedWords: string[] = [],
+): Promise<string | null> {
   if (typeof window === 'undefined' || typeof fetch !== 'function' || typeof Audio === 'undefined') {
     return null;
   }
 
-  const cached = getCachedAudioUrl(cleanText);
+  const cacheKey = `${judgeId}::${scriptMode}::${cleanText}`;
+  const cached = getCachedAudioUrl(cacheKey);
   if (cached) return cached;
 
-  const existingPromise = inFlightTtsRequests.get(cleanText);
+  const existingPromise = inFlightTtsRequests.get(cacheKey);
   if (existingPromise) return existingPromise;
 
   if (Date.now() < neuralCooldownUntil) {
@@ -558,10 +432,15 @@ async function fetchNeuralJudgeAudioUrl(cleanText: string): Promise<string | nul
     const timer = controller ? setTimeout(() => controller.abort(), TTS_FETCH_TIMEOUT_MS) : null;
 
     try {
-      const response = await fetch(TTS_ENDPOINT, {
+      const response = await fetch(getTtsEndpointUrl(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: cleanText }),
+        body: JSON.stringify({
+          text: cleanText,
+          judgeId,
+          scriptMode,
+          ...(protectedWords.length > 0 ? { protectedWords } : {}),
+        }),
         signal: controller?.signal,
       });
 
@@ -585,41 +464,51 @@ async function fetchNeuralJudgeAudioUrl(cleanText: string): Promise<string | nul
       const blobUrl = decodeBase64ToBlobUrl(data.audioBase64, data.mimeType || 'audio/wav');
       if (!blobUrl) return null;
 
-      setCachedAudioUrl(cleanText, blobUrl);
+      setCachedAudioUrl(cacheKey, blobUrl);
       return blobUrl;
     } catch {
       neuralCooldownUntil = Date.now() + NEURAL_COOLDOWN_MS;
       return null;
     } finally {
       if (timer) clearTimeout(timer);
-      inFlightTtsRequests.delete(cleanText);
+      inFlightTtsRequests.delete(cacheKey);
     }
   })();
 
-  inFlightTtsRequests.set(cleanText, requestPromise);
+  inFlightTtsRequests.set(cacheKey, requestPromise);
   return requestPromise;
 }
 
 export interface PrefetchJudgeOptions {
   enabled?: boolean;
   muted?: boolean;
+  judgeId?: JudgePersonaId;
+  scriptMode?: JudgeScriptMode;
+  protectedWords?: string[];
 }
 
 /**
- * Starts neural Hinglish male voice synthesis in the background (for example while a meme clip
- * is playing) so Judge Kalesh speaks with zero latency the instant the meme ends.
+ * Starts neural Hinglish voice synthesis in the background (for example while a meme clip
+ * is playing) so the selected Judge speaks with zero latency the instant the meme ends.
  */
 export function prefetchJudgeVoice(text: string, options: PrefetchJudgeOptions = {}): void {
-  const { enabled = true, muted = false } = options;
+  const {
+    enabled = true,
+    muted = false,
+    judgeId = DEFAULT_JUDGE_ID,
+    scriptMode = 'roman',
+    protectedWords = [],
+  } = options;
   const clean = text.trim();
   if (!enabled || muted || !clean) return;
-  void fetchNeuralJudgeAudioUrl(clean);
+  void fetchNeuralJudgeAudioUrl(clean, judgeId, scriptMode, protectedWords);
 }
 
 function speakWithMaleBrowserFallback(
   cleanText: string,
   expectedGen: number,
-  rate: number,
+  judgeId: JudgePersonaId,
+  rateOverride: number | undefined,
   protectedWords: string[],
   onStart: (() => void) | undefined,
   finish: () => void,
@@ -631,6 +520,7 @@ function speakWithMaleBrowserFallback(
 
   try {
     window.speechSynthesis.cancel();
+    const persona = getJudgePersona(judgeId);
     const voice = pickBestMaleIndianVoice(cleanText);
     const spokenText = normalizeHinglishForSpeech(cleanText, voice, protectedWords);
     if (!spokenText) {
@@ -646,8 +536,9 @@ function speakWithMaleBrowserFallback(
       utterance.lang = 'en-IN';
     }
 
-    utterance.rate = Math.min(Math.max(rate, 0.85), 1.08);
-    utterance.pitch = 0.88;
+    const baseRate = rateOverride ?? persona.browserRate;
+    utterance.rate = Math.min(Math.max(baseRate, 0.82), 1.12);
+    utterance.pitch = persona.browserPitch;
     utterance.volume = 1;
 
     activeUtterance = utterance;
@@ -677,7 +568,9 @@ export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): 
   const {
     enabled = true,
     muted = false,
-    rate = 0.97,
+    rate,
+    judgeId = DEFAULT_JUDGE_ID,
+    scriptMode = 'roman',
     protectedWords = [],
     onStart,
     onEnd,
@@ -703,7 +596,7 @@ export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): 
   activeFinishCallback = finish;
 
   void (async () => {
-    const neuralUrl = await fetchNeuralJudgeAudioUrl(clean);
+    const neuralUrl = await fetchNeuralJudgeAudioUrl(clean, judgeId, scriptMode, protectedWords);
     if (myGen !== speechGeneration) {
       finish();
       return;
@@ -715,11 +608,15 @@ export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): 
         audio.preload = 'auto';
         audio.volume = 1;
         activeJudgeAudio = audio;
+        const cleanupStudio = attachCourtroomStudioChain(audio);
+        activeAudioCleanup = cleanupStudio;
 
         let settled = false;
         const cleanupAudio = () => {
           if (settled) return;
           settled = true;
+          cleanupStudio();
+          if (activeAudioCleanup === cleanupStudio) activeAudioCleanup = null;
           if (activeJudgeAudio === audio) {
             activeJudgeAudio = null;
           }
@@ -730,10 +627,20 @@ export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): 
         audio.onerror = () => {
           if (settled) return;
           settled = true;
+          cleanupStudio();
+          if (activeAudioCleanup === cleanupStudio) activeAudioCleanup = null;
           if (activeJudgeAudio === audio) {
             activeJudgeAudio = null;
           }
-          speakWithMaleBrowserFallback(clean, myGen, rate, protectedWords, onStart, finish);
+          speakWithMaleBrowserFallback(
+            clean,
+            myGen,
+            judgeId,
+            rate,
+            protectedWords,
+            onStart,
+            finish,
+          );
         };
         audio.onplay = () => {
           if (!settled && myGen === speechGeneration) {
@@ -744,6 +651,8 @@ export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): 
         await audio.play();
         if (myGen !== speechGeneration) {
           settled = true;
+          cleanupStudio();
+          if (activeAudioCleanup === cleanupStudio) activeAudioCleanup = null;
           try {
             audio.pause();
           } catch {
@@ -756,6 +665,10 @@ export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): 
         }
         return;
       } catch {
+        if (activeAudioCleanup) {
+          activeAudioCleanup();
+          activeAudioCleanup = null;
+        }
         if (activeJudgeAudio) {
           try {
             activeJudgeAudio.onended = null;
@@ -770,7 +683,15 @@ export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): 
       }
     }
 
-    speakWithMaleBrowserFallback(clean, myGen, rate, protectedWords, onStart, finish);
+    speakWithMaleBrowserFallback(
+      clean,
+      myGen,
+      judgeId,
+      rate,
+      protectedWords,
+      onStart,
+      finish,
+    );
   })();
 }
 
@@ -783,6 +704,11 @@ export function speakAccessibilityFallback(text: string, enabled: boolean): void
 
 export function stopJudgeVoice(): void {
   speechGeneration += 1;
+
+  if (activeAudioCleanup) {
+    activeAudioCleanup();
+    activeAudioCleanup = null;
+  }
 
   if (activeJudgeAudio) {
     try {

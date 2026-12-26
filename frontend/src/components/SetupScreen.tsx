@@ -13,10 +13,14 @@ import {
   Radio,
   Tag,
   Link2,
+  Volume2,
+  Square,
 } from 'lucide-react';
-import type { RoomLobbyInfo } from '../../../shared/types';
+import type { JudgePersonaId, RoomLobbyInfo } from '../../../shared/types';
+import { DEFAULT_JUDGE_ID, JUDGE_PERSONAS, getJudgePersona } from '../../../shared/judges';
 import { DEFAULT_PLAYER_NAMES, SAMPLE_CASES } from '../../../shared/mockJudge';
 import { isValidJoinCode, normalizeJoinCode, type RealtimeChannelStatus } from '../lib/realtime';
+import { speakJudgeVoice, stopJudgeVoice } from '../lib/speech';
 import type { AppCopy, ScriptMode } from '../lib/copy';
 import { JudgeFallbackSvg } from './landing/LandingArtwork';
 
@@ -39,6 +43,7 @@ interface SetupScreenProps {
     player1Name: string;
     player2Name: string;
     caseText: string;
+    judgeId: JudgePersonaId;
     mode: 'local' | 'online';
   }) => void;
   onJoinOnlineRoom: (joinCode: string, guestName?: string) => void;
@@ -85,8 +90,12 @@ export function SetupScreen({
   const [guestNameInput, setGuestNameInput] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [selectedJudgeId, setSelectedJudgeId] = useState<JudgePersonaId>(DEFAULT_JUDGE_ID);
+  const [previewingJudgeId, setPreviewingJudgeId] = useState<JudgePersonaId | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [judgeImgFailed, setJudgeImgFailed] = useState(false);
+
+  useEffect(() => () => stopJudgeVoice(), []);
 
   useEffect(() => {
     if (initialCaseText?.trim()) {
@@ -204,10 +213,13 @@ export function SetupScreen({
       return;
     }
     setError(null);
+    stopJudgeVoice();
+    setPreviewingJudgeId(null);
     onStart({
       player1Name: p1.slice(0, 24),
       player2Name: p2.slice(0, 24),
       caseText: trimmedCase.slice(0, 140),
+      judgeId: selectedJudgeId,
       mode: playMode,
     });
   };
@@ -266,10 +278,38 @@ export function SetupScreen({
     playMode === 'local' ||
     (playMode === 'online' && onlineAction === 'create' && Boolean(createdLobby));
 
+  const activeJudge = getJudgePersona(selectedJudgeId);
+  const activeJudgeName = scriptMode === 'devanagari' ? activeJudge.nameHi : activeJudge.nameRoman;
+  const activeJudgeTagline =
+    scriptMode === 'devanagari' ? activeJudge.taglineHi : activeJudge.taglineRoman;
+  const activeJudgeBadge =
+    scriptMode === 'devanagari' ? activeJudge.archetypeBadgeHi : activeJudge.archetypeBadgeRoman;
   const judgeGreeting =
     scriptMode === 'devanagari'
-      ? '“सबूत लाओ या बहाना — आज कटघरे में दोनों की सुनवाई पक्की है!”'
-      : '“Saboot lao ya bahana — aaj katghare mein dono ki dhulai pakki hai!”';
+      ? `“${activeJudge.sampleGreetingHi}”`
+      : `“${activeJudge.sampleGreetingRoman}”`;
+
+  const handlePreviewJudgeVoice = (judgeId: JudgePersonaId) => {
+    if (previewingJudgeId === judgeId) {
+      stopJudgeVoice();
+      setPreviewingJudgeId(null);
+      return;
+    }
+    const persona = getJudgePersona(judgeId);
+    const sample =
+      scriptMode === 'devanagari' ? persona.sampleGreetingHi : persona.sampleGreetingRoman;
+    setPreviewingJudgeId(judgeId);
+    speakJudgeVoice(sample, {
+      enabled: true,
+      muted: false,
+      judgeId,
+      scriptMode,
+      onStart: () => setPreviewingJudgeId(judgeId),
+      onEnd: () => {
+        setPreviewingJudgeId((curr) => (curr === judgeId ? null : curr));
+      },
+    });
+  };
 
   return (
     <section className="w-full max-w-6xl mx-auto space-y-5">
@@ -312,12 +352,12 @@ export function SetupScreen({
             )}
           </div>
           <div className="min-w-0 space-y-1">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="rounded bg-[#FFD84D] px-1.5 py-0.5 font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#0A080D]">
-                {copy.court.judgeName}
+                {activeJudgeName}
               </span>
               <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#AAA2B0]">
-                BENCH // READY
+                {activeJudgeBadge}
               </span>
             </div>
             <p className="text-xs sm:text-[13px] font-medium text-[#F8F5F0] leading-snug">
@@ -683,6 +723,85 @@ export function SetupScreen({
             </div>
           )}
 
+          {/* Judge Persona Selector + Voice Preview */}
+          {showCaseAndPlayers && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono-label text-[11px] font-bold uppercase tracking-widest text-[#FFD84D]">
+                  03 // {copy.setup.judgeSelectorLabel}
+                </p>
+                <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#AAA2B0]">
+                  {JUDGE_PERSONAS.length} VOICES
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {JUDGE_PERSONAS.map((persona) => {
+                  const isSelected = persona.id === selectedJudgeId;
+                  const label = scriptMode === 'devanagari' ? persona.nameHi : persona.nameRoman;
+                  return (
+                    <button
+                      key={persona.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedJudgeId(persona.id);
+                        if (previewingJudgeId && previewingJudgeId !== persona.id) {
+                          stopJudgeVoice();
+                          setPreviewingJudgeId(null);
+                        }
+                      }}
+                      className={`min-h-[34px] rounded-md border px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                        isSelected
+                          ? 'border-[#FFD84D] bg-[#FFD84D] text-[#0A080D] shadow-[2px_2px_0_#FF3F91]'
+                          : 'border-white/15 bg-[#0A080D] text-[#F8F5F0] hover:border-white/35'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="rounded-lg border border-[#FFD84D]/50 bg-[#1C1721] p-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-editorial text-sm font-bold text-[#F8F5F0] truncate">
+                      {activeJudgeName}
+                    </span>
+                    <span className="rounded bg-[#0A080D] border border-white/15 px-1.5 py-0.5 font-mono-label text-[9px] font-bold uppercase text-[#FFD84D]">
+                      {activeJudgeBadge}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#AAA2B0] mt-0.5 leading-snug">
+                    {activeJudgeTagline}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handlePreviewJudgeVoice(selectedJudgeId)}
+                  className={`shrink-0 min-h-[36px] rounded-md border-2 border-[#0A080D] px-3 py-1.5 font-mono-label text-[11px] font-bold uppercase tracking-wide flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0_#0A080D] transition ${
+                    previewingJudgeId === selectedJudgeId
+                      ? 'bg-[#FF3F91] text-[#0A080D]'
+                      : 'bg-[#22E6FF] text-[#0A080D] hover:-translate-y-0.5'
+                  }`}
+                >
+                  {previewingJudgeId === selectedJudgeId ? (
+                    <>
+                      <Square className="w-3 h-3 fill-current" />
+                      <span>{copy.setup.stopVoiceButton}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>{copy.setup.testVoiceButton}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Error + CTA when NOT showing the right-hand paper column (Online Create Step 1 / Join) */}
           {!showCaseAndPlayers && (
             <div className="space-y-3 pt-1">
@@ -721,7 +840,7 @@ export function SetupScreen({
               <div className="flex items-start justify-between gap-2 mb-3">
                 <div>
                   <p className="font-mono-label text-[10px] font-bold uppercase tracking-widest text-[#5A4E63]">
-                    03 // EVIDENCE FILING
+                    04 // EVIDENCE FILING
                   </p>
                   <label
                     htmlFor="case-text"

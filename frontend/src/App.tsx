@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Languages, ArrowLeft } from 'lucide-react';
 import { CourtLogoMark } from './components/landing/LandingArtwork';
 import type {
+  JudgePersonaId,
   PlayerSlot,
   JudgeSource,
   ReactionKey,
@@ -11,6 +12,7 @@ import type {
   Turn,
   Verdict,
 } from '../../shared/types';
+import { DEFAULT_JUDGE_ID, getJudgePersona } from '../../shared/judges';
 import { getCopy, type ScriptMode } from './lib/copy';
 import { requestJudgeRoast, requestJudgeVerdict } from './lib/judgeClient';
 import { buildTurnVoiceSpeech } from './lib/turnSpeech';
@@ -34,6 +36,7 @@ import {
 } from './lib/realtime';
 import {
   isSpeechSynthesisSupported,
+  prefetchJudgeVoice,
   speakJudgeVoice,
   stopJudgeVoice,
 } from './lib/speech';
@@ -53,10 +56,11 @@ function getInitialRoomCodeFromUrl(): string {
 }
 
 function buildCourtOpenSpeech(targetRoom: Room, mode: ScriptMode): string {
+  const persona = getJudgePersona(targetRoom.judgeId);
   if (mode === 'devanagari') {
-    return `ऑर्डर, ऑर्डर! ${targetRoom.player1Name} और ${targetRoom.player2Name} का कलेश शुरू! ${targetRoom.player1Name}, पहले आप अपना पॉइंट बोलो!`;
+    return `${persona.openerPrefixHi} ${targetRoom.player1Name} और ${targetRoom.player2Name} का कलेश शुरू! ${targetRoom.player1Name}, पहले आप अपना पॉइंट बोलो!`;
   }
-  return `Order, order! ${targetRoom.player1Name} aur ${targetRoom.player2Name} ka court shuru! ${targetRoom.player1Name}, pehle aap apna point bolo!`;
+  return `${persona.openerPrefixRoman} ${targetRoom.player1Name} aur ${targetRoom.player2Name} ka court shuru! ${targetRoom.player1Name}, pehle aap apna point bolo!`;
 }
 
 function buildVerdictVoiceSpeech(
@@ -188,7 +192,17 @@ export default function App() {
     setIsJudgeSpeaking(false);
 
     if (speechAfterMeme.trim()) {
-      pendingSpeechRef.current = { triggerId: nextTriggerId, text: speechAfterMeme.trim() };
+      const cleanSpeech = speechAfterMeme.trim();
+      pendingSpeechRef.current = { triggerId: nextTriggerId, text: cleanSpeech };
+      prefetchJudgeVoice(cleanSpeech, {
+        enabled: ttsEnabledRef.current,
+        muted: mutedRef.current,
+        judgeId: roomRef.current?.judgeId ?? DEFAULT_JUDGE_ID,
+        scriptMode: scriptModeRef.current,
+        protectedWords: [roomRef.current?.player1Name, roomRef.current?.player2Name].filter(
+          (name): name is string => Boolean(name),
+        ),
+      });
     } else {
       pendingSpeechRef.current = null;
     }
@@ -204,6 +218,8 @@ export default function App() {
     speakJudgeVoice(text, {
       enabled: ttsEnabledRef.current,
       muted: mutedRef.current,
+      judgeId: roomRef.current?.judgeId ?? DEFAULT_JUDGE_ID,
+      scriptMode: scriptModeRef.current,
       protectedWords: [roomRef.current?.player1Name, roomRef.current?.player2Name].filter(
         (name): name is string => Boolean(name),
       ),
@@ -270,6 +286,7 @@ export default function App() {
           player2: currentRoom.player2Name,
         },
         turns: currentTurns,
+        judgeId: currentRoom.judgeId,
       },
       scriptModeRef.current
     );
@@ -289,10 +306,18 @@ export default function App() {
       createdAt: new Date().toISOString(),
     };
 
-    pendingVerdictSpeechRef.current = buildVerdictVoiceSpeech(
+    const verdictSpeech = buildVerdictVoiceSpeech(
       finalVerdict,
       scriptModeRef.current,
     );
+    pendingVerdictSpeechRef.current = verdictSpeech;
+    prefetchJudgeVoice(verdictSpeech, {
+      enabled: ttsEnabledRef.current,
+      muted: mutedRef.current,
+      judgeId: currentRoom.judgeId ?? DEFAULT_JUDGE_ID,
+      scriptMode: scriptModeRef.current,
+      protectedWords: [currentRoom.player1Name, currentRoom.player2Name],
+    });
     verdictRef.current = finalVerdict;
     const verdictSource: JudgeSource = usedFallback ? 'fallback' : 'live';
     setJudgeSource(verdictSource);
@@ -392,10 +417,18 @@ export default function App() {
       const incomingVerdict = event.payload;
       setJudgeSource(incomingVerdict.judgeSource ?? null);
       if (roomRef.current) {
-        pendingVerdictSpeechRef.current = buildVerdictVoiceSpeech(
+        const verdictSpeech = buildVerdictVoiceSpeech(
           incomingVerdict,
           scriptModeRef.current,
         );
+        pendingVerdictSpeechRef.current = verdictSpeech;
+        prefetchJudgeVoice(verdictSpeech, {
+          enabled: ttsEnabledRef.current,
+          muted: mutedRef.current,
+          judgeId: roomRef.current.judgeId ?? DEFAULT_JUDGE_ID,
+          scriptMode: scriptModeRef.current,
+          protectedWords: [roomRef.current.player1Name, roomRef.current.player2Name],
+        });
       }
       verdictRef.current = incomingVerdict;
       setVerdict(incomingVerdict);
@@ -523,6 +556,7 @@ export default function App() {
     player1Name: string;
     player2Name: string;
     caseText: string;
+    judgeId: JudgePersonaId;
     mode: 'local' | 'online';
   }) => {
     const useOnline = data.mode === 'online' && realtimeAvailable;
@@ -531,6 +565,7 @@ export default function App() {
       id: makeLocalId('room'),
       joinCode,
       roomTag: createdLobby?.roomTag,
+      judgeId: data.judgeId,
       status: 'p1_turn',
       player1Name: data.player1Name,
       player2Name: data.player2Name,
@@ -615,6 +650,7 @@ export default function App() {
         voiceInput,
         ...(voiceInput && voiceAlternatives.length > 0 ? { voiceAlternatives } : {}),
         priorTurns: turns,
+        judgeId: room.judgeId,
       },
       scriptMode
     );

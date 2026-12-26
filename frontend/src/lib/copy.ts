@@ -51,6 +51,10 @@ export interface AppCopy {
     realtimeErrorDesc: string;
     cancelJoin: string;
     startButton: string;
+    judgeSelectorLabel: string;
+    testVoiceButton: string;
+    testingVoiceButton: string;
+    stopVoiceButton: string;
     validationName: string;
     validationCase: string;
     vs: string;
@@ -183,6 +187,10 @@ const DEVANAGARI_COPY: AppCopy = {
     realtimeErrorDesc: 'Supabase कनेक्शन में दिक्कत आ रही है — .env में Supabase URL/key चेक करें।',
     cancelJoin: 'वापस जाएं',
     startButton: 'अदालत शुरू करो',
+    judgeSelectorLabel: 'अपना जज चुनें',
+    testVoiceButton: 'आवाज़ सुनें',
+    testingVoiceButton: 'जज बोल रहे हैं...',
+    stopVoiceButton: 'रोकें',
     validationName: 'दोनों खिलाड़ियों के नाम लिखना ज़रूरी है।',
     validationCase: 'कृपया कलेश का मामला लिखें या ऊपर से चुनें।',
     vs: 'बनाम',
@@ -315,6 +323,10 @@ const ROMAN_COPY: AppCopy = {
     realtimeErrorDesc: 'Supabase realtime connection fail hua — .env mein Supabase URL/key check karein.',
     cancelJoin: 'Cancel',
     startButton: 'Court shuru karo',
+    judgeSelectorLabel: 'Apna Judge Chunein',
+    testVoiceButton: 'Test Voice',
+    testingVoiceButton: 'Speaking...',
+    stopVoiceButton: 'Stop',
     validationName: 'Dono players ke naam likhna zaroori hai.',
     validationCase: 'Please kalesh likhein ya upar se sample chunein.',
     vs: 'VS',
