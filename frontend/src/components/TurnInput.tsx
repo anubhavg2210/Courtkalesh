@@ -236,11 +236,11 @@ export function TurnInput({
       </div>
 
       {timedMode && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#ffd21f]/50 bg-[#ffd21f]/10 px-2.5 py-1.5">
-          <span className="text-xs font-extrabold text-[#ffd21f] tabular-nums" role="timer">
+        <div className="flex items-center justify-between gap-2 rounded-md border border-[#FFD84D]/50 bg-[#FFD84D]/10 px-3 py-1.5">
+          <span className="font-mono-label text-xs font-extrabold text-[#FFD84D] tabular-nums" role="timer">
             {`00:${String(secondsLeft).padStart(2, '0')}`}
           </span>
-          <span className="text-[11px] font-semibold text-[#e5d6ee]">
+          <span className="font-mono-label text-[11px] font-semibold uppercase tracking-wider text-[#F8F5F0]">
             {timerExpired ? copy.court.turnTimerExpired : copy.court.turnTimerLabel}
           </span>
         </div>

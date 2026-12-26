@@ -255,7 +255,7 @@ export function MemeOverlay({
 
       {/* Actual meme visual frame — never substitutes emoji or fake art */}
       {!isVisualMissing && (
-        <div className="relative rounded-xl border-2 border-[#0b0410] bg-[#120718] overflow-hidden">
+        <div className="relative rounded-lg border-2 border-[#0A080D] bg-[#0A080D] overflow-hidden">
           <img
             src={spec.visualPath}
             alt={label}
