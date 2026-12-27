@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Film,
-  Volume2,
   RotateCw,
   Play,
   Disc3,
+  Shuffle,
 } from 'lucide-react';
 import type { ReactionKey } from '../../../shared/types';
 import {
   MEME_MAP,
+  MEME_POOLS,
+  MOOD_LABELS,
   getMemeText,
+  getPreferredClips,
   playMemeAudio,
   type MemeAudioClip,
   type MemeAssetSpec,
   type MemeAvailabilityReport,
+  type MemeCategory,
 } from '../lib/memeMap';
 import type { AppCopy, ScriptMode } from '../lib/copy';
 
@@ -30,29 +34,19 @@ interface MemeOverlayProps {
   onSpeechReady?: (triggerId: number) => void;
 }
 
-function getAvailableAlternates(
-  spec: MemeAssetSpec,
-  assetReport: MemeAvailabilityReport | null
-) {
-  return (spec.alternateAudio ?? []).filter(
-    (clip) => assetReport?.available[clip.filename] !== false
-  );
-}
+const CATEGORY_BADGE_STYLES: Record<MemeCategory, string> = {
+  winning: 'border-[#6fffb0]/60 bg-[#6fffb0]/15 text-[#8affc1]',
+  losing: 'border-[#FF3F91]/60 bg-[#FF3F91]/15 text-[#ffb0d0]',
+  random: 'border-[#22E6FF]/60 bg-[#22E6FF]/15 text-[#8beeff]',
+};
 
 function getAvailableClips(
   spec: MemeAssetSpec,
   assetReport: MemeAvailabilityReport | null,
 ) {
-  return [
-    {
-      filename: spec.audioFilename,
-      path: spec.audioPath,
-      label: spec.audioTitle,
-      volume: spec.volume,
-      maxDurationMs: spec.maxAudioDurationMs,
-    },
-    ...(spec.alternateAudio ?? []),
-  ].filter((clip) => assetReport?.available[clip.filename] !== false);
+  return MEME_POOLS[spec.category].filter(
+    (clip) => assetReport?.available[clip.filename] !== false,
+  );
 }
 
 export function MemeOverlay({
@@ -69,12 +63,15 @@ export function MemeOverlay({
 }: MemeOverlayProps) {
   const spec = MEME_MAP[reactionKey];
   const { label, caption } = getMemeText(spec, scriptMode);
-  const selectionRef = useRef({ lastTriggerId: -1 });
+  const selectionRef = useRef({ lastKey: '' });
+  const notifiedSelectionKeyRef = useRef('');
   const [cycleSelection, setCycleSelection] = useState<{
-    triggerId: number;
+    selectionKey: string;
     clip: MemeAudioClip | null;
-  }>({ triggerId: 0, clip: null });
-  const triggerClip = cycleSelection.triggerId === triggerId ? cycleSelection.clip : null;
+  }>({ selectionKey: '', clip: null });
+  const currentSelectionKey = `${reactionKey}:${triggerId}`;
+  const triggerClip =
+    cycleSelection.selectionKey === currentSelectionKey ? cycleSelection.clip : null;
 
   const [visualFailed, setVisualFailed] = useState(false);
   const [audioFailed, setAudioFailed] = useState(false);
@@ -87,23 +84,23 @@ export function MemeOverlay({
   const reportKnowsAudio = triggerClip !== null;
   const isVisualMissing = reportKnowsVisual === false || visualFailed;
   const isAudioMissing = !reportKnowsAudio || audioFailed;
-  const alternateClips = getAvailableAlternates(spec, assetReport);
+  const poolClips = getAvailableClips(spec, assetReport);
 
   useEffect(() => {
-    if (triggerId <= 0 || selectionRef.current.lastTriggerId === triggerId) return;
-    const options = getAvailableClips(spec, assetReport);
-    selectionRef.current.lastTriggerId = triggerId;
-    const seedText = `${reactionKey}:${triggerId}`;
+    if (triggerId <= 0 || selectionRef.current.lastKey === currentSelectionKey) return;
+    const options = getPreferredClips(spec, assetReport?.available);
+    selectionRef.current.lastKey = currentSelectionKey;
+    const seedText = currentSelectionKey;
     let seed = 0;
     for (const char of seedText) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619);
     seed ^= seed >>> 16;
     seed = Math.imul(seed, 0x7feb352d);
     seed ^= seed >>> 15;
     setCycleSelection({
-      triggerId,
+      selectionKey: currentSelectionKey,
       clip: options.length > 0 ? options[(seed >>> 0) % options.length] : null,
     });
-  }, [triggerId, reactionKey, assetReport, spec]);
+  }, [triggerId, currentSelectionKey, assetReport, spec]);
 
   useEffect(() => {
     setVisualFailed(false);
@@ -113,12 +110,11 @@ export function MemeOverlay({
 
   useEffect(() => {
     if (triggerId <= 0) return;
-    if (cycleSelection.triggerId !== triggerId) return;
+    if (cycleSelection.selectionKey !== currentSelectionKey) return;
 
-    let notified = false;
     const notifySpeechReady = () => {
-      if (notified) return;
-      notified = true;
+      if (notifiedSelectionKeyRef.current === currentSelectionKey) return;
+      notifiedSelectionKeyRef.current = currentSelectionKey;
       onSpeechReadyRef.current?.(triggerId);
     };
 
@@ -145,14 +141,20 @@ export function MemeOverlay({
     return () => window.clearTimeout(timer);
   }, [
     triggerId,
-    reactionKey,
-    cycleSelection.triggerId,
+    currentSelectionKey,
+    cycleSelection.selectionKey,
     cycleSelection.clip?.path,
     cycleSelection.clip?.volume,
     muted,
     triggerClip?.path,
     triggerClip?.volume,
   ]);
+
+  const notifyPendingSpeechIfNeeded = () => {
+    if (triggerId <= 0 || notifiedSelectionKeyRef.current === currentSelectionKey) return;
+    notifiedSelectionKeyRef.current = currentSelectionKey;
+    onSpeechReadyRef.current?.(triggerId);
+  };
 
   const handlePlayPrimary = () => {
     if (muted || isAudioMissing) return;
@@ -163,15 +165,30 @@ export function MemeOverlay({
       triggerClip.volume,
       muted,
       () => setAudioFailed(true),
-      undefined,
+      notifiedSelectionKeyRef.current === currentSelectionKey
+        ? undefined
+        : notifyPendingSpeechIfNeeded,
       triggerClip.maxDurationMs,
     );
   };
 
-  const handlePlayAlternate = (path: string, volume: number, title: string) => {
-    if (muted) return;
-    setLastPlayedTitle(title);
-    playMemeAudio(path, volume, muted);
+  const handleShuffleClip = () => {
+    if (muted || poolClips.length <= 1) return;
+    const others = poolClips.filter((item) => item.filename !== triggerClip?.filename);
+    const candidates = others.length > 0 ? others : poolClips;
+    const next = candidates[Math.floor(Math.random() * candidates.length)];
+    setCycleSelection({ selectionKey: currentSelectionKey, clip: next });
+    setLastPlayedTitle(next.label);
+    playMemeAudio(
+      next.path,
+      next.volume,
+      muted,
+      () => setAudioFailed(true),
+      notifiedSelectionKeyRef.current === currentSelectionKey
+        ? undefined
+        : notifyPendingSpeechIfNeeded,
+      next.maxDurationMs,
+    );
   };
 
   return (
@@ -186,6 +203,11 @@ export function MemeOverlay({
           <Film className="w-3.5 h-3.5 text-[#FFD84D] shrink-0" />
           <span className="inline-block rounded border border-[#0A080D] bg-[#FFD84D] px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#0A080D] truncate">
             {label}
+          </span>
+          <span
+            className={`inline-block rounded border px-1.5 py-0.5 font-mono-label text-[9px] font-bold uppercase tracking-wider shrink-0 ${CATEGORY_BADGE_STYLES[spec.category]}`}
+          >
+            {spec.category}
           </span>
         </div>
 
@@ -213,10 +235,21 @@ export function MemeOverlay({
                 }`}
                 style={{ animationDuration: '4s' }}
               />
-              <div className="min-w-0">
+              <div className="min-w-0 flex items-center gap-1.5">
                 <p className="text-[11px] font-bold text-[#F8F5F0] truncate">
                   {lastPlayedTitle}
                 </p>
+                {triggerClip && (
+                  <span
+                    className={`rounded border px-1.5 py-0.5 font-mono-label text-[9px] font-bold uppercase tracking-wider shrink-0 ${
+                      triggerClip.explicit
+                        ? 'border-[#FF3F91]/70 bg-[#FF3F91]/20 text-[#ffb0d0]'
+                        : 'border-white/15 bg-white/5 text-[#AAA2B0]'
+                    }`}
+                  >
+                    {triggerClip.explicit ? '18+' : MOOD_LABELS[triggerClip.mood]}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -231,23 +264,20 @@ export function MemeOverlay({
             </button>
           </div>
 
-          {alternateClips.length > 0 && (
-            <div className="flex items-center flex-wrap gap-1.5 pt-1.5 border-t border-white/10">
+          {poolClips.length > 1 && (
+            <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10">
               <span className="font-mono-label text-[9px] font-bold uppercase tracking-wider text-[#AAA2B0]">
-                Bonus clip:
+                {spec.category} pool · {poolClips.length} clips
               </span>
-              {alternateClips.map((clip) => (
-                <button
-                  key={clip.filename}
-                  type="button"
-                  disabled={muted || isJudgeSpeaking}
-                  onClick={() => handlePlayAlternate(clip.path, clip.volume, clip.label)}
-                  className="inline-flex items-center gap-1 rounded border border-[#FF3F91]/60 bg-[#FF3F91]/15 px-2 py-0.5 text-[10px] font-bold text-[#ffb0d0] hover:bg-[#FF3F91]/25 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                >
-                  <Volume2 className="w-2.5 h-2.5" />
-                  <span>{clip.label}</span>
-                </button>
-              ))}
+              <button
+                type="button"
+                disabled={muted || isJudgeSpeaking}
+                onClick={handleShuffleClip}
+                className="inline-flex items-center gap-1 rounded border border-[#FF3F91]/60 bg-[#FF3F91]/15 px-2 py-0.5 text-[10px] font-bold text-[#ffb0d0] hover:bg-[#FF3F91]/25 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <Shuffle className="w-2.5 h-2.5" />
+                <span>Next {spec.category}</span>
+              </button>
             </div>
           )}
         </div>

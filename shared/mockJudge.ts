@@ -228,8 +228,41 @@ function detectReactionKey(
     'lekin',
   ];
 
+  const validPointSignals = [
+    'photo',
+    'screenshot',
+    'receipt',
+    'timestamp',
+    'sealed',
+    'cctv',
+    'video',
+    'recording',
+    'whatsapp',
+    'chat',
+    'message',
+    'history',
+    'proof hai',
+    'saboot hai',
+    'gawah hai',
+    'check kar',
+    'dekh lo',
+    'bill hai',
+    'फोटो',
+    'स्क्रीनशॉट',
+    'रसीद',
+    'वीडियो',
+    'रिकॉर्डिंग',
+    'सबूत है',
+    'गवाह है',
+    'चेक कर',
+    'देख लो',
+  ];
+
   if (poorMeSignals.some((word) => text.includes(word))) {
     return 'poor_me';
+  }
+  if (validPointSignals.some((word) => text.includes(word))) {
+    return 'valid_point';
   }
   if (priorTurns.length > 0 && contradictionSignals.some((word) => text.includes(word))) {
     return 'contradiction';

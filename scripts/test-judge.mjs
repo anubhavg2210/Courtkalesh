@@ -433,7 +433,25 @@ try {
       assert.equal(res.json.roasts[1].player, 'player2');
       assert.ok(typeof res.json.handoffPrompt === 'string' && res.json.handoffPrompt.includes('Kabir'));
       assert.doesNotMatch(res.json.judgeLine, /[\u0900-\u097F]/);
-      assert.ok(['poor_me', 'weak_excuse', 'contradiction'].includes(res.json.reactionKey));
+      assert.ok(['poor_me', 'weak_excuse', 'contradiction', 'valid_point'].includes(res.json.reactionKey));
+    } finally {
+      restoreEnv(snap);
+    }
+  });
+
+  await test('Evidence-backed bayaan returns valid_point reactionKey for winning memes', async () => {
+    const snap = snapshotEnv();
+    clearProviderEnv();
+    try {
+      const res = await invoke(roastHandler, 'POST', {
+        caseText: 'Chips packet kisne khatam kiya?',
+        playerNames,
+        speaker: 'player2',
+        transcript: 'Packet sealed tha, mere paas photo aur receipt hai!',
+        priorTurns: [],
+      });
+      assert.equal(res.status, 200);
+      assert.equal(res.json.reactionKey, 'valid_point');
     } finally {
       restoreEnv(snap);
     }

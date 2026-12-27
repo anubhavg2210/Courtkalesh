@@ -33,7 +33,7 @@ const DEFAULT_TTS_VOICE = 'en-in-advisor-3';
 const DEFAULT_STANDARD_MALE_VOICE = 'Orus';
 
 const MAX_TTS_TEXT_LENGTH = 450;
-const TOTAL_TTS_BUDGET_MS = 14_000;
+const TOTAL_TTS_BUDGET_MS = 28_000;
 const PER_ATTEMPT_TIMEOUT_MS = 4800;
 const MIN_ATTEMPT_BUDGET_MS = 1200;
 const MAX_CACHE_ENTRIES = 48;
@@ -587,7 +587,7 @@ async function runSingleEdgeSocketAttempt(
       throw new Error('Edge TTS attempt aborted');
     }
 
-    await tts.setMetadata(persona.edgeVoice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+    await tts.setMetadata(persona.edgeVoice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
     if (abortSignal?.aborted) {
       throw new Error('Edge TTS attempt aborted');
     }
@@ -699,13 +699,14 @@ async function synthesizeWithEdgeTtsReliable(
   await syncEdgeClockIfNeeded();
 
   const rounds: Array<{ concurrency: number; pauseBeforeMs: number; capMs: number }> = [
-    { concurrency: 1, pauseBeforeMs: 0, capMs: 5200 },
-    { concurrency: 2, pauseBeforeMs: 220, capMs: 5200 },
-    { concurrency: 2, pauseBeforeMs: 280, capMs: 4800 },
+    { concurrency: 1, pauseBeforeMs: 0, capMs: 14_000 },
+    { concurrency: 1, pauseBeforeMs: 200, capMs: 14_000 },
+    { concurrency: 1, pauseBeforeMs: 300, capMs: 12_000 },
   ];
 
   let lastErr: unknown;
-  for (const round of rounds) {
+  for (let i = 0; i < rounds.length; i += 1) {
+    const round = rounds[i];
     if (round.pauseBeforeMs > 0) {
       const remBeforePause = deadline - Date.now();
       if (remBeforePause <= MIN_ATTEMPT_BUDGET_MS + round.pauseBeforeMs) break;
@@ -715,15 +716,16 @@ async function synthesizeWithEdgeTtsReliable(
     const rem = deadline - Date.now();
     if (rem < MIN_ATTEMPT_BUDGET_MS) break;
 
+    const attemptTimeout = Math.min(rem, round.capMs);
     try {
-      return await raceEdgeSockets(
-        round.concurrency,
-        persona,
-        xmlSafeText,
-        Math.min(rem, round.capMs),
-      );
+      return round.concurrency === 1
+        ? await runSingleEdgeSocketAttempt(persona, xmlSafeText, attemptTimeout)
+        : await raceEdgeSockets(round.concurrency, persona, xmlSafeText, attemptTimeout);
     } catch (err) {
       lastErr = err;
+      const inner = err instanceof AggregateError ? err.errors[0] : err;
+      const msg = inner instanceof Error ? inner.message : String(inner);
+      console.warn(`[tts] Edge attempt ${i + 1} failed: ${msg}`);
     }
   }
 

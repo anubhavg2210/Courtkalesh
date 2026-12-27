@@ -171,9 +171,10 @@ function getTtsEndpointUrl(): string {
   return base ? `${base}/api/judge/tts` : '/api/judge/tts';
 }
 
-const TTS_FETCH_TIMEOUT_MS = 26_000;
+const TTS_FETCH_TIMEOUT_MS = 32_000;
 const NEURAL_404_COOLDOWN_MS = 4000;
 const CLIENT_RETRY_DELAY_MS = 250;
+const MAX_LOCKED_PROVIDER_RETRIES = 2;
 const MAX_CLIENT_AUDIO_CACHE = 32;
 
 const MALE_VOICE_HINT_RE =
@@ -354,15 +355,16 @@ function setCachedAudioUrl(key: string, url: string): void {
   neuralAudioUrlCache.set(key, url);
 }
 
-function attachCourtroomStudioChain(
-  audio: HTMLAudioElement,
-  judgeId: JudgePersonaId = DEFAULT_JUDGE_ID,
-): () => void {
-  if (typeof window === 'undefined') return () => {};
+/**
+ * Creates/resumes the shared Web Audio context during a user gesture so automatic
+ * judge speech after meme clips and async API calls is never silenced by autoplay rules.
+ */
+export function unlockJudgeAudio(): void {
+  if (typeof window === 'undefined') return;
   const AudioCtx =
     window.AudioContext ||
     (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AudioCtx) return () => {};
+  if (!AudioCtx) return;
 
   try {
     if (!studioAudioCtx || studioAudioCtx.state === 'closed') {
@@ -371,7 +373,23 @@ function attachCourtroomStudioChain(
     if (studioAudioCtx.state === 'suspended') {
       void studioAudioCtx.resume().catch(() => {});
     }
+  } catch {
+    // Ignore Web Audio failures; HTMLAudioElement still plays directly
+  }
+}
 
+function attachCourtroomStudioChain(
+  audio: HTMLAudioElement,
+  judgeId: JudgePersonaId = DEFAULT_JUDGE_ID,
+): () => void {
+  if (typeof window === 'undefined') return () => {};
+  if (!studioAudioCtx || studioAudioCtx.state !== 'running') {
+    // Never connect createMediaElementSource to a suspended AudioContext — that silences playback.
+    unlockJudgeAudio();
+    return () => {};
+  }
+
+  try {
     const eq = getJudgePersona(judgeId).studioEq;
     const source = studioAudioCtx.createMediaElementSource(audio);
 
@@ -511,8 +529,18 @@ async function fetchNeuralJudgeAudioUrl(
         Boolean(lockedProvider),
       );
 
-      if (!attempt.blobUrl && attempt.retryable && Date.now() >= routeMissingUntil) {
-        await new Promise((resolve) => setTimeout(resolve, CLIENT_RETRY_DELAY_MS));
+      const maxRetries = lockedProvider ? MAX_LOCKED_PROVIDER_RETRIES : 1;
+      for (
+        let retryIndex = 0;
+        !attempt.blobUrl &&
+        attempt.retryable &&
+        retryIndex < maxRetries &&
+        Date.now() >= routeMissingUntil;
+        retryIndex += 1
+      ) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, CLIENT_RETRY_DELAY_MS * (retryIndex + 1)),
+        );
         attempt = await requestTtsAudioOnce(
           cleanText,
           judgeId,
@@ -693,6 +721,11 @@ export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): 
           if (activeJudgeAudio === audio) {
             activeJudgeAudio = null;
           }
+          // Keep the judge voice consistent once a neural provider has succeeded for this judge.
+          if (lockedProviderByJudge.has(judgeId)) {
+            finish();
+            return;
+          }
           speakWithMaleBrowserFallback(
             clean,
             myGen,
@@ -725,7 +758,7 @@ export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): 
           finish();
         }
         return;
-      } catch {
+      } catch (err) {
         if (activeAudioCleanup) {
           activeAudioCleanup();
           activeAudioCleanup = null;
@@ -741,7 +774,23 @@ export function speakJudgeVoice(text: string, options: SpeakJudgeOptions = {}): 
           }
           activeJudgeAudio = null;
         }
+        const errName = err instanceof Error ? err.name : '';
+        // Do not swap to a different browser voice on autoplay block, cancellation, or once locked.
+        if (
+          errName === 'NotAllowedError' ||
+          errName === 'AbortError' ||
+          lockedProviderByJudge.has(judgeId)
+        ) {
+          finish();
+          return;
+        }
       }
+    }
+
+    // Never silently switch mid-hearing to the robotic OS browser voice after a neural voice succeeded.
+    if (lockedProviderByJudge.has(judgeId)) {
+      finish();
+      return;
     }
 
     speakWithMaleBrowserFallback(

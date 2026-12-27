@@ -26,6 +26,8 @@ import { logJudgeTiming } from './lib/performance';
 import {
   auditMemeAssets,
   duckMemeAudio,
+  JUDGE_INTRO_CLIP,
+  playMemeAudio,
   preloadMemeAssets,
   stopMemeAudio,
   type MemeAvailabilityReport,
@@ -45,6 +47,7 @@ import {
   prefetchJudgeVoice,
   speakJudgeVoice,
   stopJudgeVoice,
+  unlockJudgeAudio,
 } from './lib/speech';
 import { SetupScreen } from './components/SetupScreen';
 import { Courtroom } from './components/Courtroom';
@@ -140,6 +143,7 @@ export default function App() {
   const pendingEventsRef = useRef<RealtimeEvent[]>([]);
   const pendingSpeechRef = useRef<{ triggerId: number; text: string } | null>(null);
   const pendingVerdictSpeechRef = useRef<string | null>(null);
+  const speechSeqRef = useRef(0);
   const reactionTriggerIdRef = useRef(reactionTriggerId);
   const ttsEnabledRef = useRef(ttsEnabled);
   const mutedRef = useRef(muted);
@@ -181,6 +185,18 @@ export default function App() {
   };
 
   useEffect(() => {
+    const handleFirstGesture = () => {
+      unlockJudgeAudio();
+    };
+    window.addEventListener('pointerdown', handleFirstGesture, { passive: true });
+    window.addEventListener('keydown', handleFirstGesture, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleFirstGesture);
+      window.removeEventListener('keydown', handleFirstGesture);
+    };
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     void auditMemeAssets().then((report) => {
       if (!cancelled) {
@@ -190,6 +206,7 @@ export default function App() {
     preloadMemeAssets([
       'court_open',
       'judge_buffering',
+      'valid_point',
       'weak_excuse',
       'poor_me',
       'contradiction',
@@ -198,6 +215,7 @@ export default function App() {
     ]);
     return () => {
       cancelled = true;
+      speechSeqRef.current += 1;
       stopMemeAudio();
       stopJudgeVoice();
       teardownChannel();
@@ -207,6 +225,7 @@ export default function App() {
   const triggerReaction = (key: ReactionKey, line = '', speechAfterMeme = '') => {
     const nextTriggerId = reactionTriggerIdRef.current + 1;
     reactionTriggerIdRef.current = nextTriggerId;
+    speechSeqRef.current += 1;
 
     stopJudgeVoice();
     setIsJudgeSpeaking(false);
@@ -233,27 +252,48 @@ export default function App() {
   };
 
   const speakCourtText = (text: string) => {
-    let speechStarted = false;
-    const requestedAt = performance.now();
-    speakJudgeVoice(text, {
-      enabled: ttsEnabledRef.current,
-      muted: mutedRef.current,
-      judgeId: roomRef.current?.judgeId ?? DEFAULT_JUDGE_ID,
-      scriptMode: scriptModeRef.current,
-      protectedWords: [roomRef.current?.player1Name, roomRef.current?.player2Name].filter(
-        (name): name is string => Boolean(name),
-      ),
-      onStart: () => {
-        speechStarted = true;
-        logJudgeTiming('tts-start', performance.now() - requestedAt);
-        duckMemeAudio();
-        setIsJudgeSpeaking(true);
-      },
-      onEnd: () => {
-        if (speechStarted) stopMemeAudio();
-        setIsJudgeSpeaking(false);
-      },
-    });
+    const cleanText = text.trim();
+    if (!cleanText || mutedRef.current || !ttsEnabledRef.current) return;
+
+    const seq = speechSeqRef.current + 1;
+    speechSeqRef.current = seq;
+    stopJudgeVoice();
+    setIsJudgeSpeaking(false);
+
+    const startJudgeVoice = () => {
+      if (speechSeqRef.current !== seq || mutedRef.current || !ttsEnabledRef.current) return;
+      let speechStarted = false;
+      const requestedAt = performance.now();
+      speakJudgeVoice(cleanText, {
+        enabled: ttsEnabledRef.current,
+        muted: mutedRef.current,
+        judgeId: roomRef.current?.judgeId ?? DEFAULT_JUDGE_ID,
+        scriptMode: scriptModeRef.current,
+        protectedWords: [roomRef.current?.player1Name, roomRef.current?.player2Name].filter(
+          (name): name is string => Boolean(name),
+        ),
+        onStart: () => {
+          speechStarted = true;
+          logJudgeTiming('tts-start', performance.now() - requestedAt);
+          duckMemeAudio();
+          setIsJudgeSpeaking(true);
+        },
+        onEnd: () => {
+          if (speechStarted) stopMemeAudio();
+          setIsJudgeSpeaking(false);
+        },
+      });
+    };
+
+    // Always play kbc-question.mp3 right before Judge Kalesh speaks
+    playMemeAudio(
+      JUDGE_INTRO_CLIP.path,
+      JUDGE_INTRO_CLIP.volume,
+      mutedRef.current,
+      undefined,
+      startJudgeVoice,
+      JUDGE_INTRO_CLIP.maxDurationMs,
+    );
   };
 
   const handleTurnSpeechReady = (endedTriggerId: number) => {
@@ -272,6 +312,7 @@ export default function App() {
   };
 
   const resetLocalState = () => {
+    speechSeqRef.current += 1;
     pendingSpeechRef.current = null;
     pendingVerdictSpeechRef.current = null;
     stopMemeAudio();
@@ -538,6 +579,7 @@ export default function App() {
     setMuted((prev) => {
       const next = !prev;
       if (next) {
+        speechSeqRef.current += 1;
         pendingSpeechRef.current = null;
         pendingVerdictSpeechRef.current = null;
         stopMemeAudio();
@@ -552,8 +594,10 @@ export default function App() {
     setTtsEnabled((prev) => {
       const next = !prev;
       if (!next) {
+        speechSeqRef.current += 1;
         pendingSpeechRef.current = null;
         pendingVerdictSpeechRef.current = null;
+        stopMemeAudio();
         stopJudgeVoice();
         setIsJudgeSpeaking(false);
       }
@@ -619,6 +663,7 @@ export default function App() {
     judgeId: JudgePersonaId;
     mode: 'local' | 'online';
   }) => {
+    unlockJudgeAudio();
     const useOnline = data.mode === 'online' && realtimeAvailable;
     const joinCode = createdLobby?.joinCode || generateJoinCode();
     const newRoom: Room = {
@@ -694,6 +739,7 @@ export default function App() {
     voiceAlternatives: string[] = [],
   ) => {
     if (!room || isBuffering) return;
+    unlockJudgeAudio();
     const speaker: PlayerSlot = turns.length % 2 === 0 ? 'player1' : 'player2';
     if (sessionMode === 'online' && localSlot !== speaker) return;
 
@@ -767,6 +813,7 @@ export default function App() {
 
   const handleReplayTurnSpeech = () => {
     if (!room || isBuffering || muted || !ttsEnabled) return;
+    unlockJudgeAudio();
     const latest = turns[turns.length - 1];
     const speech = latest
       ? buildTurnVoiceSpeech(
@@ -783,6 +830,7 @@ export default function App() {
 
   const handleReplayVerdictSpeech = () => {
     if (!room || !verdict || muted || !ttsEnabled) return;
+    unlockJudgeAudio();
     const speech = buildVerdictVoiceSpeech(verdict, room, scriptMode);
     if (speech.trim()) {
       speakCourtText(speech);
@@ -791,6 +839,7 @@ export default function App() {
 
   const handleRequestVerdict = async () => {
     if (!room || isBuffering || turns.length < 2) return;
+    unlockJudgeAudio();
 
     if (sessionMode === 'online' && localSlot === 'player2') {
       setIsBuffering(true);
@@ -806,6 +855,7 @@ export default function App() {
     if (!room) return;
     if (sessionMode === 'online' && localSlot !== 'player1') return;
 
+    speechSeqRef.current += 1;
     stopMemeAudio();
     stopJudgeVoice();
     setIsJudgeSpeaking(false);
