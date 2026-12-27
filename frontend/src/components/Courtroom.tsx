@@ -392,7 +392,7 @@ export function Courtroom({
           <div className="flex items-start justify-between gap-1.5 flex-wrap">
             <PlayerAvatarArt
               avatarId={room.player1Avatar ?? DEFAULT_P1_AVATAR}
-              className="w-11 h-11 shadow-[2px_2px_0_#0A080D]"
+              className="w-14 h-12 shadow-[2px_2px_0_#0A080D]"
             />
             {canContinueDebate && activeSlot === 'player1' ? (
               <span className="inline-block rounded bg-[#FF3F91] px-2 py-0.5 font-mono-label text-[10px] font-extrabold text-[#0A080D] uppercase -rotate-2">
@@ -509,7 +509,7 @@ export function Courtroom({
           <div className="flex items-start justify-between gap-1.5 flex-wrap">
             <PlayerAvatarArt
               avatarId={room.player2Avatar ?? DEFAULT_P2_AVATAR}
-              className="w-11 h-11 shadow-[2px_2px_0_#0A080D]"
+              className="w-14 h-12 shadow-[2px_2px_0_#0A080D]"
             />
             {canContinueDebate && activeSlot === 'player2' ? (
               <span className="inline-block rounded bg-[#22E6FF] px-2 py-0.5 font-mono-label text-[10px] font-extrabold text-[#0A080D] uppercase -rotate-2">

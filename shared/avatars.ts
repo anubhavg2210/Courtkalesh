@@ -1,71 +1,98 @@
 export type PlayerAvatarId =
-  | 'chai_addict'
-  | 'maggi_chor'
-  | 'ac_boss'
-  | 'bartan_dodger'
-  | 'night_owl'
-  | 'wifi_moocher';
+  | 'red_shades'
+  | 'full_drama'
+  | 'order_order'
+  | 'side_eye_aunty'
+  | 'chai_witness'
+  | 'objection'
+  | 'munna_bhai'
+  | 'circuit';
 
 export interface PlayerAvatarMeta {
   id: PlayerAvatarId;
   labelRoman: string;
   labelHi: string;
-  badgeRoman: string;
-  badgeHi: string;
+  taglineRoman: string;
+  taglineHi: string;
+  imagePath: string;
   accentHex: string;
 }
 
-export const DEFAULT_P1_AVATAR: PlayerAvatarId = 'chai_addict';
-export const DEFAULT_P2_AVATAR: PlayerAvatarId = 'maggi_chor';
+export const DEFAULT_P1_AVATAR: PlayerAvatarId = 'red_shades';
+export const DEFAULT_P2_AVATAR: PlayerAvatarId = 'chai_witness';
 
 export const PLAYER_AVATARS: PlayerAvatarMeta[] = [
   {
-    id: 'chai_addict',
-    labelRoman: 'Chai Addict',
-    labelHi: 'चाय अड्डिक्ट',
-    badgeRoman: 'KULHAD VIP',
-    badgeHi: 'कुल्हड़ VIP',
+    id: 'red_shades',
+    labelRoman: 'Red Shades',
+    labelHi: 'रेड शेड्स',
+    taglineRoman: 'Cool under cross-examination.',
+    taglineHi: 'जिरह में भी फुल कूल स्वैग।',
+    imagePath: '/avatars/red_shades.jpg',
     accentHex: '#FFD84D',
   },
   {
-    id: 'maggi_chor',
-    labelRoman: 'Maggi Chor',
-    labelHi: 'मैगी चोर',
-    badgeRoman: '2 AM BANDIT',
-    badgeHi: '2 AM चोर',
-    accentHex: '#FF3F91',
-  },
-  {
-    id: 'ac_boss',
-    labelRoman: '18°C AC Boss',
-    labelHi: '18°C AC बॉस',
-    badgeRoman: 'REMOTE HOG',
-    badgeHi: 'रिमोट किंग',
-    accentHex: '#22E6FF',
-  },
-  {
-    id: 'bartan_dodger',
-    labelRoman: 'Sink Dodger',
-    labelHi: 'बर्तन डिफ़ॉल्टर',
-    badgeRoman: 'KAL DHUNGA',
-    badgeHi: 'कल धोऊँगा',
+    id: 'full_drama',
+    labelRoman: 'Full Drama',
+    labelHi: 'फुल ड्रामा',
+    taglineRoman: 'Objection bhi, performance bhi!',
+    taglineHi: 'ऑब्जेक्शन भी, पूरी एक्टिंग भी!',
+    imagePath: '/avatars/full_drama.jpg',
     accentHex: '#FF9E44',
   },
   {
-    id: 'night_owl',
-    labelRoman: '2 AM Reel Owl',
-    labelHi: '2 AM रील उल्लू',
-    badgeRoman: 'FULL VOLUME',
-    badgeHi: 'फुल वॉल्यूम',
-    accentHex: '#B68CFF',
+    id: 'order_order',
+    labelRoman: 'Order! Order!',
+    labelHi: 'ऑर्डर! ऑर्डर!',
+    taglineRoman: 'Court ki garima banaye rakhiye!',
+    taglineHi: 'कोर्ट की गरिमा बनाए रखिए!',
+    imagePath: '/avatars/order_order.jpg',
+    accentHex: '#22E6FF',
   },
   {
-    id: 'wifi_moocher',
-    labelRoman: 'Wi-Fi Gunda',
-    labelHi: 'वाई-फ़ाई गुंडा',
-    badgeRoman: '4K TORRENT',
-    badgeHi: 'डेटा चोर',
+    id: 'side_eye_aunty',
+    labelRoman: 'Side-Eye Aunty',
+    labelHi: 'साइड-आई आंटी',
+    taglineRoman: 'Sab dekh rahi hai, Sab yaad hai!',
+    taglineHi: 'सब देख रही हैं, सब याद है!',
+    imagePath: '/avatars/side_eye_aunty.jpg',
     accentHex: '#6FFFB0',
+  },
+  {
+    id: 'chai_witness',
+    labelRoman: 'Chai Witness',
+    labelHi: 'चाय गवाह',
+    taglineRoman: 'Har kalesh ka chashmdeed gawah.',
+    taglineHi: 'हर कलेश का चश्मदीद गवाह।',
+    imagePath: '/avatars/chai_witness.jpg',
+    accentHex: '#22E6FF',
+  },
+  {
+    id: 'objection',
+    labelRoman: 'Objection!',
+    labelHi: 'ऑब्जेक्शन!',
+    taglineRoman: 'Strong case, stronger attitude!',
+    taglineHi: 'दमदार केस, ज़ोरदार तेवर!',
+    imagePath: '/avatars/objection.jpg',
+    accentHex: '#FF3F91',
+  },
+  {
+    id: 'munna_bhai',
+    labelRoman: 'Munna Bhai',
+    labelHi: 'मुन्ना भाई',
+    taglineRoman: 'Tension lene ka nahi, settlement karne ka!',
+    taglineHi: 'टेंशन लेने का नहीं, सेटलमेंट करने का!',
+    imagePath: '/avatars/munna_bhai.jpg',
+    accentHex: '#FF9E44',
+  },
+  {
+    id: 'circuit',
+    labelRoman: 'Circuit',
+    labelHi: 'सर्किट',
+    taglineRoman: 'Bhai ka legal advisor, full jugaad specialist!',
+    taglineHi: 'भाई का लीगल एडवाइज़र, फुल जुगाड़!',
+    imagePath: '/avatars/circuit.jpg',
+    accentHex: '#FFD84D',
   },
 ];
 
