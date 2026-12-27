@@ -149,13 +149,13 @@ export const LOSING_MEME_CLIPS: MemeAudioClip[] = [
     volume: 0.72,
     maxDurationMs: 3600,
   }),
-  clip('losing/memekosh.com_dekh-raha-hai-binod.mp3', 'Dekh raha hai Binod?', 'busted', {
-    volume: 0.78,
-    maxDurationMs: 6500,
-  }),
   clip('losing/memekosh.com_jhoot-bolo-modiji.mp3', 'Jhoot bolo, baar baar jhoot bolo', 'busted', {
     volume: 0.72,
     maxDurationMs: 5200,
+  }),
+  clip('losing/memekosh.com_kya-bak-rahe-ho.mp3', 'Yeh kya bak rahe ho?', 'busted', {
+    volume: 0.78,
+    maxDurationMs: 15000,
   }),
   // defeat (5)
   clip('losing/fat-gai.mp3', 'Fat gai', 'defeat', { volume: 0.7, maxDurationMs: 5500 }),
@@ -196,7 +196,7 @@ export const LOSING_MEME_CLIPS: MemeAudioClip[] = [
 ];
 
 /**
- * Random pool (frontend/public/memes/random/) — 22 unique clips across opener, waiting, sfx, chaos, and explicit_roast.
+ * Random pool (frontend/public/memes/random/) — 21 unique clips across opener, waiting, sfx, chaos, and explicit_roast.
  * Excludes byte-identical duplicate `random/are-baap-re-yaad-aya (1).mp3` so it isn't double-weighted.
  */
 export const RANDOM_MEME_CLIPS: MemeAudioClip[] = [
@@ -243,7 +243,7 @@ export const RANDOM_MEME_CLIPS: MemeAudioClip[] = [
   }),
   clip('random/fahhh_KcgAXfs.mp3', 'Fahhh!', 'sfx', { volume: 0.62 }),
   clip('random/movie_1.mp3', 'Bruh', 'sfx', { volume: 0.68 }),
-  // chaos (6)
+  // chaos (5)
   clip('random/ab-tu-gaya-beta-ab-dekh-tu-puneet.mp3', 'Ab tu gaya beta', 'chaos', {
     volume: 0.68,
     maxDurationMs: 6500,
@@ -252,10 +252,6 @@ export const RANDOM_MEME_CLIPS: MemeAudioClip[] = [
   clip('random/iss-sajjan-ko-kya-takleef-hai-bhai.mp3', 'Iss sajjan ko kya takleef hai?', 'chaos', {
     volume: 0.72,
     maxDurationMs: 3600,
-  }),
-  clip('random/memekosh.com_kya-bak-rahe-ho.mp3', 'Yeh kya bak rahe ho?', 'chaos', {
-    volume: 0.78,
-    maxDurationMs: 15000,
   }),
   clip('random/mere sath anay hua hai.mpeg', 'Mere saath anyaay hua hai', 'chaos', {
     volume: 0.76,
@@ -395,12 +391,12 @@ export const MEME_MAP: Record<ReactionKey, MemeAssetSpec> = {
     'losing',
     ['busted'],
     'contradiction.gif',
-    LOSING_MEME_CLIPS.find((c) => c.filename.includes('dekh-raha-hai-binod'))!,
+    LOSING_MEME_CLIPS.find((c) => c.filename.includes('kya-bak-rahe-ho'))!,
     {
       labelHi: 'विरोधाभास पकड़ा गया',
       labelRoman: 'Contradiction',
-      captionHi: 'देख रहा है बिनोद — कहानी में झोल है!',
-      captionRoman: 'Dekh raha hai Binod — kahani mein jhol hai!',
+      captionHi: 'ये क्या बक रहे हो — कहानी में झोल है!',
+      captionRoman: 'Yeh kya bak rahe ho? Kahani mein jhol hai!',
     },
   ),
   judge_buffering: buildSpec(
