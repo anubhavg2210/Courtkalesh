@@ -5,6 +5,7 @@ import { createInterface, type Interface as ReadlineInterface } from 'node:readl
 import { fileURLToPath } from 'node:url';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import {
+  hasUnknownLatinForPiper,
   prepareEdgeHinglishText,
   prepareGeminiHinglishText,
   preparePiperHinglishText,
@@ -84,6 +85,8 @@ interface PendingPiperJob {
 }
 
 const ttsAudioCache = new Map<string, CachedTtsAudio>();
+const piperDevanagariCache = new Map<string, string>();
+const MAX_TRANSLIT_CACHE_ENTRIES = 64;
 const ttsIpHits = new Map<string, number[]>();
 const ttsModelCooldowns = new Map<string, number>();
 
@@ -163,6 +166,7 @@ export function setPiperTtsSynthesizerForTest(fn: PiperTtsSynthesizer | null): v
 
 export function resetTtsState(): void {
   ttsAudioCache.clear();
+  piperDevanagariCache.clear();
   ttsIpHits.clear();
   ttsModelCooldowns.clear();
   customEdgeSynthesizer = null;
@@ -819,6 +823,89 @@ function sendSuccess(res: ApiResponse, source: 'live' | 'cache', entry: CachedTt
   });
 }
 
+async function transliterateForPiperWithGemini(
+  text: string,
+  apiKey: string,
+  budgetMs: number,
+): Promise<string | null> {
+  const cached = piperDevanagariCache.get(text);
+  if (cached) return cached;
+
+  const models = [
+    process.env.GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite',
+    process.env.GEMINI_FALLBACK_MODEL?.trim() || 'gemini-3.5-flash-lite',
+  ];
+  const uniqueModels = Array.from(new Set(models.filter(Boolean)));
+  const deadline = Date.now() + Math.min(budgetMs, 3000);
+
+  const prompt =
+    'Convert this Hinglish courtroom line into pure Hindi Devanagari script for TTS pronunciation. ' +
+    'Write every Hindi word, English loanword, acronym, and name phonetically in Devanagari with zero Latin letters left ' +
+    '(keep katghare=कटघरे, faisla=फ़ैसला, saza=सज़ा, saboot=सबूत, bayaan=बयान, kalesh=कलेश, maggi=मैगी). ' +
+    'Preserve punctuation naturally for speech. Output ONLY the converted Devanagari text.\n\n' +
+    text;
+
+  for (const model of uniqueModels) {
+    const rem = deadline - Date.now();
+    if (rem < 500) break;
+    if (isModelCoolingDown(`translit:${model}`, Date.now())) continue;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.min(rem, 2200));
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.1,
+            maxOutputTokens: 256,
+            thinkingConfig: { thinkingLevel: 'MINIMAL' },
+          },
+        }),
+      });
+      if (!res.ok) {
+        if (res.status === 429) {
+          ttsModelCooldowns.set(`translit:${model}`, Date.now() + MODEL_COOLDOWN_RATE_LIMIT_MS);
+        } else if (res.status === 401 || res.status === 403) {
+          ttsModelCooldowns.set(`translit:${model}`, Date.now() + MODEL_COOLDOWN_AUTH_MS);
+        } else {
+          ttsModelCooldowns.set(`translit:${model}`, Date.now() + MODEL_COOLDOWN_TRANSIENT_MS);
+        }
+        continue;
+      }
+
+      const payload = (await res.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const out = payload?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+      if (
+        out &&
+        /[\u0900-\u097F]/.test(out) &&
+        !/https?:\/\//i.test(out) &&
+        out.length >= Math.max(2, Math.floor(text.length * 0.3)) &&
+        out.length <= Math.ceil(text.length * 2.4) + 20
+      ) {
+        if (piperDevanagariCache.size >= MAX_TRANSLIT_CACHE_ENTRIES) {
+          const oldest = piperDevanagariCache.keys().next().value;
+          if (oldest) piperDevanagariCache.delete(oldest);
+        }
+        piperDevanagariCache.set(text, out);
+        return out;
+      }
+    } catch {
+      ttsModelCooldowns.set(`translit:${model}`, Date.now() + MODEL_COOLDOWN_TRANSIENT_MS);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return null;
+}
+
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   setCommonHeaders(res);
 
@@ -916,7 +1003,19 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         continue;
       }
 
-      const piperText = preparePiperHinglishText(cleanedText);
+      let piperInput = cleanedText;
+      if (!customPiperSynthesizer && apiKey && hasUnknownLatinForPiper(cleanedText)) {
+        const transliterated = await transliterateForPiperWithGemini(
+          cleanedText,
+          apiKey,
+          Math.max(0, remainingMs - 2000),
+        );
+        if (transliterated) {
+          piperInput = transliterated;
+        }
+      }
+
+      const piperText = preparePiperHinglishText(piperInput);
       if (!piperText) continue;
 
       const coldModelNeedMs = warmedPiperModels.has(persona.piperModel) ? remainingMs : 26_000;
@@ -940,7 +1039,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           sendSuccess(res, 'live', entry);
           return;
         }
-      } catch {
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.warn(`[tts] Piper failed for ${judgeId}: ${msg}`);
         lastReason = 'piper_unavailable';
       }
     }
