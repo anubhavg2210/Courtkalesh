@@ -31,6 +31,8 @@ interface MemeOverlayProps {
   isJudgeSpeaking?: boolean;
   judgeLine?: string;
   compact?: boolean;
+  deferAutoPlay?: boolean;
+  playSignal?: number;
   onSpeechReady?: (triggerId: number) => void;
 }
 
@@ -59,12 +61,15 @@ export function MemeOverlay({
   isJudgeSpeaking = false,
   judgeLine,
   compact = false,
+  deferAutoPlay = false,
+  playSignal = 0,
   onSpeechReady,
 }: MemeOverlayProps) {
   const spec = MEME_MAP[reactionKey];
   const { label, caption } = getMemeText(spec, scriptMode);
   const selectionRef = useRef({ lastKey: '' });
   const notifiedSelectionKeyRef = useRef('');
+  const lastPlaySignalRef = useRef(playSignal);
   const [cycleSelection, setCycleSelection] = useState<{
     selectionKey: string;
     clip: MemeAudioClip | null;
@@ -111,6 +116,7 @@ export function MemeOverlay({
   useEffect(() => {
     if (triggerId <= 0) return;
     if (cycleSelection.selectionKey !== currentSelectionKey) return;
+    if (deferAutoPlay) return;
 
     const notifySpeechReady = () => {
       if (notifiedSelectionKeyRef.current === currentSelectionKey) return;
@@ -146,12 +152,29 @@ export function MemeOverlay({
     cycleSelection.clip?.path,
     cycleSelection.clip?.volume,
     muted,
+    deferAutoPlay,
     triggerClip?.path,
     triggerClip?.volume,
   ]);
 
+  useEffect(() => {
+    if (playSignal <= 0 || playSignal === lastPlaySignalRef.current) return;
+    lastPlaySignalRef.current = playSignal;
+    if (muted || !triggerClip) return;
+    playMemeAudio(
+      triggerClip.path,
+      triggerClip.volume,
+      muted,
+      () => setAudioFailed(true),
+      undefined,
+      triggerClip.maxDurationMs,
+    );
+  }, [playSignal, muted, triggerClip]);
+
   const notifyPendingSpeechIfNeeded = () => {
-    if (triggerId <= 0 || notifiedSelectionKeyRef.current === currentSelectionKey) return;
+    if (deferAutoPlay || triggerId <= 0 || notifiedSelectionKeyRef.current === currentSelectionKey) {
+      return;
+    }
     notifiedSelectionKeyRef.current = currentSelectionKey;
     onSpeechReadyRef.current?.(triggerId);
   };

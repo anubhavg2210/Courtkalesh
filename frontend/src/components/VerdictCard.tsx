@@ -20,6 +20,8 @@ import type { AppCopy, ScriptMode } from '../lib/copy';
 import { JudgeAvatarArt, PlayerAvatarArt } from './CourtAvatars';
 import { MemeOverlay } from './MemeOverlay';
 import { JudgeStatusLight } from './JudgeStatusLight';
+import { ChaiIcon, SamosaIcon } from './SnackIcons';
+import { splitSnacks } from '../../../shared/types';
 
 interface VerdictCardProps {
   room: Room;
@@ -32,6 +34,9 @@ interface VerdictCardProps {
   canReplay?: boolean;
   sessionMode?: 'local' | 'online';
   localSlot?: PlayerSlot | null;
+  deferMemeAutoPlay?: boolean;
+  memePlaySignal?: number;
+  samosas?: Record<PlayerSlot, number>;
   isJudgeSpeaking?: boolean;
   onSpeechReady?: (triggerId: number) => void;
   onReplayVerdictSpeech?: () => void;
@@ -51,6 +56,9 @@ export function VerdictCard({
   canReplay = true,
   sessionMode = 'local',
   localSlot = null,
+  deferMemeAutoPlay = false,
+  memePlaySignal = 0,
+  samosas = { player1: 0, player2: 0 },
   isJudgeSpeaking = false,
   onSpeechReady,
   onReplayVerdictSpeech,
@@ -199,6 +207,21 @@ export function VerdictCard({
             <p className="font-mono-label text-[9px] font-extrabold uppercase tracking-wider text-[#0A080D] mt-0.5">
               CASE WON
             </p>
+            {(() => {
+              const winnerSnacks = splitSnacks(samosas[verdict.winner]);
+              return (
+                <p className="inline-flex items-center justify-center gap-1.5 font-mono-label text-[10px] font-black text-[#0A080D] mt-0.5">
+                  <span className="inline-flex items-center gap-0.5">
+                    <SamosaIcon className="w-3.5 h-3.5" />
+                    {winnerSnacks.samosas}
+                  </span>
+                  <span className="inline-flex items-center gap-0.5">
+                    <ChaiIcon className="w-3.5 h-3.5" />
+                    {winnerSnacks.chai}
+                  </span>
+                </p>
+              );
+            })()}
           </div>
         </div>
 
@@ -231,6 +254,8 @@ export function VerdictCard({
             copy={copy}
             assetReport={assetReport}
             isJudgeSpeaking={isJudgeSpeaking}
+            deferAutoPlay={deferMemeAutoPlay}
+            playSignal={memePlaySignal}
             onSpeechReady={onSpeechReady}
           />
         </div>

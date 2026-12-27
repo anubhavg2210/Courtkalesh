@@ -2,6 +2,7 @@ import { getJudgePersona, isJudgePersonaId } from '../../shared/judges';
 import {
   buildDefaultHandoffPrompt,
   getMockRoast,
+  getSamosaAwardForReaction,
   type JudgeScriptMode,
 } from '../../shared/mockJudge';
 import type {
@@ -9,6 +10,7 @@ import type {
   PlayerSlot,
   RoastRequest,
   RoastResponse,
+  SamosaAward,
   Turn,
 } from '../../shared/types';
 import {
@@ -29,7 +31,7 @@ import {
 const MAX_CASE_LENGTH = 220;
 const MAX_NAME_LENGTH = 40;
 const MAX_TRANSCRIPT_LENGTH = 220;
-const MAX_PRIOR_TURNS = 6;
+const MAX_PRIOR_TURNS = 8;
 const MAX_LINE_LENGTH = 280;
 
 const JUDGE_SYSTEM_PROMPT = `You are Judge Kalesh — an overdramatic, deadpan, witty Indian roommate-court judge settling petty household disputes.
@@ -73,6 +75,10 @@ COURTROOM RESPONSE FLOW:
   Speaker roast: "Aman, pehle apni plate ki gawahi di aur ab 'use hi nahi kiya'? Tumhare dono bayaan court mein hi breakup kar chuke hain!"
   Handoff: "Rohit, jirah mein batao—agar plate apni thi hi nahi, toh sink mein usse bheegne ki training kaun de raha tha?"
 - reactionKey: one of "court_open" | "poor_me" | "weak_excuse" | "contradiction" | "valid_point" | "judge_buffering" | "verdict_win" | "verdict_lose". Use "valid_point" ONLY when the speaker's statement (bayaan) is genuinely logical, consistent, and backed by concrete evidence or proof. Use "poor_me", "weak_excuse", or "contradiction" when the statement is weak, flimsy, contradictory, or a victim-card excuse.
+- samosaAward: snack economy (1 samosa = 5 chai). Rate the speaker's daleel strictly as one of 5, 3, or 1:
+  - 5 if you REALLY like their daleel (= 1 samosa; strong, logical, clever, well-backed, or hilarious knockout argument)
+  - 3 if you MODERATELY like their daleel (= 3 chai; decent try or partially convincing)
+  - 1 if you DO NOT like their daleel (= 1 chai; weak excuse, dodgy claim, or contradiction)
 
 Return STRICT JSON only — no markdown, no code fences, no extra commentary.
 Required JSON schema:
@@ -84,6 +90,7 @@ Required JSON schema:
   "judgeLine": "string",
   "handoffPrompt": "string",
   "reactionKey": "weak_excuse",
+  "samosaAward": 1,
   "normalizedTranscript": "string"
 }`;
 
@@ -435,6 +442,10 @@ function normalizeRoastResponse(
     : buildDefaultHandoffPrompt(requestData, scriptMode);
 
   const reactionKey = isReactionKey(raw.reactionKey) ? raw.reactionKey : 'weak_excuse';
+  const samosaAward: SamosaAward =
+    raw.samosaAward === 5 || raw.samosaAward === 3 || raw.samosaAward === 1
+      ? raw.samosaAward
+      : getSamosaAwardForReaction(reactionKey, requestData.transcript);
   const voicedSpeakerLine = addCourtroomVoice(currentSpeakerLine, requestData, scriptMode);
   const roasts: PlayerRoast[] = [
     { player: 'player1', line: requestData.speaker === 'player1' ? voicedSpeakerLine : p1Line },
@@ -446,6 +457,7 @@ function normalizeRoastResponse(
     judgeLine,
     handoffPrompt,
     reactionKey,
+    samosaAward,
     normalizedTranscript: requestData.transcript,
   };
 }
