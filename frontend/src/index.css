@@ -362,6 +362,49 @@
   animation: stampSlam 480ms cubic-bezier(0.2, 1.35, 0.4, 1) 120ms both;
 }
 
+@keyframes brokenPixelFlicker {
+  0%,
+  38%,
+  100% {
+    background-color: #ffffff;
+    opacity: 1;
+  }
+  42% {
+    background-color: #ffffff;
+    opacity: 0.15;
+  }
+  48% {
+    background-color: #ffffff;
+    opacity: 0.95;
+  }
+  65% {
+    background-color: #ffffff;
+    opacity: 0.35;
+  }
+  70% {
+    background-color: #ffffff;
+    opacity: 1;
+  }
+  84% {
+    background-color: #ffffff;
+    opacity: 0.1;
+  }
+  89% {
+    background-color: #ffffff;
+    opacity: 0.9;
+  }
+}
+
+.broken-pixel {
+  animation: brokenPixelFlicker 2.1s steps(1, end) infinite;
+  box-shadow: 0 0 3px rgba(255, 255, 255, 0.75);
+}
+
+#root.mirror-world {
+  transform: scaleX(-1);
+  transform-origin: center center;
+}
+
 /* Respect reduced-motion preference globally */
 @media (prefers-reduced-motion: reduce) {
   html {
