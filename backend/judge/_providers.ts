@@ -100,7 +100,10 @@ export function setCommonHeaders(res: ApiResponse): void {
   res.setHeader('Access-Control-Allow-Origin', process.env.ALLOWED_ORIGIN?.trim() || '*');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Expose-Headers', 'X-Judge-Source, X-Judge-Provider');
+  res.setHeader(
+    'Access-Control-Expose-Headers',
+    'X-Judge-Source, X-Judge-Provider, X-TTS-Source, X-TTS-Provider',
+  );
 }
 
 export function getClientIp(req: ApiRequest): string {
