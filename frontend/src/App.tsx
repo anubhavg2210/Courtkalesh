@@ -34,7 +34,9 @@ import {
   JUDGE_INTRO_CLIP,
   playMemeAudio,
   preloadMemeAssets,
+  SOORMA_BHOPALI_INTRO_CLIP,
   stopMemeAudio,
+  type MemeAudioClip,
   type MemeAvailabilityReport,
 } from './lib/memeMap';
 
@@ -261,15 +263,24 @@ export default function App() {
       Boolean(cleanSpeech) && ttsEnabledRef.current && !mutedRef.current;
 
     if (shouldSpeakDirectly) {
-      // Speak directly after each bayaan (kbc-question.mp3 -> judge voice -> meme punchline).
+      // Speak directly after each bayaan (opening sting -> judge voice -> meme punchline).
+      // Soorma Bhopali uses his custom sound effect ONLY on session opening (`court_open`).
+      const introClip =
+        key === 'court_open' && roomRef.current?.judgeId === 'mama'
+          ? SOORMA_BHOPALI_INTRO_CLIP
+          : JUDGE_INTRO_CLIP;
       pendingSpeechRef.current = null;
       setDeferMemeTriggerId(nextTriggerId);
       setActiveReaction(key);
       setActiveJudgeLine(line);
       setReactionTriggerId(nextTriggerId);
-      speakCourtText(cleanSpeech, () => {
-        setMemePlaySignal((prev) => prev + 1);
-      });
+      speakCourtText(
+        cleanSpeech,
+        () => {
+          setMemePlaySignal((prev) => prev + 1);
+        },
+        introClip,
+      );
       return;
     }
 
@@ -280,7 +291,11 @@ export default function App() {
     setReactionTriggerId(nextTriggerId);
   };
 
-  const speakCourtText = (text: string, onAfterSpeech?: () => void) => {
+  const speakCourtText = (
+    text: string,
+    onAfterSpeech?: () => void,
+    introClip: MemeAudioClip = JUDGE_INTRO_CLIP,
+  ) => {
     const cleanText = text.trim();
     if (!cleanText || mutedRef.current || !ttsEnabledRef.current) return;
 
@@ -290,7 +305,7 @@ export default function App() {
     stopJudgeVoice();
     setIsJudgeSpeaking(false);
 
-    // Kick off neural synthesis immediately so it finishes during the kbc-question.mp3 intro sting.
+    // Kick off neural synthesis immediately so it finishes during the intro sting.
     prefetchJudgeVoice(cleanText, {
       enabled: ttsEnabledRef.current,
       muted: mutedRef.current,
@@ -329,14 +344,14 @@ export default function App() {
       });
     };
 
-    // Always play kbc-question.mp3 right before Judge Kalesh speaks
+    // Play the selected intro sting right before the judge speaks
     playMemeAudio(
-      JUDGE_INTRO_CLIP.path,
-      JUDGE_INTRO_CLIP.volume,
+      introClip.path,
+      introClip.volume,
       mutedRef.current,
       undefined,
       startJudgeVoice,
-      JUDGE_INTRO_CLIP.maxDurationMs,
+      introClip.maxDurationMs,
     );
   };
 
@@ -999,7 +1014,9 @@ export default function App() {
         )
       : buildCourtOpenSpeech(room, scriptMode);
     if (speech.trim()) {
-      speakCourtText(speech);
+      const introClip =
+        !latest && room.judgeId === 'mama' ? SOORMA_BHOPALI_INTRO_CLIP : JUDGE_INTRO_CLIP;
+      speakCourtText(speech, undefined, introClip);
     }
   };
 

@@ -1424,6 +1424,9 @@ try {
       JUDGE_PERSONAS.map((j) => j.id),
       ['kalesh', 'nyayadhish', 'mantri', 'warden', 'mama'],
     );
+    const bhopali = JUDGE_PERSONAS.find((j) => j.id === 'mama');
+    assert.equal(bhopali.nameRoman, 'Soorma Bhopali');
+    assert.match(buildJudgeCourtOpenLine('mama', 'Aman', 'Rohit', 'roman'), /Arre miyaan/i);
   });
 
   await test('TTS handles long final verdict (>200 chars) in the chosen Judge persona without dropping to fallback', async () => {

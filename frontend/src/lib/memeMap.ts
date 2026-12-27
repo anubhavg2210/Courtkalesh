@@ -79,6 +79,14 @@ export const JUDGE_INTRO_CLIP: MemeAudioClip = clip(
   { volume: 0.65, maxDurationMs: 5500 },
 );
 
+/** Opening-only sting played when Soorma Bhopali (`mama`) starts a session. */
+export const SOORMA_BHOPALI_INTRO_CLIP: MemeAudioClip = clip(
+  'soorma-bhopali-intro.m4a',
+  'Soorma Bhopali opening',
+  'intro',
+  { volume: 0.78, maxDurationMs: 3200 },
+);
+
 /** Winning pool (frontend/public/memes/winning/) — 12 clips across celebration, swagger, and dramatic_win. */
 export const WINNING_MEME_CLIPS: MemeAudioClip[] = [
   // celebration (5)

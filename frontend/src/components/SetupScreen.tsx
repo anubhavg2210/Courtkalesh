@@ -31,7 +31,12 @@ import { DEFAULT_JUDGE_ID, JUDGE_PERSONAS, getJudgePersona } from '../../../shar
 import { DEFAULT_PLAYER_NAMES, SAMPLE_CASES } from '../../../shared/mockJudge';
 import type { JudgePersonaId, PlayerAvatarId, RoomLobbyInfo } from '../../../shared/types';
 import type { AppCopy, ScriptMode } from '../lib/copy';
-import { JUDGE_INTRO_CLIP, playMemeAudio, stopMemeAudio } from '../lib/memeMap';
+import {
+  JUDGE_INTRO_CLIP,
+  SOORMA_BHOPALI_INTRO_CLIP,
+  playMemeAudio,
+  stopMemeAudio,
+} from '../lib/memeMap';
 import { isValidJoinCode, normalizeJoinCode, type RealtimeChannelStatus } from '../lib/realtime';
 import {
   hasDevanagari,
@@ -484,9 +489,10 @@ export function SetupScreen({
     stopJudgeVoice();
     previewActiveRef.current = true;
     setPreviewingJudgeId(judgeId);
+    const introClip = judgeId === 'mama' ? SOORMA_BHOPALI_INTRO_CLIP : JUDGE_INTRO_CLIP;
     playMemeAudio(
-      JUDGE_INTRO_CLIP.path,
-      JUDGE_INTRO_CLIP.volume,
+      introClip.path,
+      introClip.volume,
       false,
       undefined,
       () => {
@@ -508,7 +514,7 @@ export function SetupScreen({
           },
         });
       },
-      JUDGE_INTRO_CLIP.maxDurationMs,
+      introClip.maxDurationMs,
     );
   };
 

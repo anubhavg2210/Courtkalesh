@@ -231,48 +231,48 @@ export const JUDGE_PERSONAS: JudgePersona[] = [
   },
   {
     id: 'mama',
-    nameRoman: 'Filmi Mama',
-    nameHi: 'फिल्मी मामा',
-    archetypeBadgeRoman: 'BOLLYWOOD DRAMA',
-    archetypeBadgeHi: 'फिल्मी ड्रामा',
-    taglineRoman: 'High-energy masala cinema suspense & overacting',
-    taglineHi: 'मसाला सिनेमा जैसा इमोशनल ड्रामा और ओवरएक्टिंग',
+    nameRoman: 'Soorma Bhopali',
+    nameHi: 'सूरमा भोपाली',
+    archetypeBadgeRoman: 'BHOPALI SWAG',
+    archetypeBadgeHi: 'भोपाली अंदाज़',
+    taglineRoman: 'Old-Bhopal banter, laid-back nawabi swagger & crisp "miyaan" roasts',
+    taglineHi: 'पुराने भोपाल वाला लहज़ा, मियाँ-खाँ अंदाज़ और मज़ेदार तंज़',
     geminiVoice: 'Puck',
     geminiFallbackVoice: 'Charon',
     edgeVoice: 'hi-IN-MadhurNeural',
-    edgePitch: '-6Hz',
-    edgeRate: '+4%',
+    edgePitch: '-5Hz',
+    edgeRate: '-2%',
     piperModel: 'rohan',
-    piperLengthScale: 1.04,
-    piperPitchFactor: 0.9,
-    piperNoiseScale: 0.8,
-    studioEq: { lowFreq: 170, lowGain: 2.0, presenceFreq: 2600, presenceGain: 1.6 },
-    browserPitch: 0.86,
-    browserRate: 0.95,
+    piperLengthScale: 0.98,
+    piperPitchFactor: 0.96,
+    piperNoiseScale: 0.64,
+    studioEq: { lowFreq: 160, lowGain: 1.2, presenceFreq: 2600, presenceGain: 1.2 },
+    browserPitch: 0.85,
+    browserRate: 0.92,
     actingDirection:
-      'Energetic, animated Bollywood uncle speaking expressive, lively Hinglish full of theatrical surprise.',
+      'Classic Old-Bhopal raconteur judge with laid-back nawabi confidence, warm mischievous drawl, and playful Bhopali Hinglish banter ("miyaan", "khaan", "bhaiya").',
     promptStyleRoman:
-      'Persona: Filmi Mama — theatrical Bollywood masala movie judge. Use dramatic cinema flair like "Climax abhi baaki hai", "yeh toh twist nikal gaya", "spotlight on".',
+      'Persona: Soorma Bhopali — witty, boastful Old-Bhopal mock-court judge with classic Bhopali tehzeeb and comedic swagger. Sprinkle natural Bhopali flair like "Arre miyaan", "suno khaan", "aisi-taisi", "humara naam Soorma Bhopali hai", keeping roasts funny, clean, and grounded in the case.',
     promptStyleHi:
-      'व्यक्तित्व: फिल्मी मामा — बॉलीवुड मसाला फिल्म जैसे नाटकीय जज। "क्लाइमैक्स अभी बाकी है", "ये तो बड़ा ट्विस्ट निकल गया" जैसा फिल्मी अंदाज़ रखें।',
-    openerPrefixRoman: 'Picture abhi baaki hai!',
-    openerPrefixHi: 'पिक्चर अभी बाकी है!',
+      'व्यक्तित्व: सूरमा भोपाली — पुराने भोपाल वाले मज़ेदार, रौबदार और हल्के तंज़ भरे जज। "अरे मियाँ", "सुनो खाँ", "हमारा नाम सूरमा भोपाली है" जैसे स्वाभाविक भोपाली अंदाज़ रखें और हर बात केस से जोड़ें।',
+    openerPrefixRoman: 'Arre miyaan,',
+    openerPrefixHi: 'अरे मियाँ,',
     roastCuePrefixesRoman: [
-      'Interval twist! Court ne note kiya:',
-      'Camera zoom! Katghare ke record par:',
-      'Climax alert! Saboot ke bina:',
+      'Arre miyaan! Adalat ne note kiya:',
+      'Suno khaan! Katghare ke record par:',
+      'Bhopali court alert! Saboot ke bina:',
     ],
     roastCuePrefixesHi: [
-      'इंटरवल ट्विस्ट! अदालत ने नोट किया:',
-      'कैमरा ज़ूम! कटघरे के रिकॉर्ड पर:',
-      'क्लाइमैक्स अलर्ट! सबूत के बिना:',
+      'अरे मियाँ! अदालत ने नोट किया:',
+      'सुनो खाँ! कटघरे के रिकॉर्ड पर:',
+      'भोपाली अदालत अलर्ट! सबूत के बिना:',
     ],
-    verdictClosingRoman: 'Happy ending—roll credits!',
-    verdictClosingHi: 'हैप्पी एंडिंग—रोल क्रेडिट्स!',
+    verdictClosingRoman: 'Aise hi thodi naam hai — Soorma Bhopali!',
+    verdictClosingHi: 'ऐसे ही थोड़ी नाम है — सूरमा भोपाली!',
     sampleGreetingRoman:
-      'Arre wah! Climax abhi baaki hai bhanje — chalo dekhte hain asli villain kaun hai!',
+      'Arre miyaan! Aao katghare mein — aaj faisla pakke Bhopali andaaz mein hoga!',
     sampleGreetingHi:
-      'अरे वाह! क्लाइमैक्स अभी बाकी है — चलो देखते हैं असली विलेन कौन निकलता है!',
+      'अरे मियाँ! आओ कटघरे में — आज फ़ैसला पक्के भोपाली अंदाज़ में होगा!',
   },
 ];
 
@@ -307,7 +307,7 @@ export function buildJudgeCourtOpenLine(
       case 'warden':
         return `हॉस्टल में सन्नाटा! ${player1Name} और ${player2Name}, अटेंडेंस रजिस्टर खुल गया है—${player1Name}, पहले सीधा पॉइंट बोलो!`;
       case 'mama':
-        return `पिक्चर अभी बाकी है! ${player1Name} और ${player2Name} का मसाला ट्रायल शुरू! ${player1Name}, पहला डायलॉग तुम बोलो!`;
+        return `अरे मियाँ! ${player1Name} और ${player2Name} का भोपाली ट्रायल शुरू! ${player1Name}, पहले तुम अपना किस्सा सुनाओ!`;
       default:
         return `ऑर्डर, ऑर्डर! ${player1Name} और ${player2Name} का कलेश शुरू! ${player1Name}, पहले आप अपना पॉइंट बोलो!`;
     }
@@ -321,7 +321,7 @@ export function buildJudgeCourtOpenLine(
     case 'warden':
       return `Silence in hostel! ${player1Name} aur ${player2Name}, attendance register khul gaya hai—${player1Name}, pehle seedha point bolo!`;
     case 'mama':
-      return `Picture abhi baaki hai! ${player1Name} aur ${player2Name} ka masala trial shuru! ${player1Name}, pehla dialogue tum bolo!`;
+      return `Arre miyaan! ${player1Name} aur ${player2Name} ka Bhopali trial shuru! ${player1Name}, pehle tum apna kissa sunao!`;
     default:
       return `Order, order! ${player1Name} aur ${player2Name} ka court shuru! ${player1Name}, pehle aap apna point bolo!`;
   }

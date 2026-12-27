@@ -158,7 +158,7 @@ export function JudgeAvatarArt({
 
       {id === 'mama' && (
         <>
-          {/* Filmi Mama + Retro Hair + Aviators + Clapperboard */}
+          {/* Soorma Bhopali + Retro Hair + Aviators + Classic Mustache + Clapperboard */}
           <path d="M18 96 Q24 65 50 65 Q76 65 82 96 Z" fill="#FF3F91" stroke="#0A080D" strokeWidth="3" />
           <path d="M39 65 L50 86 L61 65 Z" fill="#FFD84D" stroke="#0A080D" strokeWidth="2.4" />
           {/* Dramatic Pompadour */}

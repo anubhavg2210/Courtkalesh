@@ -836,7 +836,7 @@ async function transliterateForPiperWithGemini(
     process.env.GEMINI_FALLBACK_MODEL?.trim() || 'gemini-3.5-flash-lite',
   ];
   const uniqueModels = Array.from(new Set(models.filter(Boolean)));
-  const deadline = Date.now() + Math.min(budgetMs, 3000);
+  const deadline = Date.now() + Math.min(budgetMs, 2200);
 
   const prompt =
     'Convert this Hinglish courtroom line into pure Hindi Devanagari script for TTS pronunciation. ' +
@@ -851,7 +851,7 @@ async function transliterateForPiperWithGemini(
     if (isModelCoolingDown(`translit:${model}`, Date.now())) continue;
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), Math.min(rem, 2200));
+    const timer = setTimeout(() => controller.abort(), Math.min(rem, 1600));
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url, {
