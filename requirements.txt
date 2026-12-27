@@ -1,0 +1,9 @@
+# Local offline Piper TTS worker dependencies (backend/judge/piper_worker.py)
+# Recommended Python: 3.11 or 3.12
+# Install: pip install -r requirements.txt
+# Also requires hi_IN-pratham-medium.onnx(.json) and hi_IN-rohan-medium.onnx(.json)
+# in .cache/piper-voices/ (or the directory set by PIPER_VOICES_DIR).
+
+piper-tts>=1.9.2,<2
+numpy>=2.0,<3
+onnxruntime>=1.20
