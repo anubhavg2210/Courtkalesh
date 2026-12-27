@@ -121,7 +121,7 @@ export function useVoiceAutoSubmit({
     clearRestartTimer();
     clearFinalizeTimer();
     if (sessionRef.current) {
-      sessionRef.current.stop();
+      sessionRef.current.abort();
       sessionRef.current = null;
     }
     setListening(false);

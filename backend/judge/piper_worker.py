@@ -10,9 +10,6 @@ from piper_tts import PiperVoice, SynthesisConfig
 
 
 def pitch_and_normalize_wav(wav_bytes: bytes, pitch_factor: float) -> bytes:
-    if abs(pitch_factor - 1.0) < 0.005:
-        return wav_bytes
-
     with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
         n_channels = wf.getnchannels()
         sampwidth = wf.getsampwidth()
@@ -26,16 +23,19 @@ def pitch_and_normalize_wav(wav_bytes: bytes, pitch_factor: float) -> bytes:
     if samples.size < 4:
         return wav_bytes
 
-    out_len = max(4, int(round(samples.size / pitch_factor)))
-    x_old = np.arange(samples.size, dtype=np.float32)
-    x_new = np.linspace(0.0, float(samples.size - 1), out_len, dtype=np.float32)
-    resampled = np.interp(x_new, x_old, samples)
+    if abs(pitch_factor - 1.0) >= 0.005:
+        out_len = max(4, int(round(samples.size / pitch_factor)))
+        x_old = np.arange(samples.size, dtype=np.float32)
+        x_new = np.linspace(0.0, float(samples.size - 1), out_len, dtype=np.float32)
+        samples = np.interp(x_new, x_old, samples)
 
-    peak = float(np.max(np.abs(resampled)))
+    peak = float(np.max(np.abs(samples)))
     if peak > 30000.0:
-        resampled = resampled * (29500.0 / peak)
+        samples = samples * (29500.0 / peak)
+    elif abs(pitch_factor - 1.0) < 0.005:
+        return wav_bytes
 
-    pcm = np.clip(np.round(resampled), -32768, 32767).astype(np.int16)
+    pcm = np.clip(np.round(samples), -32768, 32767).astype(np.int16)
     out = io.BytesIO()
     with wave.open(out, "wb") as wf:
         wf.setnchannels(1)
@@ -96,7 +96,7 @@ def main() -> None:
                 noise_scale=noise_scale,
                 noise_w_scale=noise_w_scale,
                 normalize_audio=True,
-                sentence_silence=0.14,
+                sentence_silence=0.06,
             )
 
             buf = io.BytesIO()

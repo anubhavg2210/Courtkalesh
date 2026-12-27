@@ -444,6 +444,227 @@ export const PIPER_HINGLISH_PHONETIC_DEVANAGARI: Record<string, string> = {
   sir: 'सर',
   please: 'प्लीज़',
   time: 'टाइम',
+  ne: 'ने',
+  kha: 'खा',
+  khayi: 'खाई',
+  khaai: 'खाई',
+  khaya: 'खाया',
+  khana: 'खाना',
+  khaana: 'खाना',
+  li: 'ली',
+  le: 'ले',
+  lo: 'लो',
+  de: 'दे',
+  do: 'दो',
+  tha: 'था',
+  thi: 'थी',
+  the: 'थे',
+  kiya: 'किया',
+  jaye: 'जाए',
+  jaaye: 'जाए',
+  arre: 'अरे',
+  are: 'अरे',
+  wah: 'वाह',
+  waah: 'वाह',
+  chalo: 'चलो',
+  chala: 'चला',
+  chali: 'चली',
+  chale: 'चले',
+  chalta: 'चलता',
+  chalti: 'चलती',
+  chalte: 'चलते',
+  dekhte: 'देखते',
+  dekhna: 'देखना',
+  dekhti: 'देखती',
+  dekhta: 'देखता',
+  lekin: 'लेकिन',
+  magar: 'मगर',
+  mujhe: 'मुझे',
+  tujhe: 'तुझे',
+  humne: 'हमने',
+  tumne: 'तुमने',
+  unhe: 'उन्हें',
+  unhone: 'उन्होंने',
+  isne: 'इसने',
+  yaar: 'यार',
+  kab: 'कब',
+  yahan: 'यहाँ',
+  wahan: 'वहाँ',
+  wahi: 'वही',
+  yahi: 'यही',
+  aisa: 'ऐसा',
+  aisi: 'ऐसी',
+  aise: 'ऐसे',
+  waisa: 'वैसा',
+  itne: 'इतने',
+  utna: 'उतना',
+  kitna: 'कितना',
+  kitni: 'कितनी',
+  kitne: 'कितने',
+  jaise: 'जैसे',
+  waise: 'वैसे',
+  bohot: 'बहुत',
+  piya: 'पिया',
+  pi: 'पी',
+  peena: 'पीना',
+  soya: 'सोया',
+  soyi: 'सोई',
+  sone: 'सोने',
+  aaya: 'आया',
+  aayi: 'आई',
+  aaye: 'आए',
+  hota: 'होता',
+  hoti: 'होती',
+  hote: 'होते',
+  ho: 'हो',
+  hi: 'ही',
+  ab: 'अब',
+  na: 'ना',
+  pe: 'पे',
+  to: 'तो',
+  hun: 'हूँ',
+  hoon: 'हूँ',
+  bana: 'बना',
+  bani: 'बनी',
+  bataya: 'बताया',
+  batayi: 'बताई',
+  bataye: 'बताए',
+  kaha: 'कहा',
+  kahi: 'कही',
+  bola: 'बोला',
+  boli: 'बोली',
+  bole: 'बोले',
+  sun: 'सुन',
+  sunna: 'सुनना',
+  suni: 'सुनी',
+  sune: 'सुने',
+  mila: 'मिला',
+  mili: 'मिली',
+  mile: 'मिले',
+  karti: 'करती',
+  karta: 'करता',
+  karte: 'करते',
+  karne: 'करने',
+  karni: 'करनी',
+  karna: 'करना',
+  deta: 'देता',
+  deti: 'देती',
+  dete: 'देते',
+  dena: 'देना',
+  leta: 'लेता',
+  leti: 'लेती',
+  lete: 'लेते',
+  lena: 'लेना',
+  baith: 'बैठ',
+  baitha: 'बैठा',
+  baithi: 'बैठी',
+  baithe: 'बैठे',
+  khada: 'खड़ा',
+  khadi: 'खड़ी',
+  khade: 'खड़े',
+  bheja: 'भेजा',
+  bheji: 'भेजी',
+  la: 'ला',
+  lao: 'लाओ',
+  laya: 'लाया',
+  layi: 'लाई',
+  laye: 'लाए',
+  maang: 'माँग',
+  maanga: 'माँगा',
+  maangi: 'माँगी',
+  maana: 'माना',
+  maani: 'मानी',
+  maan: 'मान',
+  jab: 'जब',
+  tab: 'तब',
+  agar: 'अगर',
+  warna: 'वरना',
+  isliye: 'इसलिए',
+  matlab: 'मतलब',
+  shayad: 'शायद',
+  zaroor: 'ज़रूर',
+  bilkul: 'बिल्कुल',
+  aadmi: 'आदमी',
+  log: 'लोग',
+  paas: 'पास',
+  saath: 'साथ',
+  baad: 'बाद',
+  andar: 'अंदर',
+  bahar: 'बाहर',
+  upar: 'ऊपर',
+  neeche: 'नीचे',
+  beech: 'बीच',
+  nazar: 'नज़र',
+  waqt: 'वक़्त',
+  shaam: 'शाम',
+  din: 'दिन',
+  hafta: 'हफ़्ता',
+  mahina: 'महीना',
+  saal: 'साल',
+  dost: 'दोस्त',
+  dimaag: 'दिमाग़',
+  dil: 'दिल',
+  pet: 'पेट',
+  haath: 'हाथ',
+  kaam: 'काम',
+  cheez: 'चीज़',
+  cheezein: 'चीज़ें',
+  gussa: 'गुस्सा',
+  shanti: 'शांति',
+  neend: 'नींद',
+  bhookh: 'भूख',
+  bhookha: 'भूखा',
+  bhookhi: 'भूखी',
+  thanda: 'ठंडा',
+  garam: 'गरम',
+  masala: 'मसाला',
+  chammach: 'चम्मच',
+  thali: 'थाली',
+  doodh: 'दूध',
+  cheeni: 'चीनी',
+  namak: 'नमक',
+  pankha: 'पंख़ा',
+  darwaza: 'दरवाज़ा',
+  beta: 'बेटा',
+  beti: 'बेटी',
+  mama: 'मामा',
+  chacha: 'चाचा',
+  behen: 'बहन',
+  didi: 'दीदी',
+  mummy: 'मम्मी',
+  papa: 'पापा',
+  warden: 'वार्डन',
+  mantri: 'मंत्री',
+  nyayadhish: 'न्यायाधीश',
+  maha: 'महा',
+  samosa: 'समोसा',
+  samosas: 'समोसे',
+  proof: 'प्रूफ़',
+  photo: 'फ़ोटो',
+  video: 'वीडियो',
+  receipt: 'रिसीट',
+  evidence: 'एविडेंस',
+  delivery: 'डिलीवरी',
+  parcel: 'पार्सल',
+  rent: 'रेंट',
+  scene: 'सीन',
+  drama: 'ड्रामा',
+  story: 'स्टोरी',
+  guilty: 'गिल्टी',
+  loser: 'लूज़र',
+  valid: 'वैलिड',
+  invalid: 'इनवैलिड',
+  next: 'नेक्स्ट',
+  last: 'लास्ट',
+  first: 'फ़र्स्ट',
+  true: 'ट्रू',
+  fake: 'फ़ेक',
+  real: 'रियल',
+  slap: 'स्लैप',
+  wait: 'वेट',
+  stop: 'स्टॉप',
+  check: 'चेक',
+  noted: 'नोटेड',
   aman: 'अमन',
   rohit: 'रोहित',
   kabir: 'कबीर',
@@ -456,16 +677,183 @@ export const PIPER_HINGLISH_PHONETIC_DEVANAGARI: Record<string, string> = {
   simran: 'सिमरन',
 };
 
+const HINDI_ACRONYM_LETTERS: Record<string, string> = {
+  A: 'ए',
+  B: 'बी',
+  C: 'सी',
+  D: 'डी',
+  E: 'ई',
+  F: 'एफ़',
+  G: 'जी',
+  H: 'एच',
+  I: 'आई',
+  J: 'जे',
+  K: 'के',
+  L: 'एल',
+  M: 'एम',
+  N: 'एन',
+  O: 'ओ',
+  P: 'पी',
+  Q: 'क्यू',
+  R: 'आर',
+  S: 'एस',
+  T: 'टी',
+  U: 'यू',
+  V: 'वी',
+  W: 'डब्ल्यू',
+  X: 'एक्स',
+  Y: 'वाई',
+  Z: 'ज़ेड',
+};
+
+const ROMAN_DEV_VOWELS: Array<[string, string, string]> = [
+  ['aa', 'आ', 'ा'],
+  ['ee', 'ई', 'ी'],
+  ['oo', 'ऊ', 'ू'],
+  ['ai', 'ऐ', 'ै'],
+  ['au', 'औ', 'ौ'],
+  ['ou', 'औ', 'ौ'],
+  ['ei', 'ए', 'े'],
+  ['a', 'अ', ''],
+  ['i', 'इ', 'ि'],
+  ['u', 'उ', 'ु'],
+  ['e', 'ए', 'े'],
+  ['o', 'ओ', 'ो'],
+];
+
+const ROMAN_DEV_CONSONANTS: Array<[string, string]> = [
+  ['chh', 'छ'],
+  ['ksh', 'क्ष'],
+  ['kh', 'ख'],
+  ['gh', 'घ'],
+  ['ch', 'च'],
+  ['jh', 'झ'],
+  ['th', 'थ'],
+  ['dh', 'ध'],
+  ['ph', 'फ़'],
+  ['bh', 'भ'],
+  ['sh', 'श'],
+  ['ng', 'ंग'],
+  ['ny', 'न्य'],
+  ['k', 'क'],
+  ['q', 'क'],
+  ['c', 'क'],
+  ['g', 'ग'],
+  ['j', 'ज'],
+  ['t', 'त'],
+  ['d', 'द'],
+  ['n', 'न'],
+  ['p', 'प'],
+  ['f', 'फ़'],
+  ['b', 'ब'],
+  ['m', 'म'],
+  ['y', 'य'],
+  ['r', 'र'],
+  ['l', 'ल'],
+  ['v', 'व'],
+  ['w', 'व'],
+  ['s', 'स'],
+  ['h', 'ह'],
+  ['z', 'ज़'],
+  ['x', 'क्स'],
+];
+
+function matchPrefix<T extends readonly [string, ...unknown[]]>(
+  text: string,
+  index: number,
+  table: readonly T[],
+): T | null {
+  for (const entry of table) {
+    if (text.startsWith(entry[0], index)) return entry;
+  }
+  return null;
+}
+
+/**
+ * Best-effort offline Roman Hinglish -> Devanagari fallback so `hi_IN` Piper never
+ * receives raw ASCII words that `espeak-ng` would spell/mangle in English.
+ */
+function transliterateRomanWordToDevanagari(word: string): string {
+  const lower = word.toLowerCase();
+  let out = '';
+  let i = 0;
+  let pendingConsonant = false;
+
+  while (i < lower.length) {
+    const vowel = matchPrefix(lower, i, ROMAN_DEV_VOWELS);
+    if (vowel) {
+      const [token, standalone, matra] = vowel;
+      if (pendingConsonant) {
+        // Keep trailing single 'a' silent unless it's a single-consonant syllable
+        const atEnd = i + token.length >= lower.length;
+        if (token === 'a' && atEnd && out.length > 1) {
+          // Schwa deletion at word end
+        } else {
+          out += matra;
+        }
+        pendingConsonant = false;
+      } else {
+        out += standalone;
+      }
+      i += token.length;
+      continue;
+    }
+
+    const cons = matchPrefix(lower, i, ROMAN_DEV_CONSONANTS);
+    if (cons) {
+      const [token, dev] = cons;
+      if (pendingConsonant) {
+        // Double consonant or cluster: skip duplicate halant stutter
+        if (out.endsWith(dev)) {
+          i += token.length;
+          continue;
+        }
+        out += '्';
+      }
+      out += dev;
+      pendingConsonant = token !== 'ng';
+      i += token.length;
+      continue;
+    }
+
+    pendingConsonant = false;
+    out += lower[i];
+    i += 1;
+  }
+
+  return out || word;
+}
+
+/**
+ * Returns true when `displayText` contains Latin words not covered by the verified
+ * Hinglish/English Devanagari dictionaries (meaning an LLM transliteration pass will
+ * substantially improve Piper `hi_IN` pronunciation for English loanwords and names).
+ */
+export function hasUnknownLatinForPiper(displayText: string): boolean {
+  const words = displayText.match(/[A-Za-z]+/g);
+  if (!words) return false;
+  return words.some((word) => {
+    const lower = word.toLowerCase();
+    if (word.length >= 2 && word === word.toUpperCase()) return false;
+    return !PIPER_HINGLISH_PHONETIC_DEVANAGARI[lower] && !HI_TTS_WORD_MAP[lower];
+  });
+}
+
 /**
  * Prepares text for the local `hi_IN` Piper neural voices so both Hindi and Hinglish
- * English words are spoken with authentic Indian cadence rather than British spelling sounds.
+ * English words are spoken with authentic Indian cadence rather than English spelling sounds.
  */
 export function preparePiperHinglishText(displayText: string): string {
   const smoothed = displayText
     .replace(/°\s*C\b/gi, ' डिग्री ')
     .replace(/\s*&\s*/g, ' और ')
+    .replace(/(\w)-(\w)/g, '$1 $2')
     .replace(/[—–]+/g, ', ')
+    .replace(/([.!?।]+)\s*["“”]+/g, ', ')
     .replace(/["“”]+/g, ' ')
+    .replace(/[.!?।]+\s*,/g, ', ')
+    .replace(/,\s*,+/g, ', ')
+    .replace(/\s*,\s*/g, ', ')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -480,9 +868,12 @@ export function preparePiperHinglishText(displayText: string): string {
       return HI_TTS_WORD_MAP[lower];
     }
     if (word.length >= 2 && word === word.toUpperCase()) {
-      return word.split('').join(' ');
+      return word
+        .split('')
+        .map((ch) => HINDI_ACRONYM_LETTERS[ch] || ch)
+        .join(' ');
     }
-    return word;
+    return transliterateRomanWordToDevanagari(word);
   });
 }
 
