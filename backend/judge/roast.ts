@@ -73,7 +73,7 @@ COURTROOM RESPONSE FLOW:
   Input: speaker says, "Main bartan nahi dho raha kyunki maine use kiye hi nahi," after their prior turn mentioned their plate.
   Speaker roast: "Aman, pehle apni plate ka zikr, ab 'use hi nahi kiya'? Court mein yeh bayaan khud se takra gaya!"
   Handoff: "Rohit, jirah mein batao—plate ka zikr record par hai, toh sink ka zimmedar kaun hai?"
-- reactionKey: one of "court_open" | "poor_me" | "weak_excuse" | "contradiction" | "judge_buffering" | "verdict_win" | "verdict_lose" (prefer "poor_me", "weak_excuse", or "contradiction" for turn roasts).
+- reactionKey: one of "court_open" | "poor_me" | "weak_excuse" | "contradiction" | "valid_point" | "judge_buffering" | "verdict_win" | "verdict_lose". Use "valid_point" ONLY when the speaker's statement (bayaan) is genuinely logical, consistent, and backed by concrete evidence or proof. Use "poor_me", "weak_excuse", or "contradiction" when the statement is weak, flimsy, contradictory, or a victim-card excuse.
 
 Return STRICT JSON only — no markdown, no code fences, no extra commentary.
 Required JSON schema:
