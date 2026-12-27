@@ -103,9 +103,10 @@ function findKeywords(text: string, words: string[]): string[] {
 
 function detectObjectAnchor(text: string): string | null {
   const candidates: Array<{ pattern: RegExp; label: string }> = [
-    { pattern: /\b(chips|namkeen|kurkure|biscuit|packet)\b|चिप्स|पैकेट/i, label: 'chips packet' },
+    // Check specific dishes/items BEFORE generic words like "packet" so "Maggi ka packet" never becomes "chips packet"!
+    { pattern: /\b(maggi|noodles)\b|मैगी|नूडल्स/i, label: 'Maggi' },
+    { pattern: /\b(chips|namkeen|kurkure|biscuit|lays|bhujia)\b|चिप्स|नमकीन|कुरकुरे|बिस्कुट/i, label: 'chips packet' },
     { pattern: /\b(plate|plates|bartan|patila|sink|spoon|chammach|cup|mug)\b|बर्तन|प्लेट|सिंक/i, label: 'plate/bartan' },
-    { pattern: /\b(maggi|noodles)\b|मैगी/i, label: 'Maggi' },
     { pattern: /\b(ac|remote|temperature|temp|fan|pankha|kambal|blanket)\b|रिमोट|कंबल/i, label: 'AC remote' },
     { pattern: /\b(wi-?fi|router|bill|recharge|data|reels)\b|वाई-फाई|बिल/i, label: 'Wi-Fi bill' },
     { pattern: /\b(charger|cable|plug|adapter)\b|चार्जर/i, label: 'charger' },
@@ -228,8 +229,41 @@ function detectReactionKey(
     'lekin',
   ];
 
+  const validPointSignals = [
+    'photo',
+    'screenshot',
+    'receipt',
+    'timestamp',
+    'sealed',
+    'cctv',
+    'video',
+    'recording',
+    'whatsapp',
+    'chat',
+    'message',
+    'history',
+    'proof hai',
+    'saboot hai',
+    'gawah hai',
+    'check kar',
+    'dekh lo',
+    'bill hai',
+    'फोटो',
+    'स्क्रीनशॉट',
+    'रसीद',
+    'वीडियो',
+    'रिकॉर्डिंग',
+    'सबूत है',
+    'गवाह है',
+    'चेक कर',
+    'देख लो',
+  ];
+
   if (poorMeSignals.some((word) => text.includes(word))) {
     return 'poor_me';
+  }
+  if (validPointSignals.some((word) => text.includes(word))) {
+    return 'valid_point';
   }
   if (priorTurns.length > 0 && contradictionSignals.some((word) => text.includes(word))) {
     return 'contradiction';
@@ -345,10 +379,18 @@ export function buildDefaultHandoffPrompt(
   }
 
   const focus = objectAnchor ?? snippet;
+  if (objectAnchor === 'Maggi') {
+    const maggiQuestions = [
+      `${personaTag}${listenerName}, katghare mein kasam kha ke batao—${snippet} wala ilzaam sach hai ya kitchen mein koi aur bhookha aatma thi?`,
+      `${personaTag}${listenerName}, jirah mein seedha jawab do—Maggi ke masala aur khaali packet par tumhare fingerprints ka kya scene hai?`,
+      `${personaTag}${listenerName}, adalat poochti hai—"${snippet}" sun liya, ab alibi pesh karo: us waqt tum so rahe the ya paani ubaal rahe the?`,
+    ];
+    return maggiQuestions[seed % maggiQuestions.length];
+  }
   const questions = [
-    `${personaTag}${listenerName}, katghare mein batao—"${focus}" wali baat ka tumhare paas kya saboot hai?`,
-    `${personaTag}${listenerName}, adalat poochti hai—"${focus}" par tumhari safai kya hai, koi gawah pesh karoge?`,
-    `${personaTag}${listenerName}, jirah jaari hai—"${focus}" wale bayaan ko tum kaise challenge karoge?`,
+    `${personaTag}${listenerName}, katghare mein seedha batao—"${snippet}" sunke tumhara alibi kya hai, koi pakka saboot laaye ho?`,
+    `${personaTag}${listenerName}, adalat poochti hai—${focus} wale ilzaam mein tum bequsoor ho ya bas pakde jaane ka wait kar rahe the?`,
+    `${personaTag}${listenerName}, jirah mein sach bolo—"${snippet}" wali baat jhooth hai toh asli kahani aur gawah abhi pesh karo!`,
   ];
   return questions[seed % questions.length];
 }
@@ -404,12 +446,14 @@ function buildSpeakerSpecificRoast(
   // General grounded snippet (never fabricates fake facts)
   if (snippet.length >= 8) {
     const romanLines = [
-      `${speakerName}, yeh "${snippet}" wala point record par toh gaya, par logic abhi bhi katghare se bahar hai.`,
-      `${speakerName}, aapka "${snippet}" suna — judge sahab ne eyebrow uthaya hai, solid saboot laaiye.`,
+      `${speakerName}, "${snippet}" bolke seedha ilzaam daal diya — par court mein WhatsApp forward nahi, solid saboot chalta hai!`,
+      `${speakerName}, "${snippet}" sunke judge sahab ka bharosa bhaag gaya — itne confidence se bina saboot aaye ho?`,
+      `${speakerName}, yeh "${snippet}" wala drama masala movie mein chalta, katghare mein saboot leke aao!`,
     ];
     const hiLines = [
-      `${speakerName}, यह "${snippet}" वाला पॉइंट रिकॉर्ड पर गया, पर लॉजिक अभी भी कटघरे से बाहर है।`,
-      `${speakerName}, आपका "${snippet}" सुना — ठोस सबूत अभी भी पेश नहीं हुआ है।`,
+      `${speakerName}, "${snippet}" बोलकर सीधा इल्ज़ाम जड़ दिया — पर कोर्ट में कहानी नहीं, ठोस सबूत चलता है!`,
+      `${speakerName}, "${snippet}" सुनकर जज साहब ने चश्मा उतार लिया — इतने कॉन्फिडेंस से बिना सबूत कैसे आ गए?`,
+      `${speakerName}, ये "${snippet}" वाला ड्रामा फिल्मों में ठीक है, कटघरे में पक्का सबूत पेश कीजिए!`,
     ];
     const pool = mode === 'roman' ? romanLines : hiLines;
     return pool[seed % pool.length];
@@ -455,12 +499,12 @@ function buildListenerSpecificRoast(
 
   const topicHint = objectAnchor ? `${objectAnchor} case mein ` : '';
   const romanUnspoken = [
-    `${listenerName}, abhi aapka bayaan aaya nahi hai, isliye court chupchap wait kar rahi hai — katghare mein aaiye!`,
-    `${listenerName}, ${topicHint}aapki taraf se abhi pin-drop silence hai; ${speakerName} ki baat record par chali gayi hai.`,
+    `${listenerName}, tumhari khamoshi dekh ke lag raha hai alibi abhi Google par search ho raha hai — katghare mein aao!`,
+    `${listenerName}, ${topicHint}itni pin-drop silence kyun? ${speakerName} ne ilzaam daal diya, ab apna defense ready rakho!`,
   ];
   const hiUnspoken = [
-    `${listenerName}, अभी आपका बयान आया नहीं है — कोर्ट शांति से आपकी बारी का इंतज़ार कर रही है, कटघरे में आइए!`,
-    `${listenerName}, अभी आपकी तरफ़ से पूरी ख़ामोशी है; ${speakerName} की बात रिकॉर्ड पर जा चुकी है।`,
+    `${listenerName}, आपकी ख़ामोशी देखकर लग रहा है सफ़ाई अभी तैयार की जा रही है — कटघरे में आइए!`,
+    `${listenerName}, इतनी ख़ामोशी क्यों? ${speakerName} का इल्ज़ाम रिकॉर्ड पर आ गया है, अब जवाब तैयार रखिए!`,
   ];
   const pool = mode === 'roman' ? romanUnspoken : hiUnspoken;
   return pool[seed % pool.length];

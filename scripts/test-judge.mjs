@@ -287,6 +287,18 @@ try {
     assert.match((response.handoffPrompt ?? '').toLowerCase(), /adalat|katghare|saboot|jirah/);
   });
 
+  await test('Mock handoff uses Maggi anchor (not chips packet) for Maggi ka packet cases', async () => {
+    const response = getMockRoast({
+      caseText: 'Raat 2 baje aakhiri Maggi ka packet kiske pet mein gaya?',
+      playerNames: { player1: 'Aman', player2: 'Rohit' },
+      speaker: 'player1',
+      transcript: 'Rohit ne meri maggi kha li.',
+      priorTurns: [],
+    }, 'roman');
+    assert.doesNotMatch((response.handoffPrompt ?? '').toLowerCase(), /chips/);
+    assert.match((response.handoffPrompt ?? '').toLowerCase(), /maggi/);
+  });
+
   await test('Mock handoff uses prior plate evidence when challenging a denial', async () => {
     const request = {
       caseText: 'Sink mein plate kisne chhodi?',
@@ -433,7 +445,25 @@ try {
       assert.equal(res.json.roasts[1].player, 'player2');
       assert.ok(typeof res.json.handoffPrompt === 'string' && res.json.handoffPrompt.includes('Kabir'));
       assert.doesNotMatch(res.json.judgeLine, /[\u0900-\u097F]/);
-      assert.ok(['poor_me', 'weak_excuse', 'contradiction'].includes(res.json.reactionKey));
+      assert.ok(['poor_me', 'weak_excuse', 'contradiction', 'valid_point'].includes(res.json.reactionKey));
+    } finally {
+      restoreEnv(snap);
+    }
+  });
+
+  await test('Evidence-backed bayaan returns valid_point reactionKey for winning memes', async () => {
+    const snap = snapshotEnv();
+    clearProviderEnv();
+    try {
+      const res = await invoke(roastHandler, 'POST', {
+        caseText: 'Chips packet kisne khatam kiya?',
+        playerNames,
+        speaker: 'player2',
+        transcript: 'Packet sealed tha, mere paas photo aur receipt hai!',
+        priorTurns: [],
+      });
+      assert.equal(res.status, 200);
+      assert.equal(res.json.reactionKey, 'valid_point');
     } finally {
       restoreEnv(snap);
     }

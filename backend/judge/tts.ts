@@ -33,7 +33,7 @@ const DEFAULT_TTS_VOICE = 'en-in-advisor-3';
 const DEFAULT_STANDARD_MALE_VOICE = 'Orus';
 
 const MAX_TTS_TEXT_LENGTH = 450;
-const TOTAL_TTS_BUDGET_MS = 24_000;
+const TOTAL_TTS_BUDGET_MS = 28_000;
 const PER_ATTEMPT_TIMEOUT_MS = 6000;
 const MIN_ATTEMPT_BUDGET_MS = 1200;
 const MAX_CACHE_ENTRIES = 48;
@@ -731,8 +731,8 @@ async function synthesizeEdgeChunkWithRetries(
   const isLong = xmlSafeText.length > 90;
   const rounds: Array<{ concurrency: number; pauseBeforeMs: number; capMs: number }> = isLong
     ? [
-        { concurrency: 1, pauseBeforeMs: 0, capMs: 13_000 },
-        { concurrency: 2, pauseBeforeMs: 220, capMs: 10_500 },
+        { concurrency: 1, pauseBeforeMs: 0, capMs: 14_000 },
+        { concurrency: 2, pauseBeforeMs: 220, capMs: 11_000 },
       ]
     : [
         { concurrency: 1, pauseBeforeMs: 0, capMs: 7500 },
@@ -741,7 +741,8 @@ async function synthesizeEdgeChunkWithRetries(
       ];
 
   let lastErr: unknown;
-  for (const round of rounds) {
+  for (let i = 0; i < rounds.length; i += 1) {
+    const round = rounds[i];
     if (round.pauseBeforeMs > 0) {
       const remBeforePause = deadline - Date.now();
       if (remBeforePause <= MIN_ATTEMPT_BUDGET_MS + round.pauseBeforeMs) break;
@@ -751,15 +752,16 @@ async function synthesizeEdgeChunkWithRetries(
     const rem = deadline - Date.now();
     if (rem < MIN_ATTEMPT_BUDGET_MS) break;
 
+    const attemptTimeout = Math.min(rem, round.capMs);
     try {
-      return await raceEdgeSockets(
-        round.concurrency,
-        persona,
-        xmlSafeText,
-        Math.min(rem, round.capMs),
-      );
+      return round.concurrency === 1
+        ? await runSingleEdgeSocketAttempt(persona, xmlSafeText, attemptTimeout)
+        : await raceEdgeSockets(round.concurrency, persona, xmlSafeText, attemptTimeout);
     } catch (err) {
       lastErr = err;
+      const inner = err instanceof AggregateError ? err.errors[0] : err;
+      const msg = inner instanceof Error ? inner.message : String(inner);
+      console.warn(`[tts] Edge attempt ${i + 1} failed: ${msg}`);
     }
   }
 

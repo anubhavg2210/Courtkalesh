@@ -12,7 +12,7 @@ import {
   VolumeX,
   Lock,
 } from 'lucide-react';
-import type { JudgeSource, PlayerSlot, ReactionKey, Room, Verdict } from '../../../shared/types';
+import type { JudgeSource, PlayerSlot, Room, Verdict } from '../../../shared/types';
 import { DEFAULT_P1_AVATAR, DEFAULT_P2_AVATAR } from '../../../shared/avatars';
 import { getJudgePersona } from '../../../shared/judges';
 import type { MemeAvailabilityReport } from '../lib/memeMap';
@@ -58,10 +58,12 @@ export function VerdictCard({
   onReplaySameCase,
   onNewCase,
 }: VerdictCardProps) {
-  const [selectedMeme, setSelectedMeme] = useState<'verdict_win' | 'verdict_lose'>(
-    verdict.reactionKey
-  );
-  const [triggerId, setTriggerId] = useState(1);
+  // Pass-and-play always plays a winning meme; room mode plays winning for the winner and losing for the loser.
+  const verdictReaction: 'verdict_win' | 'verdict_lose' =
+    sessionMode === 'online' && localSlot && localSlot !== verdict.winner
+      ? 'verdict_lose'
+      : 'verdict_win';
+  const [triggerId] = useState(1);
   const [copied, setCopied] = useState(false);
 
   const winnerName = verdict.winner === 'player1' ? room.player1Name : room.player2Name;
@@ -110,11 +112,6 @@ export function VerdictCard({
     } catch {
       setCopied(false);
     }
-  };
-
-  const switchReaction = (key: 'verdict_win' | 'verdict_lose') => {
-    setSelectedMeme(key);
-    setTriggerId((prev) => prev + 1);
   };
 
   return (
@@ -207,30 +204,27 @@ export function VerdictCard({
 
         {/* Dark Broadcast Reaction Box embedded on the Paper */}
         <div className="rounded-xl border-2 border-[#0A080D] bg-[#0A080D] p-3 space-y-2.5 shadow-[4px_4px_0_#0A080D]">
-          <div className="grid grid-cols-2 gap-2">
-            {(['verdict_win', 'verdict_lose'] as const).map((key: ReactionKey) => {
-              const active = selectedMeme === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => switchReaction(key as 'verdict_win' | 'verdict_lose')}
-                  className={`min-h-[38px] rounded-md border-2 border-[#0A080D] font-mono-label text-xs font-bold uppercase tracking-wider cursor-pointer transition ${
-                    active
-                      ? key === 'verdict_win'
-                        ? 'bg-[#22E6FF] text-[#0A080D] shadow-[2px_2px_0_#FFD84D]'
-                        : 'bg-[#FF3F91] text-[#0A080D] shadow-[2px_2px_0_#FFD84D]'
-                      : 'bg-[#1C1721] text-[#AAA2B0] hover:text-[#F8F5F0]'
-                  }`}
-                >
-                  {key === 'verdict_win' ? copy.verdict.winnerLabel : copy.verdict.loserLabel}
-                </button>
-              );
-            })}
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span
+              className={`inline-block rounded border border-[#0A080D] px-2.5 py-0.5 font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#0A080D] ${
+                verdictReaction === 'verdict_win' ? 'bg-[#22E6FF]' : 'bg-[#FF3F91]'
+              }`}
+            >
+              {verdictReaction === 'verdict_win'
+                ? copy.verdict.winnerLabel
+                : copy.verdict.loserLabel}
+            </span>
+            <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#AAA2B0]">
+              {sessionMode === 'online'
+                ? verdictReaction === 'verdict_win'
+                  ? 'Winner meme'
+                  : 'Loser meme'
+                : 'Pass & play · Winning meme'}
+            </span>
           </div>
 
           <MemeOverlay
-            reactionKey={selectedMeme}
+            reactionKey={verdictReaction}
             triggerId={triggerId}
             muted={muted}
             scriptMode={scriptMode}

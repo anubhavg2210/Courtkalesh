@@ -31,8 +31,15 @@ import { DEFAULT_JUDGE_ID, JUDGE_PERSONAS, getJudgePersona } from '../../../shar
 import { DEFAULT_PLAYER_NAMES, SAMPLE_CASES } from '../../../shared/mockJudge';
 import type { JudgePersonaId, PlayerAvatarId, RoomLobbyInfo } from '../../../shared/types';
 import type { AppCopy, ScriptMode } from '../lib/copy';
+import { JUDGE_INTRO_CLIP, playMemeAudio, stopMemeAudio } from '../lib/memeMap';
 import { isValidJoinCode, normalizeJoinCode, type RealtimeChannelStatus } from '../lib/realtime';
-import { hasDevanagari, speakJudgeVoice, stopJudgeVoice, transliterateDevanagariToRoman } from '../lib/speech';
+import {
+  hasDevanagari,
+  speakJudgeVoice,
+  stopJudgeVoice,
+  transliterateDevanagariToRoman,
+  unlockJudgeAudio,
+} from '../lib/speech';
 import { useVoiceAutoSubmit } from '../lib/useVoiceAutoSubmit';
 import { JudgeAvatarArt, PlayerAvatarArt } from './CourtAvatars';
 
@@ -122,13 +129,16 @@ export function SetupScreen({
   const [error, setError] = useState<string | null>(null);
 
   const previewActiveRef = useRef(false);
+  const previewSeqRef = useRef(0);
   const hostOverrodeP2NameRef = useRef(false);
   const hostOverrodeP2AvatarRef = useRef(false);
 
   useEffect(
     () => () => {
       if (previewActiveRef.current) {
+        previewSeqRef.current += 1;
         previewActiveRef.current = false;
+        stopMemeAudio();
         stopJudgeVoice();
       }
     },
@@ -214,7 +224,9 @@ export function SetupScreen({
       return;
     }
     setError(null);
+    previewSeqRef.current += 1;
     previewActiveRef.current = false;
+    stopMemeAudio();
     stopJudgeVoice();
     setPreviewingJudgeId(null);
     onStart({
@@ -455,31 +467,49 @@ export function SetupScreen({
       : `“${activeJudge.sampleGreetingRoman}”`;
 
   const handlePreviewJudgeVoice = (judgeId: JudgePersonaId) => {
+    unlockJudgeAudio();
     if (previewingJudgeId === judgeId) {
+      previewSeqRef.current += 1;
       previewActiveRef.current = false;
+      stopMemeAudio();
       stopJudgeVoice();
       setPreviewingJudgeId(null);
       return;
     }
+    const seq = previewSeqRef.current + 1;
+    previewSeqRef.current = seq;
     const persona = getJudgePersona(judgeId);
     const sample =
       scriptMode === 'devanagari' ? persona.sampleGreetingHi : persona.sampleGreetingRoman;
+    stopJudgeVoice();
     previewActiveRef.current = true;
     setPreviewingJudgeId(judgeId);
-    speakJudgeVoice(sample, {
-      enabled: true,
-      muted: false,
-      judgeId,
-      scriptMode,
-      onStart: () => {
-        previewActiveRef.current = true;
-        setPreviewingJudgeId(judgeId);
+    playMemeAudio(
+      JUDGE_INTRO_CLIP.path,
+      JUDGE_INTRO_CLIP.volume,
+      false,
+      undefined,
+      () => {
+        if (previewSeqRef.current !== seq || !previewActiveRef.current) return;
+        speakJudgeVoice(sample, {
+          enabled: true,
+          muted: false,
+          judgeId,
+          scriptMode,
+          onStart: () => {
+            if (previewSeqRef.current !== seq) return;
+            previewActiveRef.current = true;
+            setPreviewingJudgeId(judgeId);
+          },
+          onEnd: () => {
+            if (previewSeqRef.current !== seq) return;
+            previewActiveRef.current = false;
+            setPreviewingJudgeId((curr) => (curr === judgeId ? null : curr));
+          },
+        });
       },
-      onEnd: () => {
-        previewActiveRef.current = false;
-        setPreviewingJudgeId((curr) => (curr === judgeId ? null : curr));
-      },
-    });
+      JUDGE_INTRO_CLIP.maxDurationMs,
+    );
   };
 
   return (
@@ -998,7 +1028,9 @@ export function SetupScreen({
                       onClick={() => {
                         setSelectedJudgeId(persona.id);
                         if (previewingJudgeId && previewingJudgeId !== persona.id) {
+                          previewSeqRef.current += 1;
                           previewActiveRef.current = false;
+                          stopMemeAudio();
                           stopJudgeVoice();
                           setPreviewingJudgeId(null);
                         }

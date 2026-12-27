@@ -8,6 +8,7 @@ export type ReactionKey =
   | 'poor_me'
   | 'weak_excuse'
   | 'contradiction'
+  | 'valid_point'
   | 'judge_buffering'
   | 'verdict_win'
   | 'verdict_lose';
