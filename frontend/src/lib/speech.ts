@@ -388,11 +388,11 @@ function attachCourtroomStudioChain(
     presencePeak.gain.value = eq.presenceGain;
 
     const compressor = studioAudioCtx.createDynamicsCompressor();
-    compressor.threshold.value = -18;
-    compressor.knee.value = 12;
-    compressor.ratio.value = 4;
-    compressor.attack.value = 0.004;
-    compressor.release.value = 0.18;
+    compressor.threshold.value = -22;
+    compressor.knee.value = 14;
+    compressor.ratio.value = 2.2;
+    compressor.attack.value = 0.008;
+    compressor.release.value = 0.2;
 
     source.connect(lowShelf);
     lowShelf.connect(presencePeak);
