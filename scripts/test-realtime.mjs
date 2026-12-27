@@ -265,7 +265,7 @@ try {
       presenceKey: 'p2',
       playerSlot: 'player2',
       displayName: 'Rohit',
-      avatarId: 'chai_addict',
+      avatarId: 'chai_witness',
       onEvent: (e) => guestEvents.push(e),
     });
 
@@ -277,7 +277,7 @@ try {
 
     await broadcastRealtimeEvent(guestHandle, {
       type: 'PARTICIPANT_UPDATED',
-      payload: { playerSlot: 'player2', displayName: 'Vikram', avatarId: 'ac_boss' },
+      payload: { playerSlot: 'player2', displayName: 'Vikram', avatarId: 'circuit' },
     });
 
     await waitUntil(
@@ -286,7 +286,7 @@ try {
           (e) =>
             e.type === 'PARTICIPANT_UPDATED' &&
             e.payload.displayName === 'Vikram' &&
-            e.payload.avatarId === 'ac_boss',
+            e.payload.avatarId === 'circuit',
         ),
       2000,
       'host received guest name and avatar after connecting',

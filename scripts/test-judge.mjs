@@ -1357,14 +1357,48 @@ try {
   });
 
   await test('PLAYER_AVATARS and JUDGE_PERSONAS provide themed avatars for players and all 5 judges', async () => {
-    assert.equal(PLAYER_AVATARS.length, 6);
-    assert.equal(isPlayerAvatarId('chai_addict'), true);
+    assert.equal(PLAYER_AVATARS.length, 8);
+    assert.equal(isPlayerAvatarId('red_shades'), true);
+    assert.equal(isPlayerAvatarId('circuit'), true);
     assert.equal(isPlayerAvatarId('unknown_avatar'), false);
     assert.equal(JUDGE_PERSONAS.length, 5);
     assert.deepEqual(
       JUDGE_PERSONAS.map((j) => j.id),
       ['kalesh', 'nyayadhish', 'mantri', 'warden', 'mama'],
     );
+  });
+
+  await test('TTS handles long final verdict (>200 chars) in the chosen Judge persona without dropping to fallback', async () => {
+    const snap = snapshotEnv();
+    clearProviderEnv();
+    setEdgeTtsSynthesizerForTest(async (persona, text) => ({
+      audioBase64: Buffer.from(`${persona.id}:${text}`).toString('base64'),
+      mimeType: 'audio/mpeg',
+    }));
+
+    try {
+      const longVerdict = buildJudgeVerdictSpeechLine(
+        'mantri',
+        'Aman',
+        'Rohit',
+        'Dono roommates ke bayaano aur saboot ko dekhte hue adalat ne paaya ki Rohit ka bayaan record se match nahi hua.',
+        'Aaj raat poore room ki safai aur garam adrak wali chai banani padegi!',
+        'roman',
+      );
+      assert.ok(longVerdict.length > 200);
+      const res = await invoke(ttsHandler, 'POST', {
+        text: longVerdict,
+        judgeId: 'mantri',
+        scriptMode: 'roman',
+        protectedWords: ['Aman', 'Rohit'],
+      });
+      assert.equal(res.status, 200);
+      assert.equal(res.json.fallback, false);
+      assert.equal(res.json.provider, 'edge');
+      assert.equal(res.json.voice, 'hi-IN-MadhurNeural');
+    } finally {
+      restoreEnv(snap);
+    }
   });
 
   console.log(`\nAll ${passed} judge tests passed.`);

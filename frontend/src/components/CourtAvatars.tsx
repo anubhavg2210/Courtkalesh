@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { DEFAULT_P1_AVATAR, getPlayerAvatar, type PlayerAvatarId } from '../../../shared/avatars';
 import { DEFAULT_JUDGE_ID, type JudgePersonaId } from '../../../shared/judges';
 
@@ -11,123 +12,27 @@ export function PlayerAvatarArt({
   className = 'w-12 h-12',
 }: PlayerAvatarArtProps) {
   const meta = getPlayerAvatar(avatarId);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showFallback = failedSrc === meta.imagePath;
 
   return (
-    <svg
-      viewBox="0 0 80 80"
-      className={`${className} shrink-0 rounded-lg border-2 border-[#0A080D] select-none`}
-      style={{ backgroundColor: '#FAF4E8' }}
-      aria-hidden="true"
+    <div
+      className={`${className} shrink-0 rounded-lg border-2 border-[#0A080D] overflow-hidden select-none bg-[#FAF4E8] flex items-center justify-center`}
+      title={`${meta.labelRoman} — ${meta.taglineRoman}`}
     >
-      {/* Accent burst backdrop */}
-      <circle cx="40" cy="40" r="34" fill={meta.accentHex} opacity="0.22" />
-
-      {meta.id === 'chai_addict' && (
-        <>
-          <path d="M18 32 Q22 12 40 12 Q58 12 62 32 L57 28 L23 28 Z" fill="#1D1624" stroke="#0A080D" strokeWidth="2.4" />
-          <path d="M24 27 Q24 54 40 55 Q56 54 56 27 Z" fill="#E3A578" stroke="#0A080D" strokeWidth="2.4" />
-          <circle cx="33" cy="36" r="5" fill="#FFF" stroke="#0A080D" strokeWidth="2" />
-          <circle cx="47" cy="36" r="5" fill="#FFF" stroke="#0A080D" strokeWidth="2" />
-          <circle cx="33" cy="36" r="1.7" fill="#0A080D" />
-          <circle cx="47" cy="36" r="1.7" fill="#0A080D" />
-          <path d="M38 36 L42 36" stroke="#0A080D" strokeWidth="2" />
-          <path d="M34 46 Q40 49 46 46" fill="none" stroke="#0A080D" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M16 76 Q20 57 40 57 Q60 57 64 76 Z" fill="#FFD84D" stroke="#0A080D" strokeWidth="2.4" />
-          {/* Steaming Kulhad */}
-          <path d="M51 50 L64 50 L61 68 L54 68 Z" fill="#B55B33" stroke="#0A080D" strokeWidth="2" />
-          <path d="M55 46 Q53 41 56 38" fill="none" stroke="#8C4B20" strokeWidth="1.8" strokeLinecap="round" />
-          <path d="M60 46 Q58 41 61 38" fill="none" stroke="#8C4B20" strokeWidth="1.8" strokeLinecap="round" />
-        </>
+      {!showFallback ? (
+        <img
+          src={meta.imagePath}
+          alt={meta.labelRoman}
+          onError={() => setFailedSrc(meta.imagePath)}
+          className="w-full h-full object-cover object-top select-none"
+        />
+      ) : (
+        <span className="font-editorial text-sm font-black uppercase text-[#0A080D]">
+          {meta.labelRoman.slice(0, 2)}
+        </span>
       )}
-
-      {meta.id === 'maggi_chor' && (
-        <>
-          <path d="M15 76 Q17 20 40 16 Q63 20 65 76 Z" fill="#231B2E" stroke="#0A080D" strokeWidth="2.4" />
-          <path d="M24 28 Q24 54 40 55 Q56 54 56 28 Z" fill="#DDA074" stroke="#0A080D" strokeWidth="2.2" />
-          {/* Sneaky eye mask */}
-          <rect x="24" y="30" width="32" height="10" rx="4" fill="#141119" stroke="#0A080D" strokeWidth="2" />
-          <circle cx="33" cy="35" r="2.2" fill="#FFD84D" />
-          <circle cx="47" cy="35" r="2.2" fill="#FFD84D" />
-          <path d="M33 47 Q40 52 48 45" fill="none" stroke="#0A080D" strokeWidth="2.2" strokeLinecap="round" />
-          {/* Fork with noodles */}
-          <path d="M54 70 L66 44" stroke="#8D99AE" strokeWidth="2.8" strokeLinecap="round" />
-          <path d="M58 44 Q64 38 69 44 Q73 50 65 53 Q58 55 58 44 Z" fill="#FFD84D" stroke="#0A080D" strokeWidth="2" />
-          <path d="M60 45 Q64 43 67 48" fill="none" stroke="#D92638" strokeWidth="1.6" />
-        </>
-      )}
-
-      {meta.id === 'ac_boss' && (
-        <>
-          {/* Winter monkey cap */}
-          <path d="M20 34 Q22 10 40 10 Q58 10 60 34 Z" fill="#22E6FF" stroke="#0A080D" strokeWidth="2.4" />
-          <circle cx="40" cy="10" r="4.5" fill="#FFD84D" stroke="#0A080D" strokeWidth="2" />
-          <path d="M25 28 Q25 53 40 54 Q55 53 55 28 Z" fill="#E3A578" stroke="#0A080D" strokeWidth="2.2" />
-          <rect x="27" y="33" width="11" height="7" rx="2" fill="#0A080D" />
-          <rect x="42" y="33" width="11" height="7" rx="2" fill="#0A080D" />
-          <path d="M38 36 L42 36" stroke="#0A080D" strokeWidth="2" />
-          <path d="M35 46 Q40 48 45 46" fill="none" stroke="#0A080D" strokeWidth="2" strokeLinecap="round" />
-          <path d="M16 76 Q20 56 40 56 Q60 56 64 76 Z" fill="#1D1624" stroke="#0A080D" strokeWidth="2.4" />
-          {/* 18C Remote */}
-          <rect x="52" y="45" width="16" height="25" rx="3" fill="#FFF" stroke="#0A080D" strokeWidth="2" />
-          <rect x="55" y="48" width="10" height="7" rx="1" fill="#22E6FF" stroke="#0A080D" strokeWidth="1.2" />
-          <text x="60" y="54" textAnchor="middle" fill="#0A080D" fontSize="6" fontWeight="900">18</text>
-          <circle cx="60" cy="61" r="2" fill="#FF3F91" />
-        </>
-      )}
-
-      {meta.id === 'bartan_dodger' && (
-        <>
-          <path d="M20 30 Q24 12 40 12 Q56 12 60 30 Z" fill="#2D223A" stroke="#0A080D" strokeWidth="2.4" />
-          <path d="M24 27 Q24 54 40 55 Q56 54 56 27 Z" fill="#D8986B" stroke="#0A080D" strokeWidth="2.2" />
-          {/* Nervous sweat drop */}
-          <path d="M58 26 Q62 32 58 35 Q54 32 58 26 Z" fill="#22E6FF" stroke="#0A080D" strokeWidth="1.4" />
-          <circle cx="33" cy="36" r="2.3" fill="#0A080D" />
-          <circle cx="47" cy="36" r="2.3" fill="#0A080D" />
-          <path d="M33 47 Q40 43 47 47" fill="none" stroke="#0A080D" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M16 76 Q20 57 40 57 Q60 57 64 76 Z" fill="#FF9E44" stroke="#0A080D" strokeWidth="2.4" />
-          {/* Stacked dirty plate */}
-          <ellipse cx="58" cy="63" rx="14" ry="5" fill="#F4EFE6" stroke="#0A080D" strokeWidth="2" />
-          <ellipse cx="58" cy="58" rx="12" ry="4" fill="#E5DEC9" stroke="#0A080D" strokeWidth="1.8" />
-          <circle cx="19" cy="54" r="4" fill="#22E6FF" opacity="0.7" stroke="#0A080D" strokeWidth="1.4" />
-        </>
-      )}
-
-      {meta.id === 'night_owl' && (
-        <>
-          {/* Giant headphones */}
-          <path d="M18 42 Q18 12 40 12 Q62 12 62 42" fill="none" stroke="#B68CFF" strokeWidth="5" strokeLinecap="round" />
-          <rect x="14" y="32" width="8" height="16" rx="3" fill="#B68CFF" stroke="#0A080D" strokeWidth="2" />
-          <rect x="58" y="32" width="8" height="16" rx="3" fill="#B68CFF" stroke="#0A080D" strokeWidth="2" />
-          <path d="M24 27 Q24 54 40 55 Q56 54 56 27 Z" fill="#DDA074" stroke="#0A080D" strokeWidth="2.2" />
-          <path d="M24 27 Q32 16 54 24 L56 27 Z" fill="#1D1624" stroke="#0A080D" strokeWidth="2" />
-          {/* Dark sleep circles + wide owl eyes */}
-          <ellipse cx="33" cy="38" rx="5.5" ry="4.5" fill="#5A4E63" opacity="0.45" />
-          <ellipse cx="47" cy="38" rx="5.5" ry="4.5" fill="#5A4E63" opacity="0.45" />
-          <circle cx="33" cy="37" r="3" fill="#FFF" stroke="#0A080D" strokeWidth="1.5" />
-          <circle cx="47" cy="37" r="3" fill="#FFF" stroke="#0A080D" strokeWidth="1.5" />
-          <circle cx="33" cy="37" r="1.4" fill="#0A080D" />
-          <circle cx="47" cy="37" r="1.4" fill="#0A080D" />
-          <path d="M16 76 Q20 57 40 57 Q60 57 64 76 Z" fill="#312447" stroke="#0A080D" strokeWidth="2.4" />
-          <rect x="52" y="52" width="14" height="20" rx="2.5" fill="#22E6FF" stroke="#0A080D" strokeWidth="2" />
-          <text x="59" y="64" textAnchor="middle" fill="#0A080D" fontSize="6" fontWeight="900">2AM</text>
-        </>
-      )}
-
-      {meta.id === 'wifi_moocher' && (
-        <>
-          <path d="M20 30 Q22 12 40 12 Q58 12 60 30 Z" fill="#1A141E" stroke="#0A080D" strokeWidth="2.4" />
-          <path d="M24 27 Q24 54 40 55 Q56 54 56 27 Z" fill="#E3A578" stroke="#0A080D" strokeWidth="2.2" />
-          <path d="M28 35 Q33 32 37 35" fill="none" stroke="#0A080D" strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M43 35 Q47 32 52 35" fill="none" stroke="#0A080D" strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M33 46 Q41 51 49 45" fill="none" stroke="#0A080D" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M16 76 Q20 57 40 57 Q60 57 64 76 Z" fill="#6FFFB0" stroke="#0A080D" strokeWidth="2.4" />
-          {/* Wi-Fi Signal Arcs */}
-          <path d="M52 24 Q60 16 68 24" fill="none" stroke="#0A080D" strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M55 28 Q60 22 65 28" fill="none" stroke="#0A080D" strokeWidth="2.2" strokeLinecap="round" />
-          <circle cx="60" cy="31" r="2" fill="#0A080D" />
-        </>
-      )}
-    </svg>
+    </div>
   );
 }
 

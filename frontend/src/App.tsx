@@ -263,8 +263,7 @@ export default function App() {
     speakCourtText(pending.text);
   };
 
-  const handleVerdictSpeechReady = (endedTriggerId: number) => {
-    if (endedTriggerId !== 1) return;
+  const handleVerdictSpeechReady = () => {
     const text = pendingVerdictSpeechRef.current;
     if (!text) return;
     pendingVerdictSpeechRef.current = null;

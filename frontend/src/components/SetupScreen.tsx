@@ -25,6 +25,7 @@ import {
   DEFAULT_P1_AVATAR,
   DEFAULT_P2_AVATAR,
   PLAYER_AVATARS,
+  getPlayerAvatar,
 } from '../../../shared/avatars';
 import { DEFAULT_JUDGE_ID, JUDGE_PERSONAS, getJudgePersona } from '../../../shared/judges';
 import { DEFAULT_PLAYER_NAMES, SAMPLE_CASES } from '../../../shared/mockJudge';
@@ -389,7 +390,7 @@ export function SetupScreen({
               <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#FFD84D] mb-2">
                 {copy.setup.avatarLabel}
               </p>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {PLAYER_AVATARS.map((av) => {
                   const active = guestAvatarInput === av.id;
                   return (
@@ -400,14 +401,15 @@ export function SetupScreen({
                         setGuestAvatarInput(av.id);
                         syncGuestNow(guestNameInput, av.id);
                       }}
+                      title={scriptMode === 'devanagari' ? av.taglineHi : av.taglineRoman}
                       className={`rounded-lg border-2 p-1.5 flex flex-col items-center gap-1 transition cursor-pointer ${
                         active
                           ? 'border-[#22E6FF] bg-[#22E6FF]/15 shadow-[2px_2px_0_#FFD84D]'
                           : 'border-white/15 bg-[#0A080D] hover:border-white/35'
                       }`}
                     >
-                      <PlayerAvatarArt avatarId={av.id} className="w-10 h-10" />
-                      <span className="font-mono-label text-[9px] font-bold text-center leading-tight truncate w-full">
+                      <PlayerAvatarArt avatarId={av.id} className="w-full aspect-[4/3]" />
+                      <span className="font-mono-label text-[10px] font-bold text-center leading-tight truncate w-full">
                         {scriptMode === 'devanagari' ? av.labelHi : av.labelRoman}
                       </span>
                     </button>
@@ -831,7 +833,7 @@ export function SetupScreen({
                 {/* Player 1 Card */}
                 <div className="rounded-lg border-2 border-[#FF3F91]/80 bg-[#1C1721] p-3 shadow-[3px_3px_0_#0A080D] space-y-2.5">
                   <div className="flex items-center gap-2.5">
-                    <PlayerAvatarArt avatarId={player1Avatar} className="w-12 h-12" />
+                    <PlayerAvatarArt avatarId={player1Avatar} className="w-14 h-12" />
                     <div className="flex-1 min-w-0">
                       <label
                         htmlFor="p1-name"
@@ -852,11 +854,25 @@ export function SetupScreen({
                     </div>
                   </div>
 
+                  <p className="text-[11px] font-semibold text-[#FFD84D] leading-snug">
+                    <span className="font-bold">
+                      {scriptMode === 'devanagari'
+                        ? getPlayerAvatar(player1Avatar, DEFAULT_P1_AVATAR).labelHi
+                        : getPlayerAvatar(player1Avatar, DEFAULT_P1_AVATAR).labelRoman}
+                      :
+                    </span>{' '}
+                    <span className="text-[#AAA2B0]">
+                      {scriptMode === 'devanagari'
+                        ? getPlayerAvatar(player1Avatar, DEFAULT_P1_AVATAR).taglineHi
+                        : getPlayerAvatar(player1Avatar, DEFAULT_P1_AVATAR).taglineRoman}
+                    </span>
+                  </p>
+
                   <div>
                     <p className="font-mono-label text-[9px] font-bold uppercase tracking-wider text-[#AAA2B0] mb-1.5">
-                      {copy.setup.avatarLabel}
+                      {copy.setup.avatarLabel} ({PLAYER_AVATARS.length})
                     </p>
-                    <div className="grid grid-cols-3 gap-1.5">
+                    <div className="grid grid-cols-4 gap-1.5">
                       {PLAYER_AVATARS.map((av) => {
                         const active = player1Avatar === av.id;
                         return (
@@ -864,14 +880,14 @@ export function SetupScreen({
                             key={av.id}
                             type="button"
                             onClick={() => setPlayer1Avatar(av.id)}
-                            title={scriptMode === 'devanagari' ? av.labelHi : av.labelRoman}
+                            title={`${scriptMode === 'devanagari' ? av.labelHi : av.labelRoman} — ${scriptMode === 'devanagari' ? av.taglineHi : av.taglineRoman}`}
                             className={`rounded-md border p-1 flex flex-col items-center gap-0.5 transition cursor-pointer ${
                               active
                                 ? 'border-[#FF3F91] bg-[#FF3F91]/20 shadow-[2px_2px_0_#FFD84D]'
                                 : 'border-white/10 bg-[#0A080D] hover:border-white/30'
                             }`}
                           >
-                            <PlayerAvatarArt avatarId={av.id} className="w-8 h-8" />
+                            <PlayerAvatarArt avatarId={av.id} className="w-full aspect-[4/3]" />
                             <span className="font-mono-label text-[8px] font-bold text-[#F8F5F0] truncate w-full text-center">
                               {scriptMode === 'devanagari' ? av.labelHi : av.labelRoman}
                             </span>
@@ -885,7 +901,7 @@ export function SetupScreen({
                 {/* Player 2 Card */}
                 <div className="rounded-lg border-2 border-[#22E6FF]/80 bg-[#1C1721] p-3 shadow-[3px_3px_0_#0A080D] space-y-2.5">
                   <div className="flex items-center gap-2.5">
-                    <PlayerAvatarArt avatarId={player2Avatar} className="w-12 h-12" />
+                    <PlayerAvatarArt avatarId={player2Avatar} className="w-14 h-12" />
                     <div className="flex-1 min-w-0">
                       <label
                         htmlFor="p2-name"
@@ -909,11 +925,25 @@ export function SetupScreen({
                     </div>
                   </div>
 
+                  <p className="text-[11px] font-semibold text-[#22E6FF] leading-snug">
+                    <span className="font-bold">
+                      {scriptMode === 'devanagari'
+                        ? getPlayerAvatar(player2Avatar, DEFAULT_P2_AVATAR).labelHi
+                        : getPlayerAvatar(player2Avatar, DEFAULT_P2_AVATAR).labelRoman}
+                      :
+                    </span>{' '}
+                    <span className="text-[#AAA2B0]">
+                      {scriptMode === 'devanagari'
+                        ? getPlayerAvatar(player2Avatar, DEFAULT_P2_AVATAR).taglineHi
+                        : getPlayerAvatar(player2Avatar, DEFAULT_P2_AVATAR).taglineRoman}
+                    </span>
+                  </p>
+
                   <div>
                     <p className="font-mono-label text-[9px] font-bold uppercase tracking-wider text-[#AAA2B0] mb-1.5">
-                      {copy.setup.avatarLabel}
+                      {copy.setup.avatarLabel} ({PLAYER_AVATARS.length})
                     </p>
-                    <div className="grid grid-cols-3 gap-1.5">
+                    <div className="grid grid-cols-4 gap-1.5">
                       {PLAYER_AVATARS.map((av) => {
                         const active = player2Avatar === av.id;
                         return (
@@ -924,14 +954,14 @@ export function SetupScreen({
                               hostOverrodeP2AvatarRef.current = true;
                               setPlayer2Avatar(av.id);
                             }}
-                            title={scriptMode === 'devanagari' ? av.labelHi : av.labelRoman}
+                            title={`${scriptMode === 'devanagari' ? av.labelHi : av.labelRoman} — ${scriptMode === 'devanagari' ? av.taglineHi : av.taglineRoman}`}
                             className={`rounded-md border p-1 flex flex-col items-center gap-0.5 transition cursor-pointer ${
                               active
                                 ? 'border-[#22E6FF] bg-[#22E6FF]/20 shadow-[2px_2px_0_#FFD84D]'
                                 : 'border-white/10 bg-[#0A080D] hover:border-white/30'
                             }`}
                           >
-                            <PlayerAvatarArt avatarId={av.id} className="w-8 h-8" />
+                            <PlayerAvatarArt avatarId={av.id} className="w-full aspect-[4/3]" />
                             <span className="font-mono-label text-[8px] font-bold text-[#F8F5F0] truncate w-full text-center">
                               {scriptMode === 'devanagari' ? av.labelHi : av.labelRoman}
                             </span>

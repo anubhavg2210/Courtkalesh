@@ -33,8 +33,8 @@ const DEFAULT_TTS_VOICE = 'en-in-advisor-3';
 const DEFAULT_STANDARD_MALE_VOICE = 'Orus';
 
 const MAX_TTS_TEXT_LENGTH = 450;
-const TOTAL_TTS_BUDGET_MS = 14_000;
-const PER_ATTEMPT_TIMEOUT_MS = 4800;
+const TOTAL_TTS_BUDGET_MS = 24_000;
+const PER_ATTEMPT_TIMEOUT_MS = 6000;
 const MIN_ATTEMPT_BUDGET_MS = 1200;
 const MAX_CACHE_ENTRIES = 48;
 const TTS_IP_WINDOW_MS = 60_000;
@@ -575,7 +575,7 @@ async function runSingleEdgeSocketAttempt(
   abortSignal?: AbortSignal,
 ): Promise<{ audioBase64: string; mimeType: string }> {
   const tts = new MsEdgeTTS({
-    connectionTimeoutMs: Math.min(timeoutMs, 4200),
+    connectionTimeoutMs: Math.min(timeoutMs, 6000),
     synthesisTimeoutMs: timeoutMs,
   });
 
@@ -685,24 +685,60 @@ async function raceEdgeSockets(
   }
 }
 
-async function synthesizeWithEdgeTtsReliable(
-  persona: JudgePersona,
-  rawText: string,
-  protectedWords: string[],
-  deadline: number,
-): Promise<{ audioBase64: string; mimeType: string }> {
-  const xmlSafeText = prepareEdgeHinglishText(rawText, persona.edgeVoice, protectedWords);
-  if (!xmlSafeText) {
-    return { audioBase64: '', mimeType: '' };
+function splitSpeechForEdge(rawText: string): string[] {
+  const trimmed = rawText.trim();
+  if (trimmed.length <= 190) return [trimmed];
+
+  const boundaryMatches = Array.from(trimmed.matchAll(/[.!?।]+\s+/g));
+  const mid = Math.floor(trimmed.length / 2);
+  let bestSplit = -1;
+  let bestDist = Infinity;
+
+  for (const match of boundaryMatches) {
+    const endIdx = (match.index ?? 0) + match[0].length;
+    if (endIdx < 50 || trimmed.length - endIdx < 45) continue;
+    const dist = Math.abs(endIdx - mid);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestSplit = endIdx;
+    }
   }
 
-  await syncEdgeClockIfNeeded();
+  if (bestSplit === -1) {
+    const commaMatches = Array.from(trimmed.matchAll(/[—–,;:]\s+/g));
+    for (const match of commaMatches) {
+      const endIdx = (match.index ?? 0) + match[0].length;
+      if (endIdx < 50 || trimmed.length - endIdx < 45) continue;
+      const dist = Math.abs(endIdx - mid);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestSplit = endIdx;
+      }
+    }
+  }
 
-  const rounds: Array<{ concurrency: number; pauseBeforeMs: number; capMs: number }> = [
-    { concurrency: 1, pauseBeforeMs: 0, capMs: 5200 },
-    { concurrency: 2, pauseBeforeMs: 220, capMs: 5200 },
-    { concurrency: 2, pauseBeforeMs: 280, capMs: 4800 },
-  ];
+  if (bestSplit === -1) return [trimmed];
+  const first = trimmed.slice(0, bestSplit).trim();
+  const second = trimmed.slice(bestSplit).trim();
+  return first && second ? [first, second] : [trimmed];
+}
+
+async function synthesizeEdgeChunkWithRetries(
+  persona: JudgePersona,
+  xmlSafeText: string,
+  deadline: number,
+): Promise<{ audioBase64: string; mimeType: string }> {
+  const isLong = xmlSafeText.length > 90;
+  const rounds: Array<{ concurrency: number; pauseBeforeMs: number; capMs: number }> = isLong
+    ? [
+        { concurrency: 1, pauseBeforeMs: 0, capMs: 13_000 },
+        { concurrency: 2, pauseBeforeMs: 220, capMs: 10_500 },
+      ]
+    : [
+        { concurrency: 1, pauseBeforeMs: 0, capMs: 7500 },
+        { concurrency: 2, pauseBeforeMs: 220, capMs: 7500 },
+        { concurrency: 2, pauseBeforeMs: 260, capMs: 6500 },
+      ];
 
   let lastErr: unknown;
   for (const round of rounds) {
@@ -728,6 +764,39 @@ async function synthesizeWithEdgeTtsReliable(
   }
 
   throw lastErr instanceof Error ? lastErr : new Error('Edge TTS synthesis failed');
+}
+
+async function synthesizeWithEdgeTtsReliable(
+  persona: JudgePersona,
+  rawText: string,
+  protectedWords: string[],
+  deadline: number,
+): Promise<{ audioBase64: string; mimeType: string }> {
+  await syncEdgeClockIfNeeded();
+
+  const rawChunks = splitSpeechForEdge(rawText);
+  if (rawChunks.length === 1) {
+    const xmlSafeText = prepareEdgeHinglishText(rawChunks[0], persona.edgeVoice, protectedWords);
+    if (!xmlSafeText) return { audioBase64: '', mimeType: '' };
+    return synthesizeEdgeChunkWithRetries(persona, xmlSafeText, deadline);
+  }
+
+  const xmlChunks = rawChunks
+    .map((chunk) => prepareEdgeHinglishText(chunk, persona.edgeVoice, protectedWords))
+    .filter(Boolean);
+  if (xmlChunks.length === 0) return { audioBase64: '', mimeType: '' };
+  if (xmlChunks.length === 1) {
+    return synthesizeEdgeChunkWithRetries(persona, xmlChunks[0], deadline);
+  }
+
+  const partResults = await Promise.all(
+    xmlChunks.map((xml) => synthesizeEdgeChunkWithRetries(persona, xml, deadline)),
+  );
+  const combined = Buffer.concat(partResults.map((part) => Buffer.from(part.audioBase64, 'base64')));
+  return {
+    audioBase64: combined.toString('base64'),
+    mimeType: 'audio/mpeg',
+  };
 }
 
 function sendFallback(res: ApiResponse, reason: string): void {
