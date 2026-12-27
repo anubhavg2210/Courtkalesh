@@ -1,5 +1,6 @@
 import { cleanSpokenHinglishSentence } from '../../../shared/hinglishSpeech';
 import { getMockRoast, getMockVerdict, type JudgeScriptMode } from '../../../shared/mockJudge';
+import { buildApiUrl } from './apiConfig';
 import type {
   PlayerRoast,
   ReactionKey,
@@ -9,13 +10,8 @@ import type {
   VerdictResponse,
 } from '../../../shared/types';
 
-const JUDGE_TIMEOUT_MS = 6000;
-
-function getApiUrl(path: string): string {
-  const rawBase = import.meta.env?.VITE_API_BASE_URL;
-  const base = typeof rawBase === 'string' ? rawBase.trim().replace(/\/+$/, '') : '';
-  return base ? `${base}${path}` : path;
-}
+// Exceeds backend 7.5s LLM waterfall budget + Render cold-start margin before falling back locally.
+const JUDGE_TIMEOUT_MS = 12_000;
 
 const VALID_REACTION_KEYS = new Set<ReactionKey>([
   'court_open',
@@ -112,7 +108,7 @@ export async function requestJudgeRoast(
   scriptMode: JudgeScriptMode = 'roman'
 ): Promise<JudgeCallResult<RoastResponse>> {
   try {
-    const { data: raw, sourceHeader } = await postJsonWithTimeout(getApiUrl('/api/judge/roast'), {
+    const { data: raw, sourceHeader } = await postJsonWithTimeout(buildApiUrl('/api/judge/roast'), {
       ...payload,
       scriptMode,
     });
@@ -133,7 +129,7 @@ export async function requestJudgeVerdict(
   scriptMode: JudgeScriptMode = 'roman'
 ): Promise<JudgeCallResult<VerdictResponse>> {
   try {
-    const { data: raw, sourceHeader } = await postJsonWithTimeout(getApiUrl('/api/judge/verdict'), {
+    const { data: raw, sourceHeader } = await postJsonWithTimeout(buildApiUrl('/api/judge/verdict'), {
       ...payload,
       scriptMode,
     });
@@ -149,7 +145,7 @@ export async function requestJudgeVerdict(
   };
 }
 
-const POLISH_TIMEOUT_MS = 2400;
+const POLISH_TIMEOUT_MS = 4000;
 
 export async function polishVoiceSentence(
   text: string,
@@ -167,7 +163,7 @@ export async function polishVoiceSentence(
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), POLISH_TIMEOUT_MS);
   try {
-    const response = await fetch(getApiUrl('/api/judge/polish'), {
+    const response = await fetch(buildApiUrl('/api/judge/polish'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

@@ -10,6 +10,7 @@ import {
   type JudgePersonaId,
 } from '../../../shared/judges';
 import type { JudgeScriptMode } from '../../../shared/mockJudge';
+import { buildApiUrl } from './apiConfig';
 
 export { formatJudgeSpeechText, hasDevanagari, transliterateDevanagariToRoman };
 
@@ -166,9 +167,7 @@ export function startHindiRecognition(
 }
 
 function getTtsEndpointUrl(): string {
-  const rawBase = import.meta.env?.VITE_API_BASE_URL;
-  const base = typeof rawBase === 'string' ? rawBase.trim().replace(/\/+$/, '') : '';
-  return base ? `${base}/api/judge/tts` : '/api/judge/tts';
+  return buildApiUrl('/api/judge/tts');
 }
 
 const TTS_FETCH_TIMEOUT_MS = 32_000;

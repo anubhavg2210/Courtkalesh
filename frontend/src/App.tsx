@@ -20,6 +20,7 @@ import {
   DEFAULT_JUDGE_ID,
 } from '../../shared/judges';
 import { getCopy, type ScriptMode } from './lib/copy';
+import { warmBackendConnection } from './lib/apiConfig';
 import { requestJudgeRoast, requestJudgeVerdict } from './lib/judgeClient';
 import { buildTurnVoiceSpeech } from './lib/turnSpeech';
 import { logJudgeTiming } from './lib/performance';
@@ -198,6 +199,7 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
+    warmBackendConnection();
     void auditMemeAssets().then((report) => {
       if (!cancelled) {
         setAssetReport(report);

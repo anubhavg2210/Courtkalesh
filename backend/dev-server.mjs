@@ -201,7 +201,13 @@ const server = http.createServer(async (req, res) => {
             JSON.stringify({
               ok: true,
               service: 'court-kalesh-backend',
-              endpoints: ['/api/health', '/api/judge/roast', '/api/judge/verdict'],
+              endpoints: [
+                '/api/health',
+                '/api/judge/roast',
+                '/api/judge/verdict',
+                '/api/judge/tts',
+                '/api/judge/polish',
+              ],
             }),
           );
           return;
