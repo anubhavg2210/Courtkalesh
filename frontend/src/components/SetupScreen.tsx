@@ -45,6 +45,55 @@ import { JudgeAvatarArt, PlayerAvatarArt } from './CourtAvatars';
 
 const MAX_CASE_CHARS = 140;
 
+interface PlayerAvatarPickerGridProps {
+  selectedAvatar: PlayerAvatarId;
+  accent: 'pink' | 'cyan';
+  scriptMode: ScriptMode;
+  onSelect: (avatarId: PlayerAvatarId) => void;
+  columnsClassName?: string;
+}
+
+function PlayerAvatarPickerGrid({
+  selectedAvatar,
+  accent,
+  scriptMode,
+  onSelect,
+  columnsClassName = 'grid-cols-2 sm:grid-cols-4 gap-2',
+}: PlayerAvatarPickerGridProps) {
+  const activeClasses =
+    accent === 'pink'
+      ? 'border-[#FF3F91] bg-[#FF3F91]/20 shadow-[3px_3px_0_#FFD84D]'
+      : 'border-[#22E6FF] bg-[#22E6FF]/20 shadow-[3px_3px_0_#FFD84D]';
+
+  return (
+    <div className={`grid ${columnsClassName}`}>
+      {PLAYER_AVATARS.map((av) => {
+        const active = selectedAvatar === av.id;
+        const label = scriptMode === 'devanagari' ? av.labelHi : av.labelRoman;
+        const tagline = scriptMode === 'devanagari' ? av.taglineHi : av.taglineRoman;
+        return (
+          <button
+            key={av.id}
+            type="button"
+            onClick={() => onSelect(av.id)}
+            title={`${label} — ${tagline}`}
+            className={`rounded-lg border-2 overflow-hidden flex flex-col transition cursor-pointer ${
+              active
+                ? `${activeClasses} -translate-y-0.5`
+                : 'border-white/15 bg-[#0A080D] hover:border-white/40'
+            }`}
+          >
+            <PlayerAvatarArt avatarId={av.id} framed={false} className="w-full aspect-[7/5]" />
+            <span className="font-mono-label text-[10px] sm:text-[11px] font-bold text-[#F8F5F0] leading-tight px-1 py-1 min-h-[28px] w-full flex items-center justify-center text-center">
+              {label}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 interface SetupScreenProps {
   scriptMode: ScriptMode;
   copy: AppCopy;
@@ -329,7 +378,7 @@ export function SetupScreen({
   // Guest connected screen: ask Name & Theme Avatar AFTER connecting via 4-digit Room Code
   if (waitingForCode) {
     return (
-      <section className="w-full max-w-xl mx-auto py-4">
+      <section className="w-full max-w-4xl mx-auto py-3">
         <div className="relative paper-card border-[3px] border-[#0A080D] p-5 sm:p-6 shadow-[8px_8px_0_#22E6FF] space-y-5">
           <span
             aria-hidden="true"
@@ -374,7 +423,7 @@ export function SetupScreen({
             </div>
 
             <div className="flex items-center gap-3">
-              <PlayerAvatarArt avatarId={guestAvatarInput} className="w-14 h-14" />
+              <PlayerAvatarArt avatarId={guestAvatarInput} className="w-24 h-[68px] sm:w-28 sm:h-20" />
               <div className="flex-1 min-w-0">
                 <label
                   htmlFor="connected-guest-name"
@@ -402,32 +451,16 @@ export function SetupScreen({
               <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#FFD84D] mb-2">
                 {copy.setup.avatarLabel}
               </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {PLAYER_AVATARS.map((av) => {
-                  const active = guestAvatarInput === av.id;
-                  return (
-                    <button
-                      key={av.id}
-                      type="button"
-                      onClick={() => {
-                        setGuestAvatarInput(av.id);
-                        syncGuestNow(guestNameInput, av.id);
-                      }}
-                      title={scriptMode === 'devanagari' ? av.taglineHi : av.taglineRoman}
-                      className={`rounded-lg border-2 p-1.5 flex flex-col items-center gap-1 transition cursor-pointer ${
-                        active
-                          ? 'border-[#22E6FF] bg-[#22E6FF]/15 shadow-[2px_2px_0_#FFD84D]'
-                          : 'border-white/15 bg-[#0A080D] hover:border-white/35'
-                      }`}
-                    >
-                      <PlayerAvatarArt avatarId={av.id} className="w-full aspect-[4/3]" />
-                      <span className="font-mono-label text-[10px] font-bold text-center leading-tight truncate w-full">
-                        {scriptMode === 'devanagari' ? av.labelHi : av.labelRoman}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <PlayerAvatarPickerGrid
+                selectedAvatar={guestAvatarInput}
+                accent="cyan"
+                scriptMode={scriptMode}
+                columnsClassName="grid-cols-2 sm:grid-cols-4 gap-2.5"
+                onSelect={(id) => {
+                  setGuestAvatarInput(id);
+                  syncGuestNow(guestNameInput, id);
+                }}
+              />
             </div>
           </div>
 
@@ -513,9 +546,9 @@ export function SetupScreen({
   };
 
   return (
-    <section className="w-full max-w-6xl mx-auto space-y-5">
+    <section className="w-full space-y-4">
       {/* Editorial Hero Header matching Landing Page */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_0.8fr] gap-5 items-center">
+      <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_0.75fr] gap-4 items-center">
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#1C1721] px-3 py-1 font-mono-label text-[11px] font-semibold uppercase tracking-wider text-[#F8F5F0]">
@@ -560,14 +593,14 @@ export function SetupScreen({
       {/* Main Case Filing Dossier Form */}
       <form
         onSubmit={handleSubmit}
-        className={`grid gap-5 items-start ${
+        className={`grid gap-4 items-start ${
           showCaseAndPlayers
-            ? 'grid-cols-1 lg:grid-cols-[1.08fr_0.92fr]'
+            ? 'grid-cols-1 lg:grid-cols-[1.32fr_0.68fr]'
             : 'grid-cols-1 max-w-2xl mx-auto'
         }`}
       >
         {/* LEFT PANEL — Mode, Room Code Lobby, Litigants + Avatars, Judge Selector */}
-        <div className="rounded-xl border border-white/15 bg-[#141119] p-4 sm:p-5 shadow-[6px_6px_0_#0A080D] space-y-5">
+        <div className="rounded-xl border border-white/15 bg-[#141119] p-3 sm:p-4 shadow-[6px_6px_0_#0A080D] space-y-4">
           {/* Play Mode Selector */}
           <div>
             <div className="flex items-center justify-between gap-2 mb-2.5">
@@ -861,9 +894,9 @@ export function SetupScreen({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* Player 1 Card */}
-                <div className="rounded-lg border-2 border-[#FF3F91]/80 bg-[#1C1721] p-3 shadow-[3px_3px_0_#0A080D] space-y-2.5">
-                  <div className="flex items-center gap-2.5">
-                    <PlayerAvatarArt avatarId={player1Avatar} className="w-14 h-12" />
+                <div className="rounded-lg border-2 border-[#FF3F91]/80 bg-[#1C1721] p-2.5 sm:p-3 shadow-[3px_3px_0_#0A080D] space-y-2.5">
+                  <div className="flex items-center gap-3">
+                    <PlayerAvatarArt avatarId={player1Avatar} className="w-24 h-[68px] xl:w-28 xl:h-20" />
                     <div className="flex-1 min-w-0">
                       <label
                         htmlFor="p1-name"
@@ -879,7 +912,7 @@ export function SetupScreen({
                         value={player1Name}
                         onChange={(e) => setPlayer1Name(e.target.value)}
                         placeholder={copy.setup.player1Placeholder}
-                        className="w-full min-h-[38px] rounded-md border border-white/15 bg-[#0A080D] px-2.5 py-1.5 text-sm font-bold text-[#F8F5F0] placeholder:text-[#6e6675] focus:outline-none focus:border-[#FF3F91]"
+                        className="w-full min-h-[40px] rounded-md border border-white/15 bg-[#0A080D] px-2.5 py-1.5 text-sm font-bold text-[#F8F5F0] placeholder:text-[#6e6675] focus:outline-none focus:border-[#FF3F91]"
                       />
                     </div>
                   </div>
@@ -899,39 +932,22 @@ export function SetupScreen({
                   </p>
 
                   <div>
-                    <p className="font-mono-label text-[9px] font-bold uppercase tracking-wider text-[#AAA2B0] mb-1.5">
+                    <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#AAA2B0] mb-1.5">
                       {copy.setup.avatarLabel} ({PLAYER_AVATARS.length})
                     </p>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {PLAYER_AVATARS.map((av) => {
-                        const active = player1Avatar === av.id;
-                        return (
-                          <button
-                            key={av.id}
-                            type="button"
-                            onClick={() => setPlayer1Avatar(av.id)}
-                            title={`${scriptMode === 'devanagari' ? av.labelHi : av.labelRoman} — ${scriptMode === 'devanagari' ? av.taglineHi : av.taglineRoman}`}
-                            className={`rounded-md border p-1 flex flex-col items-center gap-0.5 transition cursor-pointer ${
-                              active
-                                ? 'border-[#FF3F91] bg-[#FF3F91]/20 shadow-[2px_2px_0_#FFD84D]'
-                                : 'border-white/10 bg-[#0A080D] hover:border-white/30'
-                            }`}
-                          >
-                            <PlayerAvatarArt avatarId={av.id} className="w-full aspect-[4/3]" />
-                            <span className="font-mono-label text-[8px] font-bold text-[#F8F5F0] truncate w-full text-center">
-                              {scriptMode === 'devanagari' ? av.labelHi : av.labelRoman}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <PlayerAvatarPickerGrid
+                      selectedAvatar={player1Avatar}
+                      accent="pink"
+                      scriptMode={scriptMode}
+                      onSelect={setPlayer1Avatar}
+                    />
                   </div>
                 </div>
 
                 {/* Player 2 Card */}
-                <div className="rounded-lg border-2 border-[#22E6FF]/80 bg-[#1C1721] p-3 shadow-[3px_3px_0_#0A080D] space-y-2.5">
-                  <div className="flex items-center gap-2.5">
-                    <PlayerAvatarArt avatarId={player2Avatar} className="w-14 h-12" />
+                <div className="rounded-lg border-2 border-[#22E6FF]/80 bg-[#1C1721] p-2.5 sm:p-3 shadow-[3px_3px_0_#0A080D] space-y-2.5">
+                  <div className="flex items-center gap-3">
+                    <PlayerAvatarArt avatarId={player2Avatar} className="w-24 h-[68px] xl:w-28 xl:h-20" />
                     <div className="flex-1 min-w-0">
                       <label
                         htmlFor="p2-name"
@@ -950,7 +966,7 @@ export function SetupScreen({
                           setPlayer2Name(e.target.value);
                         }}
                         placeholder={copy.setup.player2Placeholder}
-                        className="w-full min-h-[38px] rounded-md border border-white/15 bg-[#0A080D] px-2.5 py-1.5 text-sm font-bold text-[#F8F5F0] placeholder:text-[#6e6675] focus:outline-none focus:border-[#22E6FF]"
+                        className="w-full min-h-[40px] rounded-md border border-white/15 bg-[#0A080D] px-2.5 py-1.5 text-sm font-bold text-[#F8F5F0] placeholder:text-[#6e6675] focus:outline-none focus:border-[#22E6FF]"
                       />
                     </div>
                   </div>
@@ -970,35 +986,18 @@ export function SetupScreen({
                   </p>
 
                   <div>
-                    <p className="font-mono-label text-[9px] font-bold uppercase tracking-wider text-[#AAA2B0] mb-1.5">
+                    <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#AAA2B0] mb-1.5">
                       {copy.setup.avatarLabel} ({PLAYER_AVATARS.length})
                     </p>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {PLAYER_AVATARS.map((av) => {
-                        const active = player2Avatar === av.id;
-                        return (
-                          <button
-                            key={av.id}
-                            type="button"
-                            onClick={() => {
-                              hostOverrodeP2AvatarRef.current = true;
-                              setPlayer2Avatar(av.id);
-                            }}
-                            title={`${scriptMode === 'devanagari' ? av.labelHi : av.labelRoman} — ${scriptMode === 'devanagari' ? av.taglineHi : av.taglineRoman}`}
-                            className={`rounded-md border p-1 flex flex-col items-center gap-0.5 transition cursor-pointer ${
-                              active
-                                ? 'border-[#22E6FF] bg-[#22E6FF]/20 shadow-[2px_2px_0_#FFD84D]'
-                                : 'border-white/10 bg-[#0A080D] hover:border-white/30'
-                            }`}
-                          >
-                            <PlayerAvatarArt avatarId={av.id} className="w-full aspect-[4/3]" />
-                            <span className="font-mono-label text-[8px] font-bold text-[#F8F5F0] truncate w-full text-center">
-                              {scriptMode === 'devanagari' ? av.labelHi : av.labelRoman}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <PlayerAvatarPickerGrid
+                      selectedAvatar={player2Avatar}
+                      accent="cyan"
+                      scriptMode={scriptMode}
+                      onSelect={(id) => {
+                        hostOverrodeP2AvatarRef.current = true;
+                        setPlayer2Avatar(id);
+                      }}
+                    />
                   </div>
                 </div>
               </div>

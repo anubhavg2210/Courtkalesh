@@ -207,7 +207,7 @@ export function Courtroom({
             : copy.court.judgeReady;
 
   return (
-    <section className="w-full max-w-6xl mx-auto space-y-5">
+    <section className="w-full space-y-5">
       {/* Top Trial Docket HUD */}
       <div className="rounded-xl border border-white/15 bg-[#141119] p-3.5 sm:p-4 shadow-[6px_6px_0_#0A080D] space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -392,7 +392,7 @@ export function Courtroom({
           <div className="flex items-start justify-between gap-1.5 flex-wrap">
             <PlayerAvatarArt
               avatarId={room.player1Avatar ?? DEFAULT_P1_AVATAR}
-              className="w-14 h-12 shadow-[2px_2px_0_#0A080D]"
+              className="w-24 h-[68px] shadow-[2px_2px_0_#0A080D]"
             />
             {canContinueDebate && activeSlot === 'player1' ? (
               <span className="inline-block rounded bg-[#FF3F91] px-2 py-0.5 font-mono-label text-[10px] font-extrabold text-[#0A080D] uppercase -rotate-2">
@@ -509,7 +509,7 @@ export function Courtroom({
           <div className="flex items-start justify-between gap-1.5 flex-wrap">
             <PlayerAvatarArt
               avatarId={room.player2Avatar ?? DEFAULT_P2_AVATAR}
-              className="w-14 h-12 shadow-[2px_2px_0_#0A080D]"
+              className="w-24 h-[68px] shadow-[2px_2px_0_#0A080D]"
             />
             {canContinueDebate && activeSlot === 'player2' ? (
               <span className="inline-block rounded bg-[#22E6FF] px-2 py-0.5 font-mono-label text-[10px] font-extrabold text-[#0A080D] uppercase -rotate-2">

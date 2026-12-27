@@ -5,11 +5,13 @@ import { DEFAULT_JUDGE_ID, type JudgePersonaId } from '../../../shared/judges';
 interface PlayerAvatarArtProps {
   avatarId?: PlayerAvatarId | string | null;
   className?: string;
+  framed?: boolean;
 }
 
 export function PlayerAvatarArt({
   avatarId = DEFAULT_P1_AVATAR,
   className = 'w-12 h-12',
+  framed = true,
 }: PlayerAvatarArtProps) {
   const meta = getPlayerAvatar(avatarId);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -17,7 +19,9 @@ export function PlayerAvatarArt({
 
   return (
     <div
-      className={`${className} shrink-0 rounded-lg border-2 border-[#0A080D] overflow-hidden select-none bg-[#FAF4E8] flex items-center justify-center`}
+      className={`${className} shrink-0 ${
+        framed ? 'rounded-lg border-2 border-[#0A080D]' : ''
+      } overflow-hidden select-none bg-[#F6EFE0] flex items-center justify-center`}
       title={`${meta.labelRoman} — ${meta.taglineRoman}`}
     >
       {!showFallback ? (
@@ -25,7 +29,7 @@ export function PlayerAvatarArt({
           src={meta.imagePath}
           alt={meta.labelRoman}
           onError={() => setFailedSrc(meta.imagePath)}
-          className="w-full h-full object-cover object-top select-none"
+          className="w-full h-full object-contain select-none"
         />
       ) : (
         <span className="font-editorial text-sm font-black uppercase text-[#0A080D]">
