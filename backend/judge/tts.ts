@@ -270,9 +270,6 @@ function getProviderOrder(): TtsProviderName[] {
     if (parsed.length > 0) return Array.from(new Set(parsed));
   }
 
-  if (!customEdgeSynthesizer && isLocalPiperReady()) {
-    return ['piper', 'edge'];
-  }
   return ['edge'];
 }
 
@@ -590,7 +587,7 @@ async function runSingleEdgeSocketAttempt(
       throw new Error('Edge TTS attempt aborted');
     }
 
-    await tts.setMetadata(persona.edgeVoice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    await tts.setMetadata(persona.edgeVoice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
     if (abortSignal?.aborted) {
       throw new Error('Edge TTS attempt aborted');
     }
@@ -702,9 +699,9 @@ async function synthesizeWithEdgeTtsReliable(
   await syncEdgeClockIfNeeded();
 
   const rounds: Array<{ concurrency: number; pauseBeforeMs: number; capMs: number }> = [
-    { concurrency: 2, pauseBeforeMs: 0, capMs: 4800 },
-    { concurrency: 3, pauseBeforeMs: 180, capMs: 5000 },
-    { concurrency: 2, pauseBeforeMs: 220, capMs: 4800 },
+    { concurrency: 1, pauseBeforeMs: 0, capMs: 5200 },
+    { concurrency: 2, pauseBeforeMs: 220, capMs: 5200 },
+    { concurrency: 2, pauseBeforeMs: 280, capMs: 4800 },
   ];
 
   let lastErr: unknown;

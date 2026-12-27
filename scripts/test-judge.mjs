@@ -1036,7 +1036,7 @@ try {
       assert.equal(res.json.mimeType, 'audio/mpeg');
       assert.equal(res.json.voice, 'hi-IN-MadhurNeural');
       assert.equal(capturedPersona.id, 'nyayadhish');
-      assert.equal(capturedPersona.edgePitch, '-16Hz');
+      assert.equal(capturedPersona.edgePitch, '-10Hz');
     } finally {
       globalThis.fetch = prevFetch;
       restoreEnv(snap);

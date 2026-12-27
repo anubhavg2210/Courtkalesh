@@ -74,7 +74,9 @@ const { roastHandler, verdictHandler, ttsHandler, polishHandler, warmTtsEngine }
   `${pathToFileURL(bundlePath).href}?t=${Date.now()}`
 );
 
-void warmTtsEngine?.();
+if (process.env.TTS_PROVIDER_ORDER?.toLowerCase().includes('piper')) {
+  void warmTtsEngine?.();
+}
 
 function createApiResponseAdapter(nodeRes) {
   const wrapper = {
