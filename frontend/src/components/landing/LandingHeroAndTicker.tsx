@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowRight, Gavel, Scale, Star, Users } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowRight, Gavel, Scale, Star, Users } from 'lucide-react';
 import { JudgeFallbackSvg } from './LandingArtwork';
 
 interface LandingHeroAndTickerProps {
@@ -189,7 +189,7 @@ export function LandingHeroAndTicker({ onStartCase }: LandingHeroAndTickerProps)
           </div>
 
           {/* Right Column — Illustrated AI Judge + Gavel Impact + Evidence Tag */}
-          <div className="relative flex items-center justify-center lg:justify-end">
+          <div className="relative flex flex-col items-center lg:items-end gap-4">
             <div
               className="relative w-full max-w-[490px]"
               style={{
@@ -250,6 +250,34 @@ export function LandingHeroAndTicker({ onStartCase }: LandingHeroAndTickerProps)
                     strokeLinecap="round"
                   />
                 </svg>
+              </div>
+            </div>
+
+            <div className="w-full max-w-[490px] flex justify-center pt-1">
+              <div className="relative inline-flex items-center justify-center">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-2 rounded-full bg-[#EF4444]/40 blur-md animate-pulse motion-reduce:animate-none"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-1 rounded-full border-2 border-[#FF4D4D]/75 animate-ping motion-reduce:animate-none"
+                  style={{ animationDuration: '2.2s' }}
+                />
+                <div className="relative rounded-full border-[3px] border-[#0A080D] bg-[#1C1721] p-2 shadow-[0_0_32px_rgba(239,68,68,0.6),0_6px_0_#0A080D]">
+                  <a
+                    href="https://modigame.com/"
+                    rel="noopener noreferrer"
+                    className="group relative flex flex-col items-center justify-center w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-gradient-to-b from-[#FF5252] via-[#DC2626] to-[#991B1B] text-white border-[3px] border-[#0A080D] shadow-[inset_0_5px_12px_rgba(255,255,255,0.42),0_6px_0_#5C0D0D] hover:from-[#FF6B6B] hover:via-[#EF4444] hover:to-[#B91C1C] hover:scale-105 active:translate-y-1.5 active:scale-100 active:shadow-[inset_0_3px_10px_rgba(0,0,0,0.35),0_1px_0_#5C0D0D] transition-all cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-[#FFD84D]"
+                  >
+                    <AlertTriangle className="w-5 h-5 sm:w-6 sm:h-6 text-[#FFD84D] drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] mb-1 transition-transform duration-200 group-hover:scale-110" />
+                    <span className="font-editorial font-black uppercase text-center text-[13px] sm:text-[15px] leading-[1.05] tracking-wider drop-shadow-[0_2px_0_rgba(0,0,0,0.65)] px-2">
+                      DO NOT
+                      <br />
+                      PRESS IT
+                    </span>
+                  </a>
+                </div>
               </div>
             </div>
           </div>
