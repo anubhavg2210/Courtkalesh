@@ -4,6 +4,7 @@ import type {
   ReactionKey,
   RoastRequest,
   RoastResponse,
+  SamosaAward,
   Turn,
   VerdictRequest,
   VerdictResponse,
@@ -510,6 +511,16 @@ function buildListenerSpecificRoast(
   return pool[seed % pool.length];
 }
 
+export function getSamosaAwardForReaction(
+  reactionKey: ReactionKey,
+  transcript = '',
+): SamosaAward {
+  if (reactionKey === 'valid_point') return 5;
+  if (reactionKey === 'poor_me') return 3;
+  if (reactionKey === 'weak_excuse' && normalizeWhitespace(transcript).length >= 65) return 3;
+  return 1;
+}
+
 export function getMockRoast(
   request: RoastRequest,
   mode: JudgeScriptMode = 'roman'
@@ -575,6 +586,7 @@ export function getMockRoast(
     judgeLine: buildCourtOpeners(mode, priorJudgeText, seed, request.judgeId),
     handoffPrompt: buildDefaultHandoffPrompt(normalizedRequest, mode),
     reactionKey,
+    samosaAward: getSamosaAwardForReaction(reactionKey, transcript),
     normalizedTranscript,
   };
 }
