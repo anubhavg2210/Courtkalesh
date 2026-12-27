@@ -287,6 +287,18 @@ try {
     assert.match((response.handoffPrompt ?? '').toLowerCase(), /adalat|katghare|saboot|jirah/);
   });
 
+  await test('Mock handoff uses Maggi anchor (not chips packet) for Maggi ka packet cases', async () => {
+    const response = getMockRoast({
+      caseText: 'Raat 2 baje aakhiri Maggi ka packet kiske pet mein gaya?',
+      playerNames: { player1: 'Aman', player2: 'Rohit' },
+      speaker: 'player1',
+      transcript: 'Rohit ne meri maggi kha li.',
+      priorTurns: [],
+    }, 'roman');
+    assert.doesNotMatch((response.handoffPrompt ?? '').toLowerCase(), /chips/);
+    assert.match((response.handoffPrompt ?? '').toLowerCase(), /maggi/);
+  });
+
   await test('Mock handoff uses prior plate evidence when challenging a denial', async () => {
     const request = {
       caseText: 'Sink mein plate kisne chhodi?',
