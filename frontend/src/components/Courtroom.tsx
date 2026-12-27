@@ -17,7 +17,22 @@ import {
   MessageCircleQuestion,
   Flame,
 } from 'lucide-react';
-import type { JudgeSource, PlayerRoast, PlayerSlot, ReactionKey, Room, Turn } from '../../../shared/types';
+import type {
+  JudgeSource,
+  PlayerRoast,
+  PlayerSlot,
+  ReactionKey,
+  Room,
+  SamosaAward,
+  SlapEventPayload,
+  Turn,
+} from '../../../shared/types';
+import {
+  SAMOSA_TO_CHAI,
+  SLAP_COST_CHAI,
+  splitSnacks,
+} from '../../../shared/types';
+import { ChaiIcon, SamosaIcon } from './SnackIcons';
 import { DEFAULT_P1_AVATAR, DEFAULT_P2_AVATAR } from '../../../shared/avatars';
 import { getJudgePersona } from '../../../shared/judges';
 import type { MemeAvailabilityReport } from '../lib/memeMap';
@@ -27,7 +42,7 @@ import { MemeOverlay } from './MemeOverlay';
 import { TurnInput } from './TurnInput';
 import { JudgeStatusLight } from './JudgeStatusLight';
 
-const MAX_DEBATE_TURNS = 6;
+const MAX_DEBATE_TURNS = 8;
 
 interface CourtroomProps {
   room: Room;
@@ -48,14 +63,35 @@ interface CourtroomProps {
   sessionMode?: 'local' | 'online';
   localSlot?: PlayerSlot | null;
   partnerConnected?: boolean;
+  deferMemeAutoPlay?: boolean;
+  memePlaySignal?: number;
+  samosas?: Record<PlayerSlot, number>;
+  lastSamosaAward?: { player: PlayerSlot; amount: SamosaAward; at: string } | null;
+  slapAlert?: SlapEventPayload | null;
   onToggleMute: () => void;
   onToggleTts: () => void;
   onListeningChange: (listening: boolean) => void;
   onSpeechReady?: (triggerId: number) => void;
   onReplayJudgeSpeech?: () => void;
   onSubmitTurn: (transcript: string, voiceInput: boolean, voiceAlternatives: string[]) => void;
+  onSlapOpponent?: (attacker: PlayerSlot) => void;
   onRequestVerdict: () => void;
   onReset: () => void;
+}
+
+function SnackAwardBadge({ amount }: { amount: SamosaAward }) {
+  if (amount >= SAMOSA_TO_CHAI) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded bg-[#FFD84D]/20 border border-[#FFD84D]/60 px-1.5 py-0.5 font-mono-label text-[9px] font-black text-[#FFD84D]">
+        +1 <SamosaIcon className="w-3.5 h-3.5" />
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded bg-[#C26D2D]/25 border border-[#F59E0B]/50 px-1.5 py-0.5 font-mono-label text-[9px] font-black text-[#FDE68A]">
+      +{amount} <ChaiIcon className="w-3.5 h-3.5" />
+    </span>
+  );
 }
 
 function getRoastForPlayer(roasts: PlayerRoast[], slot: PlayerSlot): string {
@@ -112,12 +148,18 @@ export function Courtroom({
   sessionMode = 'local',
   localSlot = null,
   partnerConnected = false,
+  deferMemeAutoPlay = false,
+  memePlaySignal = 0,
+  samosas = { player1: 0, player2: 0 },
+  lastSamosaAward = null,
+  slapAlert = null,
   onToggleMute,
   onToggleTts,
   onListeningChange,
   onSpeechReady,
   onReplayJudgeSpeech,
   onSubmitTurn,
+  onSlapOpponent,
   onRequestVerdict,
   onReset,
 }: CourtroomProps) {
@@ -130,7 +172,23 @@ export function Courtroom({
   const p2Done = p2TurnsCount > 0;
   const canFinalize = turns.length >= 2;
   const canContinueDebate = turns.length < MAX_DEBATE_TURNS;
-  const activeSlot: PlayerSlot = turns.length % 2 === 0 ? 'player1' : 'player2';
+  const activeSlot: PlayerSlot = room.currentTurn;
+  const p1Snacks = splitSnacks(samosas.player1);
+  const p2Snacks = splitSnacks(samosas.player2);
+  const canP1Slap =
+    Boolean(onSlapOpponent) &&
+    canContinueDebate &&
+    !isBuffering &&
+    samosas.player1 >= SLAP_COST_CHAI &&
+    activeSlot === 'player2' &&
+    (sessionMode === 'local' || localSlot === 'player1');
+  const canP2Slap =
+    Boolean(onSlapOpponent) &&
+    canContinueDebate &&
+    !isBuffering &&
+    samosas.player2 >= SLAP_COST_CHAI &&
+    activeSlot === 'player1' &&
+    (sessionMode === 'local' || localSlot === 'player2');
   const activeName = activeSlot === 'player1' ? room.player1Name : room.player2Name;
   const canSubmitTurn =
     canContinueDebate && (sessionMode === 'local' || localSlot === activeSlot);
@@ -384,9 +442,11 @@ export function Courtroom({
         {/* Player 1 Card (Plaintiff) */}
         <div
           className={`rounded-xl border-2 p-3.5 flex flex-col justify-between transition-all shadow-[5px_5px_0_#0A080D] ${
-            canContinueDebate && activeSlot === 'player1'
-              ? 'border-[#FF3F91] bg-[#1C1721] shadow-[5px_5px_0_#FF3F91] -translate-y-0.5'
-              : 'border-white/15 bg-[#141119]'
+            slapAlert?.victim === 'player1'
+              ? 'border-[#EF4444] bg-[#241118] anim-slap-shake'
+              : canContinueDebate && activeSlot === 'player1'
+                ? 'border-[#FF3F91] bg-[#1C1721] shadow-[5px_5px_0_#FF3F91] -translate-y-0.5'
+                : 'border-white/15 bg-[#141119]'
           }`}
         >
           <div className="flex items-start justify-between gap-1.5 flex-wrap">
@@ -394,7 +454,11 @@ export function Courtroom({
               avatarId={room.player1Avatar ?? DEFAULT_P1_AVATAR}
               className="w-24 h-[68px] shadow-[2px_2px_0_#0A080D]"
             />
-            {canContinueDebate && activeSlot === 'player1' ? (
+            {slapAlert?.victim === 'player1' ? (
+              <span className="inline-block rounded bg-[#DC2626] px-2 py-0.5 font-mono-label text-[10px] font-extrabold text-white uppercase -rotate-2">
+                {scriptMode === 'devanagari' ? 'बेहोश · स्किप' : 'K.O. · SKIPPED'}
+              </span>
+            ) : canContinueDebate && activeSlot === 'player1' ? (
               <span className="inline-block rounded bg-[#FF3F91] px-2 py-0.5 font-mono-label text-[10px] font-extrabold text-[#0A080D] uppercase -rotate-2">
                 {copy.court.activeSpeaker}
               </span>
@@ -410,16 +474,62 @@ export function Courtroom({
             )}
           </div>
 
-          <div className="mt-4 space-y-1">
-            <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#FF3F91]">
-              PLAINTIFF · P1{localSlot === 'player1' ? ' (YOU)' : ''}
-            </p>
-            <p className="font-editorial text-xl font-extrabold text-[#F8F5F0] truncate">
-              {room.player1Name}
-            </p>
-            <p className="font-mono-label text-[10px] text-[#AAA2B0]">
-              {p1TurnsCount} {p1TurnsCount === 1 ? 'statement' : 'statements'} filed
-            </p>
+          <div className="mt-4 space-y-2">
+            <div className="space-y-0.5">
+              <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#FF3F91]">
+                PLAINTIFF · P1{localSlot === 'player1' ? ' (YOU)' : ''}
+              </p>
+              <p className="font-editorial text-xl font-extrabold text-[#F8F5F0] truncate">
+                {room.player1Name}
+              </p>
+              <p className="font-mono-label text-[10px] text-[#AAA2B0]">
+                {p1TurnsCount} {p1TurnsCount === 1 ? 'statement' : 'statements'} filed
+              </p>
+            </div>
+
+            <div className="rounded-lg border border-white/10 bg-[#0A080D] px-2.5 py-2 space-y-1.5">
+              <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                <div className="inline-flex items-center gap-2 font-mono-label text-[11px] font-extrabold">
+                  <span className="inline-flex items-center gap-1 text-[#FFD84D]" title="Samosas (1 samosa = 5 chai)">
+                    <SamosaIcon className="w-4 h-4" />
+                    <span>{p1Snacks.samosas}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[#FDE68A]" title="Chai">
+                    <ChaiIcon className="w-4 h-4" />
+                    <span>{p1Snacks.chai}</span>
+                  </span>
+                </div>
+                {lastSamosaAward?.player === 'player1' && (
+                  <SnackAwardBadge amount={lastSamosaAward.amount} />
+                )}
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-[#1C1721] overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    samosas.player1 >= SLAP_COST_CHAI ? 'bg-[#EF4444]' : 'bg-[#FFD84D]'
+                  }`}
+                  style={{
+                    width: `${Math.min(100, (samosas.player1 / SLAP_COST_CHAI) * 100)}%`,
+                  }}
+                />
+              </div>
+              <p className="font-mono-label text-[9px] text-[#AAA2B0]">
+                1 samosa = {SAMOSA_TO_CHAI} chai · Slap: 1 <SamosaIcon className="w-3 h-3" /> + 3 <ChaiIcon className="w-3 h-3" />
+              </p>
+              {canP1Slap && (
+                <button
+                  type="button"
+                  onClick={() => onSlapOpponent?.('player1')}
+                  className="w-full inline-flex items-center justify-center gap-1 flex-wrap rounded border-2 border-[#0A080D] bg-[#DC2626] px-2 py-1.5 font-mono-label text-[10px] font-black uppercase text-white shadow-[2px_2px_0_#0A080D] hover:bg-[#EF4444] active:translate-y-px cursor-pointer"
+                >
+                  <span>👋 SLAP {room.player2Name} (-1</span>
+                  <SamosaIcon className="w-3.5 h-3.5" />
+                  <span>3</span>
+                  <ChaiIcon className="w-3.5 h-3.5" />
+                  <span>)</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -494,6 +604,8 @@ export function Courtroom({
             isJudgeSpeaking={isJudgeSpeaking}
             judgeLine={activeJudgeLine}
             compact
+            deferAutoPlay={deferMemeAutoPlay}
+            playSignal={memePlaySignal}
             onSpeechReady={onSpeechReady}
           />
         </div>
@@ -501,9 +613,11 @@ export function Courtroom({
         {/* Player 2 Card (Defendant) */}
         <div
           className={`order-2 lg:order-3 rounded-xl border-2 p-3.5 flex flex-col justify-between transition-all shadow-[5px_5px_0_#0A080D] ${
-            canContinueDebate && activeSlot === 'player2'
-              ? 'border-[#22E6FF] bg-[#1C1721] shadow-[5px_5px_0_#22E6FF] -translate-y-0.5'
-              : 'border-white/15 bg-[#141119]'
+            slapAlert?.victim === 'player2'
+              ? 'border-[#EF4444] bg-[#241118] anim-slap-shake'
+              : canContinueDebate && activeSlot === 'player2'
+                ? 'border-[#22E6FF] bg-[#1C1721] shadow-[5px_5px_0_#22E6FF] -translate-y-0.5'
+                : 'border-white/15 bg-[#141119]'
           }`}
         >
           <div className="flex items-start justify-between gap-1.5 flex-wrap">
@@ -511,7 +625,11 @@ export function Courtroom({
               avatarId={room.player2Avatar ?? DEFAULT_P2_AVATAR}
               className="w-24 h-[68px] shadow-[2px_2px_0_#0A080D]"
             />
-            {canContinueDebate && activeSlot === 'player2' ? (
+            {slapAlert?.victim === 'player2' ? (
+              <span className="inline-block rounded bg-[#DC2626] px-2 py-0.5 font-mono-label text-[10px] font-extrabold text-white uppercase -rotate-2">
+                {scriptMode === 'devanagari' ? 'बेहोश · स्किप' : 'K.O. · SKIPPED'}
+              </span>
+            ) : canContinueDebate && activeSlot === 'player2' ? (
               <span className="inline-block rounded bg-[#22E6FF] px-2 py-0.5 font-mono-label text-[10px] font-extrabold text-[#0A080D] uppercase -rotate-2">
                 {copy.court.activeSpeaker}
               </span>
@@ -527,19 +645,75 @@ export function Courtroom({
             )}
           </div>
 
-          <div className="mt-4 space-y-1">
-            <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#22E6FF]">
-              DEFENDANT · P2{localSlot === 'player2' ? ' (YOU)' : ''}
-            </p>
-            <p className="font-editorial text-xl font-extrabold text-[#F8F5F0] truncate">
-              {room.player2Name}
-            </p>
-            <p className="font-mono-label text-[10px] text-[#AAA2B0]">
-              {p2TurnsCount} {p2TurnsCount === 1 ? 'statement' : 'statements'} filed
-            </p>
+          <div className="mt-4 space-y-2">
+            <div className="space-y-0.5">
+              <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#22E6FF]">
+                DEFENDANT · P2{localSlot === 'player2' ? ' (YOU)' : ''}
+              </p>
+              <p className="font-editorial text-xl font-extrabold text-[#F8F5F0] truncate">
+                {room.player2Name}
+              </p>
+              <p className="font-mono-label text-[10px] text-[#AAA2B0]">
+                {p2TurnsCount} {p2TurnsCount === 1 ? 'statement' : 'statements'} filed
+              </p>
+            </div>
+
+            <div className="rounded-lg border border-white/10 bg-[#0A080D] px-2.5 py-2 space-y-1.5">
+              <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                <div className="inline-flex items-center gap-2 font-mono-label text-[11px] font-extrabold">
+                  <span className="inline-flex items-center gap-1 text-[#FFD84D]" title="Samosas (1 samosa = 5 chai)">
+                    <SamosaIcon className="w-4 h-4" />
+                    <span>{p2Snacks.samosas}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[#FDE68A]" title="Chai">
+                    <ChaiIcon className="w-4 h-4" />
+                    <span>{p2Snacks.chai}</span>
+                  </span>
+                </div>
+                {lastSamosaAward?.player === 'player2' && (
+                  <SnackAwardBadge amount={lastSamosaAward.amount} />
+                )}
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-[#1C1721] overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    samosas.player2 >= SLAP_COST_CHAI ? 'bg-[#EF4444]' : 'bg-[#FFD84D]'
+                  }`}
+                  style={{
+                    width: `${Math.min(100, (samosas.player2 / SLAP_COST_CHAI) * 100)}%`,
+                  }}
+                />
+              </div>
+              <p className="font-mono-label text-[9px] text-[#AAA2B0]">
+                1 samosa = {SAMOSA_TO_CHAI} chai · Slap: 1 <SamosaIcon className="w-3 h-3" /> + 3 <ChaiIcon className="w-3 h-3" />
+              </p>
+              {canP2Slap && (
+                <button
+                  type="button"
+                  onClick={() => onSlapOpponent?.('player2')}
+                  className="w-full inline-flex items-center justify-center gap-1 flex-wrap rounded border-2 border-[#0A080D] bg-[#DC2626] px-2 py-1.5 font-mono-label text-[10px] font-black uppercase text-white shadow-[2px_2px_0_#0A080D] hover:bg-[#EF4444] active:translate-y-px cursor-pointer"
+                >
+                  <span>👋 SLAP {room.player1Name} (-1</span>
+                  <SamosaIcon className="w-3.5 h-3.5" />
+                  <span>3</span>
+                  <ChaiIcon className="w-3.5 h-3.5" />
+                  <span>)</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
+
+      {slapAlert && (
+        <div className="rounded-xl border-2 border-[#0A080D] bg-[#DC2626] px-4 py-3 text-center text-white shadow-[5px_5px_0_#FFD84D]">
+          <p className="font-editorial text-sm sm:text-base font-black uppercase tracking-wide">
+            {scriptMode === 'devanagari'
+              ? `थप्पड़! ${slapAlert.attacker === 'player1' ? room.player1Name : room.player2Name} ने 1 समोसा + 3 चाय खर्च करके ${slapAlert.victim === 'player1' ? room.player1Name : room.player2Name} को बेहोश कर दिया — बारी स्किप!`
+              : `SLAP! ${slapAlert.attacker === 'player1' ? room.player1Name : room.player2Name} spent 1 samosa + 3 chai to knock ${slapAlert.victim === 'player1' ? room.player1Name : room.player2Name} unconscious — turn skipped!`}
+          </p>
+        </div>
+      )}
 
       {/* Private Roast Confidential Memo + Torn-Paper Judge Handoff Question */}
       {latestTurn && !isBuffering && (
@@ -675,10 +849,13 @@ export function Courtroom({
                     >
                       EXHIBIT #{idx + 1} · {speakerName} {copy.court.statementLabel}
                     </span>
-                    <span className="inline-flex items-center gap-1 font-mono-label text-[10px] rounded bg-[#0A080D] px-1.5 py-0.5 text-[#FFD84D] border border-white/10">
-                      <Mic className="w-2.5 h-2.5" />
-                      <code>{turn.reactionKey}</code>
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {turn.samosaAward && <SnackAwardBadge amount={turn.samosaAward} />}
+                      <span className="inline-flex items-center gap-1 font-mono-label text-[10px] rounded bg-[#0A080D] px-1.5 py-0.5 text-[#FFD84D] border border-white/10">
+                        <Mic className="w-2.5 h-2.5" />
+                        <code>{turn.reactionKey}</code>
+                      </span>
+                    </div>
                   </div>
                   <p className="text-xs sm:text-sm text-[#F8F5F0] font-medium leading-relaxed">
                     “{turn.transcript}”

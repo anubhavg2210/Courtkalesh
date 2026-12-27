@@ -54,6 +54,10 @@ function isValidRoastResponse(data: unknown): data is RoastResponse {
     typeof candidate.judgeLine === 'string' &&
     candidate.judgeLine.trim().length > 0 &&
     isValidReactionKey(candidate.reactionKey) &&
+    (candidate.samosaAward === undefined ||
+      candidate.samosaAward === 1 ||
+      candidate.samosaAward === 3 ||
+      candidate.samosaAward === 5) &&
     (candidate.normalizedTranscript === undefined || typeof candidate.normalizedTranscript === 'string')
   );
 }

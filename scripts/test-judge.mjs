@@ -464,9 +464,37 @@ try {
       });
       assert.equal(res.status, 200);
       assert.equal(res.json.reactionKey, 'valid_point');
+      assert.equal(res.json.samosaAward, 5);
     } finally {
       restoreEnv(snap);
     }
+  });
+
+  await test('Chai & samosa economy awards 5 (1 samosa) for strong, 3 chai for moderate, and 1 chai for weak daleel', async () => {
+    const strong = getMockRoast({
+      caseText: 'Chips packet kisne khatam kiya?',
+      playerNames,
+      speaker: 'player1',
+      transcript: 'Packet sealed tha, mere paas photo aur receipt hai!',
+      priorTurns: [],
+    });
+    const moderate = getMockRoast({
+      caseText: 'Chips packet kisne khatam kiya?',
+      playerNames,
+      speaker: 'player1',
+      transcript: 'Main toh bechara bhookha tha, bas dekh ke nikal gaya.',
+      priorTurns: [],
+    });
+    const weak = getMockRoast({
+      caseText: 'Chips packet kisne khatam kiya?',
+      playerNames,
+      speaker: 'player1',
+      transcript: 'Mujhe nahi pata.',
+      priorTurns: [],
+    });
+    assert.equal(strong.samosaAward, 5);
+    assert.equal(moderate.samosaAward, 3);
+    assert.equal(weak.samosaAward, 1);
   });
 
   await test('Ungrounded live roast is rejected and falls back to a case-grounded reply', async () => {

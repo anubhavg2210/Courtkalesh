@@ -64,7 +64,11 @@ export function isSpeechSynthesisSupported(): boolean {
 export interface RecognitionHandlers {
   onTranscript: (text: string, isFinal: boolean, alternatives?: string[]) => void;
   onError: (code: 'unsupported' | 'denied' | 'error') => void;
-  onEnd: () => void;
+  onEnd: (reason?: 'ended' | 'no-speech' | 'aborted') => void;
+}
+
+export interface RecognitionOptions {
+  continuous?: boolean;
 }
 
 export interface SpeechSession {
@@ -73,12 +77,14 @@ export interface SpeechSession {
 }
 
 /**
- * Starts single-turn push-to-talk recognition in hi-IN.
+ * Starts speech recognition in hi-IN (continuous by default so brief pauses
+ * while speaking do not prematurely stop dictation).
  * Caller must call stop()/abort() when the turn ends or component unmounts.
  */
 export function startHindiRecognition(
   handlers: RecognitionHandlers,
-  locale = 'hi-IN'
+  locale = 'hi-IN',
+  options: RecognitionOptions = {},
 ): SpeechSession | null {
   const Ctor = getSpeechRecognitionCtor();
   if (!Ctor) {
@@ -95,9 +101,16 @@ export function startHindiRecognition(
   }
 
   recognition.lang = locale;
-  recognition.continuous = false;
+  recognition.continuous = options.continuous ?? true;
   recognition.interimResults = true;
   recognition.maxAlternatives = 3;
+
+  let finished = false;
+  const emitEnd = (reason: 'ended' | 'no-speech' | 'aborted') => {
+    if (finished) return;
+    finished = true;
+    handlers.onEnd(reason);
+  };
 
   recognition.onresult = (event) => {
     let finalText = '';
@@ -128,17 +141,19 @@ export function startHindiRecognition(
 
   recognition.onerror = (event) => {
     if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+      finished = true;
       handlers.onError('denied');
     } else if (event.error === 'no-speech' || event.error === 'aborted') {
-      // Treat quietly as end of attempt
-      handlers.onEnd();
+      // Treat quietly as end of this recognition segment so caller can restart seamlessly
+      emitEnd(event.error);
     } else {
+      finished = true;
       handlers.onError('error');
     }
   };
 
   recognition.onend = () => {
-    handlers.onEnd();
+    emitEnd('ended');
   };
 
   try {
