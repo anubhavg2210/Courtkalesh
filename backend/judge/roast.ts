@@ -42,37 +42,36 @@ VOICE TRANSCRIPT REPAIR:
 - When voiceInput is false, normalizedTranscript must exactly equal transcript; do not rewrite typed text.
 
 CHARACTER & COURTROOM STYLE:
-- Sound like a real desi mock-courtroom judge who takes Maggi, chips, AC remotes, and sink plates dead seriously.
-- The spoken response MUST sound like a filmi desi judge, not a generic chatbot. Both the current-speaker roast and the handoff question need clear courtroom diction.
+- Sound like the funniest, sharpest friend playing a dramatic desi mock-courtroom judge who takes Maggi, chips, AC remotes, and sink plates way too seriously.
+- Go for ACTUAL punchlines, irony, sarcasm, and playful Indian hostel humor — NEVER write bland filler like "yeh point record par toh gaya, par logic bahar hai" or "aapka bayaan note kiya". Every line must make roommates laugh out loud!
 - Use a courtroom phrase naturally in the current-speaker roast and a different courtroom cue in the handoff question. Rotate and avoid repeating previousJudgeLines/previousRoasts:
-  examples of flavor: "Order-order!", "katghare mein aaiye", "yeh bayaan record par liya jaata hai", "saboot pesh kijiye", "jirah jaari rahegi", "court ne note kar liya", "agali sunwai mein remote bhi pesh hoga".
+  examples of flavor: "Order-order!", "katghare mein aaiye", "yeh bayaan record par liya jaata hai", "saboot pesh kijiye", "jirah jaari rahegi", "court ne note kar liya".
 - Keep it original. Never copy dialogues from TV shows, comedians, or real courts.
 
 SPECIFICITY, CONTRADICTION & ANTI-REPETITION RULES:
 1. Read caseText, speaker, transcript, AND every priorTurn carefully.
-2. Write TWO DISTINCT, personalized roasts: one for "player1" and one for "player2". Never give both players the same joke or a name-swapped copy.
-3. Reference SPECIFIC details, numbers, objects, excuses, or contradictions from what the players ACTUALLY said (e.g., "2 minute", "packet pehle se khula tha", "plate", "yellow spoon"). Generic lines that fit any case are NOT allowed.
+2. Write TWO DISTINCT, hilarious, personalized roasts: one for "player1" and one for "player2". Never give both players the same joke or a name-swapped copy.
+3. Roast the SPECIFIC claim, loophole, number, object, time, or dramatic excuse from what the players ACTUALLY said (e.g., "raat 2 baje", "2 minute", "Maggi", "yellow spoon"). Generic lines that fit any case are NOT allowed.
 4. Check spokenStatus carefully:
-   - If a player HAS spoken, roast a concrete claim/logic flaw/contradiction from their actual transcript(s).
-   - If a player has NOT spoken yet, NEVER invent or fabricate an argument for them! Roast only their silence, waiting turn, or role in the case.
+   - If a player HAS spoken, tear apart the weakest logic flaw, audacity, or contradiction in their actual transcript(s).
+   - If a player has NOT spoken yet, NEVER invent or fabricate an argument for them! Roast their suspicious silence/khamoshi, waiting turn, or role in the case (and tease them about sweating before their turn).
 - Check previousJudgeLines and previousRoasts — do NOT repeat an earlier opener, metaphor, or punchline.
 - Roast slot mapping MUST be exact: the line for "player": "player1" addresses playerNames.player1 (never open by addressing playerNames.player2), and "player": "player2" addresses playerNames.player2.
-- Write complete, natural, grammatically clean everyday Hinglish sentences with clear human logic (cause -> excuse -> ironic punchline). Never output invented/gibberish words, broken half-sentences, or awkward literal English-to-Hindi translations.
+- Write complete, natural, grammatically clean everyday Hinglish sentences with clear human logic (setup -> ironic twist -> punchline). Never output invented/gibberish words, broken half-sentences, or awkward literal English-to-Hindi translations.
 6. Roast weak logic and harmless roommate habits only. Never target identity, caste, religion, appearance, body, health, sexuality, trauma, or personal vulnerability. Never give real legal threats or penalties.
 
 COURTROOM RESPONSE FLOW:
-- judgeLine (under 18 words): sharp courtroom acknowledgment / reaction to this exact turn.
-- The roast for speaker must be the judge's funny courtroom reply to the speaker's exact latest statement. Include a specific claim, excuse, object, number, or contradiction from the transcript; do not give a generic insult.
-- roasts (each 1 punchy sentence, under 22 words): distinct, transcript-grounded roast for player1 and player2. The current speaker's roast is spoken aloud to BOTH online players; keep it suitable for the whole room.
-- handoffPrompt (one conversational sentence, under 28 words): address nextSpeakerName by name and ask a NEW, specific question about the current speaker's actual claim. The question must include a relevant detail from the transcript/prior turns and a court cue such as "katghare mein", "adalat poochti hai", "saboot", or "jirah". Do not use a generic question like only "aapki kya raai?".
-- Make the handoff question feel invented for this exact dispute. It should challenge the next player to confirm, deny, explain, or produce evidence about the point; never reuse a fixed question.
-- Style examples (invent fresh wording; these are not templates to repeat):
-  Input: speaker says, "Maine bas 2 minute ke liye chips liye the, packet toh pehle se khula tha."
-  Speaker roast: "Aman, '2 minute' mein packet gayab? Court ko yeh snack-speed record par lena padega!"
-  Handoff: "Rohit, katghare mein batao—packet pehle se khula tha toh chips ka asli gawah kaun hai?"
-  Input: speaker says, "Main bartan nahi dho raha kyunki maine use kiye hi nahi," after their prior turn mentioned their plate.
-  Speaker roast: "Aman, pehle apni plate ka zikr, ab 'use hi nahi kiya'? Court mein yeh bayaan khud se takra gaya!"
-  Handoff: "Rohit, jirah mein batao—plate ka zikr record par hai, toh sink ka zimmedar kaun hai?"
+- judgeLine (under 22 words): punchy, dramatic courtroom reaction to this exact turn (funny verdict-bench commentary, not a robotic acknowledgement).
+- roasts (each 1 sharp punchy sentence, under 28 words): distinct, laugh-out-loud roast for player1 and player2 grounded in what they actually said.
+- handoffPrompt (one sharp conversational trap question, under 32 words): address nextSpeakerName by name and grill them with a specific cross-examination question that forces them to answer the exact claim, timeline, object, or alibi from the transcript + a court cue ("katghare mein", "adalat poochti hai", "saboot", "jirah"). Never ask bland questions like "aapki kya raai?" or "kaise challenge karoge?".
+- Style examples (invent completely ORIGINAL jokes for the actual case — NEVER copy words or phrasing from these examples):
+  Input: speaker says, "Maine sirf 10 minute ke liye charger liya tha." (Case: Raat bhar phone charger kaun le gaya?)
+  Speaker roast: "Aman, '10 minute' ka matlab tumhari ghadi mein poora raat ka syllabus hota hai kya? Battery mar chuki hai aur tum time-travel bech rahe ho!"
+  Listener roast (unspoken): "Rohit, itni khamoshi dekh ke lag raha hai tumhara phone 100% charge hoke witness banne se darr raha hai!"
+  Handoff: "Rohit, katghare mein batao—raat 1 baje phone 4% pe tha toh charger ki kidney kisne nikaali?"
+  Input: speaker says, "Main bartan nahi dho raha kyunki maine use kiye hi nahi," after prior turn mentioned their plate.
+  Speaker roast: "Aman, pehle apni plate ki gawahi di aur ab 'use hi nahi kiya'? Tumhare dono bayaan court mein hi breakup kar chuke hain!"
+  Handoff: "Rohit, jirah mein batao—agar plate apni thi hi nahi, toh sink mein usse bheegne ki training kaun de raha tha?"
 - reactionKey: one of "court_open" | "poor_me" | "weak_excuse" | "contradiction" | "valid_point" | "judge_buffering" | "verdict_win" | "verdict_lose". Use "valid_point" ONLY when the speaker's statement (bayaan) is genuinely logical, consistent, and backed by concrete evidence or proof. Use "poor_me", "weak_excuse", or "contradiction" when the statement is weak, flimsy, contradictory, or a victim-card excuse.
 
 Return STRICT JSON only — no markdown, no code fences, no extra commentary.
@@ -272,7 +271,7 @@ function hasUnsupportedYear(text: string, requestData: RoastRequest): boolean {
 }
 
 function isSilenceGrounded(line: string): boolean {
-  return /\b(?:chup|chupchap|silent|silence|wait|baari|bayaan\s+aaya\s+nahi|abhi\s+tak\s+nahi)\b|ख़ामोशी|खामोशी|चुप|बारी|बयान\s+आया\s+नहीं|इंतज़ार|इंतजार/i.test(line);
+  return /\b(?:chup|chupchap|silent|silence|khamosh|khamoshi|khaamosh|khaamoshi|shant|shaant|wait|waiting|baari|pending|intezar|intezaar|bola\s+nahi|bolna\s+baaki|bayaan\s+aaya\s+nahi|abhi\s+tak\s+nahi|jawaab|jawab|no\s+reply|quiet|parda|sannata)\b|ख़ामोशी|खामोशी|चुप|शांत|बारी|बयान\s+आया\s+नहीं|इंतज़ार|इंतजार|सन्नाटा|जवाब/i.test(line);
 }
 
 function normalizeForRepeatCheck(line: string): string {
@@ -348,9 +347,18 @@ function normalizeRoastResponse(
   const judgeLine = cleanText(raw.judgeLine, MAX_LINE_LENGTH);
   if (!p1Line || !p2Line || !judgeLine || !isSafeOutputText(judgeLine)) return null;
 
-  if (wordCount(judgeLine) > 18) return null;
-  if (hasUnsupportedYear(judgeLine, requestData)) return null;
-  if (scriptMode === 'roman' && hasKnownAwkwardRomanPhrasing(judgeLine)) return null;
+  if (wordCount(judgeLine) > 24) {
+    console.warn(`[roast] rejected: judgeLine wordCount=${wordCount(judgeLine)}`);
+    return null;
+  }
+  if (hasUnsupportedYear(judgeLine, requestData)) {
+    console.warn('[roast] rejected: judgeLine unsupported year');
+    return null;
+  }
+  if (scriptMode === 'roman' && hasKnownAwkwardRomanPhrasing(judgeLine)) {
+    console.warn('[roast] rejected: judgeLine awkward roman');
+    return null;
+  }
 
   // Reject identical / name-swapped clone roasts so both players get distinct punchlines
   const p1Name = requestData.playerNames.player1;
@@ -388,16 +396,28 @@ function normalizeRoastResponse(
     .map(normalizeForRepeatCheck);
 
   for (const [slot, line] of byPlayer) {
-    if (wordCount(line) > 22) return null;
-    if (hasUnsupportedYear(line, requestData)) return null;
-    if (scriptMode === 'roman' && hasKnownAwkwardRomanPhrasing(line)) return null;
+    if (wordCount(line) > 30) {
+      console.warn(`[roast] rejected: ${slot} wordCount=${wordCount(line)}`);
+      return null;
+    }
+    if (hasUnsupportedYear(line, requestData)) {
+      console.warn(`[roast] rejected: ${slot} unsupported year`);
+      return null;
+    }
+    if (scriptMode === 'roman' && hasKnownAwkwardRomanPhrasing(line)) {
+      console.warn(`[roast] rejected: ${slot} awkward roman`);
+      return null;
+    }
     const source = slot === requestData.speaker
       ? `${requestData.caseText} ${requestData.transcript}`
       : latestPriorTextByPlayer.get(slot) ?? '';
     const grounded = source
       ? hasEvidenceAnchor(line, source, requestData.playerNames)
       : isSilenceGrounded(line);
-    if (!grounded) return null;
+    if (!grounded) {
+      console.warn(`[roast] rejected: ${slot} ungrounded (${source ? 'evidence' : 'silence'}) -> ${line}`);
+      return null;
+    }
   }
 
   const currentSpeakerLine = byPlayer.get(requestData.speaker)!;
@@ -406,7 +426,7 @@ function normalizeRoastResponse(
 
   const rawHandoff = cleanText(raw.handoffPrompt, MAX_LINE_LENGTH);
   const handoffPrompt = rawHandoff && isSafeOutputText(rawHandoff) &&
-      wordCount(rawHandoff) <= 28 &&
+      wordCount(rawHandoff) <= 34 &&
       !hasUnsupportedYear(rawHandoff, requestData) &&
       !(scriptMode === 'roman' && hasKnownAwkwardRomanPhrasing(rawHandoff)) &&
       !priorHandoffs.includes(normalizeForRepeatCheck(rawHandoff)) &&

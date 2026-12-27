@@ -43,10 +43,10 @@ export const VALID_REACTION_KEYS = new Set<ReactionKey>([
   'verdict_lose',
 ]);
 
-const TOTAL_BUDGET_MS = 5200;
+const TOTAL_BUDGET_MS = 7500;
 const SINGLE_PROVIDER_MAX_MS = 3400;
-const FAST_PROVIDER_ATTEMPT_MS = 1800;
-const GEMINI_ATTEMPT_MS = 3000;
+const FAST_PROVIDER_ATTEMPT_MS = 2400;
+const GEMINI_ATTEMPT_MS = 3200;
 const MIN_ATTEMPT_BUDGET_MS = 350;
 
 const COOLDOWN_RATE_LIMIT_MS = 60_000;
@@ -384,7 +384,7 @@ async function callAnthropicProvider(
       body: JSON.stringify({
         model: spec.model,
         max_tokens: maxOutputTokens,
-        temperature: 0.68,
+        temperature: 0.78,
         system: systemPrompt,
         messages: [{ role: 'user', content: userPrompt }],
       }),
@@ -423,7 +423,7 @@ async function callOpenAiCompatibleProvider(
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
     ],
-    temperature: 0.68,
+    temperature: 0.78,
   };
 
   if (spec.useMaxCompletionTokens) {
