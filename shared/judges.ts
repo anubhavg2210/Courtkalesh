@@ -2,7 +2,7 @@ export type JudgePersonaId =
   | 'kalesh'
   | 'nyayadhish'
   | 'mantri'
-  | 'warden'
+  | 'surma'
   | 'mama';
 
 export interface JudgePersona {
@@ -185,49 +185,49 @@ export const JUDGE_PERSONAS: JudgePersona[] = [
       'भाइयों और बहनों, चाय के साथ इस कलेश का पूरा हिसाब आज अदालत में होगा!',
   },
   {
-    id: 'warden',
-    nameRoman: 'Hostel Warden',
-    nameHi: 'हॉस्टल वार्डन',
-    archetypeBadgeRoman: 'STRICT CURFEW',
-    archetypeBadgeHi: 'सख़्त नियम',
-    taglineRoman: 'No-nonsense 11 PM curfew discipline & snappy roasts',
-    taglineHi: 'रात 11 बजे कर्फ्यू वाली सख़्ती और तेज़-तर्रार डांट',
-    geminiVoice: 'Fenrir',
-    geminiFallbackVoice: 'Orus',
-    edgeVoice: 'en-IN-PrabhatNeural',
-    edgePitch: '+4Hz',
-    edgeRate: '+9%',
+    id: 'surma',
+    nameRoman: 'Surma Bhopali',
+    nameHi: 'सूरमा भोपाली',
+    archetypeBadgeRoman: 'BHOPALI SWAG',
+    archetypeBadgeHi: 'भोपाली अंदाज़',
+    taglineRoman: 'Bhopal tatkal ka mamla — fast Bhopali swag & teekhe roasts',
+    taglineHi: 'भोपाल तत्काल का मामला — तेज़ भोपाली अंदाज़ और तीखे रोस्ट',
+    geminiVoice: 'Puck',
+    geminiFallbackVoice: 'Fenrir',
+    edgeVoice: 'hi-IN-MadhurNeural',
+    edgePitch: '+12Hz',
+    edgeRate: '+10%',
     piperModel: 'rohan',
-    piperLengthScale: 0.88,
-    piperPitchFactor: 1.04,
-    piperNoiseScale: 0.64,
-    studioEq: { lowFreq: 140, lowGain: 0.4, presenceFreq: 3000, presenceGain: 1.8 },
-    browserPitch: 0.92,
-    browserRate: 1.04,
+    piperLengthScale: 0.9,
+    piperPitchFactor: 1.12,
+    piperNoiseScale: 0.7,
+    studioEq: { lowFreq: 220, lowGain: -1.8, presenceFreq: 2150, presenceGain: 2.8 },
+    browserPitch: 1.05,
+    browserRate: 1.05,
     actingDirection:
-      'Crisp, brisk, authoritative Indian college hostel warden speaking fast, sharp Hinglish with strict discipline.',
+      'Animated, fast-talking, proud old-school Bhopali gentleman-judge speaking lively Bhopali-accented Hinglish with theatrical comedic flair.',
     promptStyleRoman:
-      'Persona: Strict Hostel Warden — impatient 11 PM curfew disciplinarian. Use phrases like "Attendance register khulega", "bahane mess ke bahar chhodo", "fine double hoga".',
+      'Persona: Surma Bhopali — energetic, proud Bhopali courtroom judge. Use playful phrases like "Arre miyan", "Bhopal tatkal ka mamla hai", "kaahe bawal machaye ho", "Mera naam bhi Surma Bhopali hai".',
     promptStyleHi:
-      'व्यक्तित्व: सख़्त हॉस्टल वार्डन — 11 बजे कर्फ्यू वाले अनुशासित वार्डन। "रजिस्टर खुलेगा", "बहाने मेस के बाहर छोड़ो", "फाइन डबल होगा" जैसा सख़्त लहज़ा रखें।',
-    openerPrefixRoman: 'Silence in hostel!',
-    openerPrefixHi: 'हॉस्टल में सन्नाटा!',
+      'व्यक्तित्व: सूरमा भोपाली — जोश से भरे, मज़ेदार भोपाली अंदाज़ वाले जज। "अरे मियाँ", "भोपाल तत्काल का मामला है", "काहे बवाल मचाए हो", "मेरा नाम भी सूरमा भोपाली है" जैसा लहज़ा रखें।',
+    openerPrefixRoman: 'Arre miyan, suniye!',
+    openerPrefixHi: 'अरे मियाँ, सुनिए!',
     roastCuePrefixesRoman: [
-      'Attendance register par note hua:',
-      'Curfew rule ke mutabik, katghare mein:',
-      'Warden ka notice—record par:',
+      'Bhopal tatkal ka mamla—record par:',
+      'Arre miyan, Surma Bhopali kehte hain:',
+      'Kaahe bawal machaye ho? Katghare mein:',
     ],
     roastCuePrefixesHi: [
-      'अटेंडेंस रजिस्टर पर नोट हुआ:',
-      'कर्फ्यू नियम के मुताबिक, कटघरे में:',
-      'वार्डन का नोटिस—रिकॉर्ड पर:',
+      'भोपाल तत्काल का मामला—रिकॉर्ड पर:',
+      'अरे मियाँ, सूरमा भोपाली कहते हैं:',
+      'काहे बवाल मचाए हो? कटघरे में:',
     ],
-    verdictClosingRoman: 'Roll call khatam! Saza time par poori karo.',
-    verdictClosingHi: 'रोल कॉल ख़त्म! सज़ा समय पर पूरी करो।',
+    verdictClosingRoman: 'Mera naam bhi Surma Bhopali hai — case rafa-dafa!',
+    verdictClosingHi: 'मेरा नाम भी सूरमा भोपाली है — केस रफ़ा-दफ़ा!',
     sampleGreetingRoman:
-      'Attendance register khul chuka hai! Apne bahane room ke bahar chhodkar seedha point bolo!',
+      'Arre miyan, Bhopal tatkal ka mamla hai! Mera naam bhi Surma Bhopali hai — ab seedha saboot pesh karo!',
     sampleGreetingHi:
-      'अटेंडेंस रजिस्टर खुल चुका है! बहाने बाहर छोड़कर सीधा अपनी बात बोलो!',
+      'अरे मियाँ, भोपाल तत्काल का मामला है! मेरा नाम भी सूरमा भोपाली है — अब सीधा सबूत पेश करो!',
   },
   {
     id: 'mama',
@@ -304,8 +304,8 @@ export function buildJudgeCourtOpenLine(
         return `देवियो और सज्जनो! ${player1Name} और ${player2Name} का मुक़दमा लॉक किया जाए! ${player1Name}, पहले आप कटघरे में बोलिए!`;
       case 'mantri':
         return `भाइयों और बहनों! चाय के कप तैयार हैं, ${player1Name} और ${player2Name} का कलेश शुरू! ${player1Name}, पहले अपनी बात रखो!`;
-      case 'warden':
-        return `हॉस्टल में सन्नाटा! ${player1Name} और ${player2Name}, अटेंडेंस रजिस्टर खुल गया है—${player1Name}, पहले सीधा पॉइंट बोलो!`;
+      case 'surma':
+        return `अरे मियाँ, भोपाल तत्काल का मामला है! ${player1Name} और ${player2Name}, कटघरे में हाज़िर हो—${player1Name}, पहले अपनी दलील बोलो!`;
       case 'mama':
         return `पिक्चर अभी बाकी है! ${player1Name} और ${player2Name} का मसाला ट्रायल शुरू! ${player1Name}, पहला डायलॉग तुम बोलो!`;
       default:
@@ -318,8 +318,8 @@ export function buildJudgeCourtOpenLine(
       return `Deviyon aur sajjano! ${player1Name} aur ${player2Name} ka mukadma lock kiya jaye! ${player1Name}, pehle aap katghare mein bolein!`;
     case 'mantri':
       return `Bhaiyon aur behno! Chai ke cup taiyaar hain, ${player1Name} aur ${player2Name} ka kalesh shuru! ${player1Name}, pehle apna paksh rakho!`;
-    case 'warden':
-      return `Silence in hostel! ${player1Name} aur ${player2Name}, attendance register khul gaya hai—${player1Name}, pehle seedha point bolo!`;
+    case 'surma':
+      return `Arre miyan, Bhopal tatkal ka mamla hai! ${player1Name} aur ${player2Name}, katghare mein haazir ho—${player1Name}, pehle apni daleel bolo!`;
     case 'mama':
       return `Picture abhi baaki hai! ${player1Name} aur ${player2Name} ka masala trial shuru! ${player1Name}, pehla dialogue tum bolo!`;
     default:
