@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import net from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -6,10 +7,47 @@ const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const rootDir = resolve(scriptsDir, '..');
 const viteBin = join(rootDir, 'node_modules', 'vite', 'bin', 'vite.js');
 
+function isPortAvailable(port, host) {
+  return new Promise((resolvePromise) => {
+    const tester = net.createServer();
+    tester.once('error', () => resolvePromise(false));
+    tester.once('listening', () => {
+      tester.close(() => resolvePromise(true));
+    });
+    tester.listen(port, host);
+  });
+}
+
+async function resolveDevApiPort() {
+  const host = process.env.API_HOST || '0.0.0.0';
+  const basePort = Number(process.env.PORT || process.env.API_PORT || 3001);
+  if (process.env.API_PORT || process.env.PORT) {
+    return basePort;
+  }
+
+  for (let candidate = basePort; candidate < basePort + 20; candidate += 1) {
+    if (await isPortAvailable(candidate, host)) {
+      if (candidate !== basePort) {
+        console.warn(
+          `[dev] Port ${basePort} is already in use; starting local backend on port ${candidate} instead.`,
+        );
+      }
+      return candidate;
+    }
+  }
+  return basePort;
+}
+
+const apiPort = String(await resolveDevApiPort());
+const childEnv = {
+  ...process.env,
+  API_PORT: apiPort,
+};
+
 const backend = spawn(process.execPath, [join(rootDir, 'backend', 'dev-server.mjs')], {
   cwd: rootDir,
   stdio: 'inherit',
-  env: process.env,
+  env: childEnv,
 });
 
 const frontend = spawn(
@@ -18,7 +56,7 @@ const frontend = spawn(
   {
     cwd: rootDir,
     stdio: 'inherit',
-    env: process.env,
+    env: childEnv,
   },
 );
 

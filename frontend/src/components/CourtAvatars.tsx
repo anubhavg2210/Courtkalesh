@@ -5,11 +5,13 @@ import { DEFAULT_JUDGE_ID, type JudgePersonaId } from '../../../shared/judges';
 interface PlayerAvatarArtProps {
   avatarId?: PlayerAvatarId | string | null;
   className?: string;
+  framed?: boolean;
 }
 
 export function PlayerAvatarArt({
   avatarId = DEFAULT_P1_AVATAR,
   className = 'w-12 h-12',
+  framed = true,
 }: PlayerAvatarArtProps) {
   const meta = getPlayerAvatar(avatarId);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -17,7 +19,9 @@ export function PlayerAvatarArt({
 
   return (
     <div
-      className={`${className} shrink-0 rounded-lg border-2 border-[#0A080D] overflow-hidden select-none bg-[#FAF4E8] flex items-center justify-center`}
+      className={`${className} shrink-0 ${
+        framed ? 'rounded-lg border-2 border-[#0A080D]' : ''
+      } overflow-hidden select-none bg-[#F6EFE0] flex items-center justify-center`}
       title={`${meta.labelRoman} — ${meta.taglineRoman}`}
     >
       {!showFallback ? (
@@ -25,7 +29,7 @@ export function PlayerAvatarArt({
           src={meta.imagePath}
           alt={meta.labelRoman}
           onError={() => setFailedSrc(meta.imagePath)}
-          className="w-full h-full object-cover object-top select-none"
+          className="w-full h-full object-contain select-none"
         />
       ) : (
         <span className="font-editorial text-sm font-black uppercase text-[#0A080D]">
@@ -48,7 +52,7 @@ export function JudgeAvatarArt({
   const id: JudgePersonaId =
     judgeId === 'nyayadhish' ||
     judgeId === 'mantri' ||
-    judgeId === 'warden' ||
+    judgeId === 'surma' ||
     judgeId === 'mama' ||
     judgeId === 'kalesh'
       ? judgeId
@@ -58,7 +62,7 @@ export function JudgeAvatarArt({
     kalesh: '#FF3F91',
     nyayadhish: '#5B3DF5',
     mantri: '#FF9E44',
-    warden: '#C82333',
+    surma: '#C82333',
     mama: '#22E6FF',
   };
 
@@ -133,26 +137,30 @@ export function JudgeAvatarArt({
         </>
       )}
 
-      {id === 'warden' && (
+      {id === 'surma' && (
         <>
-          {/* Strict Curfew Warden + Peaked Cap + Whistle + 11PM Notice */}
-          <path d="M20 96 Q24 65 50 65 Q76 65 80 96 Z" fill="#3E4C5E" stroke="#0A080D" strokeWidth="3" />
-          <ellipse cx="50" cy="44" rx="15.5" ry="17" fill="#CE8B5E" stroke="#0A080D" strokeWidth="2.8" />
-          {/* Stern Peaked Cap */}
-          <path d="M28 31 L72 31 L66 15 Q50 11 34 15 Z" fill="#1F2733" stroke="#0A080D" strokeWidth="2.6" />
-          <rect x="25" y="30" width="50" height="5.5" rx="2" fill="#0A080D" />
-          <circle cx="50" cy="22" r="3.5" fill="#FFD84D" stroke="#0A080D" strokeWidth="1.5" />
-          {/* Angry slanted brows */}
-          <path d="M36 37 L46 40" stroke="#0A080D" strokeWidth="2.8" strokeLinecap="round" />
-          <path d="M64 37 L54 40" stroke="#0A080D" strokeWidth="2.8" strokeLinecap="round" />
-          <circle cx="42" cy="43" r="2" fill="#0A080D" />
-          <circle cx="58" cy="43" r="2" fill="#0A080D" />
-          <path d="M40 53 L60 53" stroke="#0A080D" strokeWidth="2.6" strokeLinecap="round" />
-          {/* Whistle + 11PM Stamp */}
-          <circle cx="34" cy="79" r="5" fill="#FFD84D" stroke="#0A080D" strokeWidth="2" />
-          <rect x="34" y="75" width="9" height="4" fill="#FFD84D" stroke="#0A080D" strokeWidth="1.8" />
-          <rect x="59" y="71" width="28" height="14" rx="3" fill="#FF3F91" stroke="#0A080D" strokeWidth="2" />
-          <text x="73" y="81" textAnchor="middle" fill="#0A080D" fontSize="8" fontWeight="900">11PM</text>
+          {/* Surma Bhopali + Crimson Topi + Waistcoat + Twirled Mustache + BHOPAL Badge */}
+          <path d="M19 96 Q24 65 50 65 Q76 65 81 96 Z" fill="#FAF4E8" stroke="#0A080D" strokeWidth="3" />
+          <path d="M27 96 L35 66 L50 78 L65 66 L73 96 Z" fill="#C82333" stroke="#0A080D" strokeWidth="2.5" />
+          <path d="M45 69 L50 88 L55 69" fill="none" stroke="#FFD84D" strokeWidth="2" />
+          <ellipse cx="50" cy="44" rx="15.5" ry="17" fill="#D89265" stroke="#0A080D" strokeWidth="2.8" />
+          {/* Classic Bhopali Topi Cap */}
+          <path d="M32 32 L68 32 L65 18 Q50 13 35 18 Z" fill="#C82333" stroke="#0A080D" strokeWidth="2.6" />
+          <path d="M32 28 H68" stroke="#FFD84D" strokeWidth="2.6" />
+          {/* Raised Comic Brows + Round Glasses */}
+          <path d="M36 35 Q41 32 46 36" fill="none" stroke="#0A080D" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M54 36 Q59 31 64 35" fill="none" stroke="#0A080D" strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="42" cy="41.5" r="5" fill="#FFFDF7" fillOpacity="0.25" stroke="#0A080D" strokeWidth="2" />
+          <circle cx="58" cy="41.5" r="5" fill="#FFFDF7" fillOpacity="0.25" stroke="#0A080D" strokeWidth="2" />
+          <path d="M47 41.5 H53" stroke="#0A080D" strokeWidth="2" />
+          <circle cx="42" cy="41.5" r="1.8" fill="#0A080D" />
+          <circle cx="58" cy="41.5" r="1.8" fill="#0A080D" />
+          {/* Twirled Bhopali Handlebar Mustache */}
+          <path d="M33 50 Q38 56 50 51 Q62 56 67 50 Q62 50 50 47 Q38 50 33 50 Z" fill="#181220" stroke="#0A080D" strokeWidth="1.5" />
+          <path d="M44 55 Q50 59 56 55" fill="none" stroke="#0A080D" strokeWidth="2" strokeLinecap="round" />
+          {/* Gold BHOPAL Stamp */}
+          <rect x="57" y="72" width="32" height="14" rx="3" fill="#FFD84D" stroke="#0A080D" strokeWidth="2" />
+          <text x="73" y="81.5" textAnchor="middle" fill="#0A080D" fontSize="6.8" fontWeight="900">BHOPAL</text>
         </>
       )}
 

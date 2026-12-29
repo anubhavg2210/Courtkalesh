@@ -439,7 +439,7 @@ export async function warmTtsEngine(): Promise<void> {
       await ensurePiperWorker(paths, 25_000);
       for (const modelKey of ['pratham', 'rohan'] as const) {
         if (warmedPiperModels.has(modelKey)) continue;
-        const persona = getJudgePersona(modelKey === 'rohan' ? 'warden' : 'kalesh');
+        const persona = getJudgePersona(modelKey === 'rohan' ? 'surma' : 'kalesh');
         await synthesizeWithPiperDefault(persona, 'नमस्ते।', 20_000);
       }
       console.log('[tts] Pre-warmed local Piper Indian neural voices (pratham + rohan)');

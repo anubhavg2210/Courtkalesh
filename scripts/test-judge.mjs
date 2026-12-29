@@ -1129,7 +1129,7 @@ try {
       });
       const r2 = await invoke(ttsHandler, 'POST', {
         text: 'Order, order! Saboot pesh kijiye.',
-        judgeId: 'warden',
+        judgeId: 'surma',
       });
       const r3 = await invoke(ttsHandler, 'POST', {
         text: 'Order, order! Saboot pesh kijiye.',
@@ -1142,7 +1142,7 @@ try {
       assert.equal(r3.headers['X-TTS-Source'], 'cache');
       assert.notEqual(r1.json.audioBase64, r2.json.audioBase64);
       assert.equal(r1.json.audioBase64, r3.json.audioBase64);
-      assert.equal(r2.json.voice, 'en-IN-PrabhatNeural');
+      assert.equal(r2.json.voice, 'hi-IN-MadhurNeural');
     } finally {
       globalThis.fetch = prevFetch;
       restoreEnv(snap);
@@ -1329,11 +1329,11 @@ try {
 
   await test('Full conversation speech helpers customize openings, turn handoffs, and verdicts per Judge persona', async () => {
     const openNyayadhish = buildJudgeCourtOpenLine('nyayadhish', 'Aman', 'Rohit', 'roman');
-    const openWarden = buildJudgeCourtOpenLine('warden', 'Aman', 'Rohit', 'roman');
+    const openSurma = buildJudgeCourtOpenLine('surma', 'Aman', 'Rohit', 'roman');
     assert.match(openNyayadhish, /Deviyon aur sajjano/i);
-    assert.match(openWarden, /Silence in hostel/i);
+    assert.match(openSurma, /Bhopal tatkal ka mamla/i);
     assert.match(openNyayadhish, /Aman/);
-    assert.match(openWarden, /Rohit/);
+    assert.match(openSurma, /Rohit/);
 
     const fallbackTurnSpeech = buildTurnVoiceSpeech(
       {
@@ -1346,9 +1346,9 @@ try {
       },
       { player1: 'Aman', player2: 'Rohit' },
       'roman',
-      'warden',
+      'surma',
     );
-    assert.match(fallbackTurnSpeech, /Silence in hostel/i);
+    assert.match(fallbackTurnSpeech, /Arre miyan, suniye/i);
     assert.match(fallbackTurnSpeech, /Rohit/);
 
     const verdictSpeech = buildJudgeVerdictSpeechLine(
@@ -1422,7 +1422,7 @@ try {
     assert.equal(JUDGE_PERSONAS.length, 5);
     assert.deepEqual(
       JUDGE_PERSONAS.map((j) => j.id),
-      ['kalesh', 'nyayadhish', 'mantri', 'warden', 'mama'],
+      ['kalesh', 'nyayadhish', 'mantri', 'surma', 'mama'],
     );
   });
 

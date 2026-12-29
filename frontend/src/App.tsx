@@ -1106,7 +1106,7 @@ export default function App() {
 
       {/* Top Editorial Comic Header matching LandingNav */}
       <header className="sticky top-0 z-40 w-full bg-[#0A080D]/90 border-b border-white/10 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.4)]">
-        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div className="w-full px-2.5 sm:px-4 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {currentStatus === 'setup' && !createdLobby && !waitingForCode && (
               <button
@@ -1182,7 +1182,7 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-7">
+      <main className="relative z-10 flex-1 w-full px-2.5 sm:px-4 py-4 sm:py-6">
         {currentStatus === 'setup' && (
           <SetupScreen
             scriptMode={scriptMode}

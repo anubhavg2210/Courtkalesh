@@ -236,6 +236,17 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+server.on('error', (err) => {
+  if (err && err.code === 'EADDRINUSE') {
+    console.error(
+      `[backend] Port ${port} is already in use. Stop the existing server or set API_PORT=<free-port>.`,
+    );
+    process.exit(1);
+  }
+  console.error('[backend] Server error:', err);
+  process.exit(1);
+});
+
 server.listen(port, host, () => {
   console.log(`[backend] Judge API listening on http://${host}:${port}`);
 });
