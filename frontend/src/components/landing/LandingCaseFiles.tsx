@@ -6,7 +6,6 @@ import {
   MaggiPacketArt,
   WifiRouterArt,
 } from './LandingArtwork';
-import { useRevealOnScroll } from './useRevealOnScroll';
 
 interface LandingCaseFilesProps {
   onSelectCase: (prefillCaseText: string) => void;
@@ -17,8 +16,6 @@ interface CaseFileItem {
   caseNo: string;
   title: string;
   description: string;
-  stamp: string;
-  tiltClass: string;
   prefillText: string;
   Art: () => React.JSX.Element;
 }
@@ -26,47 +23,39 @@ interface CaseFileItem {
 const CASE_FILES: CaseFileItem[] = [
   {
     id: 'last-maggi',
-    caseNo: 'CASE #001',
-    title: 'THE MISSING MAGGI',
-    description: 'One 2 AM noodle packet. Two hungry roommates. Zero confessions.',
-    stamp: 'LAST SEEN: 02:14 AM',
-    tiltClass: '-rotate-1 hover:rotate-0',
+    caseNo: 'CASE #01',
+    title: 'The Missing Maggi',
+    description: 'One 2 AM packet vanished. Two hungry roommates. Zero confessions.',
     prefillText:
       SAMPLE_CASES.find((c) => c.id === 'last-maggi')?.textRoman ??
       'Raat 2 baje aakhiri Maggi ka packet kiske pet mein aur kiske paap mein gaya?',
     Art: MaggiPacketArt,
   },
   {
-    id: 'sink-dishes',
-    caseNo: 'CASE #002',
-    title: 'THE DIRTY DISHES DISPUTE',
-    description: 'Three days of "soaking in the sink" has become hostel history.',
-    stamp: 'SOAKING SINCE MONDAY',
-    tiltClass: 'rotate-1 hover:rotate-0',
-    prefillText:
-      SAMPLE_CASES.find((c) => c.id === 'sink-dishes')?.textRoman ??
-      'Sink mein 3 din se rakhe bartan "bheeg rahe hain" ya itihas ban rahe hain?',
-    Art: DishesStackArt,
-  },
-  {
     id: 'ac-temp',
-    caseNo: 'CASE #003',
-    title: 'THE AC TEMPERATURE WAR',
-    description: 'One wants 18°C Siberia. The other wants 24°C. Nobody sleeps.',
-    stamp: 'REMOTE DISPUTED',
-    tiltClass: '-rotate-1 hover:rotate-0',
+    caseNo: 'CASE #02',
+    title: 'The AC Temperature War',
+    description: '18°C Siberia vs 24°C desert mode. Nobody gets peaceful sleep.',
     prefillText:
       SAMPLE_CASES.find((c) => c.id === 'ac-temp')?.textRoman ??
       'AC 18°C par chalega ya 24°C par — room Shimla bane ya Sahara?',
     Art: CeilingFanArt,
   },
   {
+    id: 'sink-dishes',
+    caseNo: 'CASE #03',
+    title: 'The Dirty Dishes Dispute',
+    description: 'Three days of "soaking in the sink" has become hostel archaeology.',
+    prefillText:
+      SAMPLE_CASES.find((c) => c.id === 'sink-dishes')?.textRoman ??
+      'Sink mein 3 din se rakhe bartan "bheeg rahe hain" ya itihas ban rahe hain?',
+    Art: DishesStackArt,
+  },
+  {
     id: 'wifi-bill',
-    caseNo: 'CASE #004',
-    title: 'THE WI-FI BILL SPLIT',
-    description: 'One streams 4K reels all night. The other just takes calls.',
-    stamp: '50-50 CHALLENGED',
-    tiltClass: 'rotate-1 hover:rotate-0',
+    caseNo: 'CASE #04',
+    title: 'The Wi-Fi Bill Split',
+    description: 'One streams 4K all night while the other only joins work calls.',
     prefillText:
       SAMPLE_CASES.find((c) => c.id === 'wifi-bill')?.textRoman ??
       'Wi-Fi bill aadha-aadha kyun ho jab ek banda 4K reels aur doosra sirf meeting chalaye?',
@@ -75,41 +64,27 @@ const CASE_FILES: CaseFileItem[] = [
 ];
 
 export function LandingCaseFiles({ onSelectCase }: LandingCaseFilesProps) {
-  const [sectionRef, visible] = useRevealOnScroll<HTMLElement>(0.12);
   const [selectedId, setSelectedId] = useState<string>(CASE_FILES[0].id);
 
   return (
     <section
       id="case-files"
-      ref={sectionRef}
-      className="scroll-mt-20 py-12 sm:py-16 border-b border-white/10 bg-[#0D0A12]"
+      className="scroll-mt-20 py-10 sm:py-14 border-b border-white/10 bg-[#140D0B]"
     >
-      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-7">
-        {/* Centered Compact Section Header */}
-        <div
-          data-reveal="mask"
-          className={`flex flex-col md:flex-row md:items-end justify-between gap-4 ${
-            visible ? 'is-visible' : ''
-          }`}
-        >
-          <div className="space-y-2.5 max-w-2xl">
-            <span className="inline-block bg-[#FF3F91] text-[#0A080D] font-mono-label text-[11px] font-bold uppercase tracking-widest px-3 py-1 -rotate-1 border border-[#0A080D] shadow-[3px_3px_0_#0A080D]">
-              QUICK EXAMPLE DISPUTES
-            </span>
-            <h2 className="font-editorial font-bold text-3xl sm:text-4xl uppercase leading-tight tracking-tight text-[#F8F5F0]">
+      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+          <div className="space-y-1.5">
+            <h2 className="font-editorial font-bold text-2xl sm:text-3xl uppercase tracking-tight text-[#FAF4E8]">
               WHAT ARE WE FIGHTING ABOUT TODAY?
             </h2>
+            <p className="text-sm text-[#BFB0A6]">
+              Pick an example dispute to pre-fill setup, or type your own custom argument inside.
+            </p>
           </div>
-
-          <p className="text-sm text-[#AAA2B0] max-w-md leading-relaxed">
-            Tap any classic dispute below to launch setup pre-filled with that case—or write any
-            custom roommate fight inside setup.
-          </p>
         </div>
 
-        {/* 4 Predefined Supported Scenario Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-          {CASE_FILES.map((item, idx) => {
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {CASE_FILES.map((item) => {
             const { Art } = item;
             const isSelected = selectedId === item.id;
             return (
@@ -123,52 +98,33 @@ export function LandingCaseFiles({ onSelectCase }: LandingCaseFilesProps) {
                   setSelectedId(item.id);
                   onSelectCase(item.prefillText);
                 }}
-                data-reveal=""
-                style={{ '--reveal-delay': `${idx * 75}ms` } as React.CSSProperties}
-                className={`group relative text-left paper-card border-[3px] p-4 transition-all duration-200 cursor-pointer hover:-translate-y-1.5 active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] ${
-                  item.tiltClass
-                } ${
+                className={`group text-left paper-card rounded-xl border-2 p-4 transition-all duration-150 cursor-pointer hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] ${
                   isSelected
-                    ? 'border-[#FFD84D] shadow-[6px_6px_0_#FF3F91]'
-                    : 'border-[#0A080D] shadow-[5px_5px_0_#0A080D]'
-                } ${visible ? 'is-visible' : ''}`}
+                    ? 'border-[#E8B84B] shadow-[0_10px_24px_rgba(0,0,0,0.45)]'
+                    : 'border-[#0A080D] shadow-[0_4px_12px_rgba(0,0,0,0.3)]'
+                }`}
               >
-                {/* Masking tape strip */}
-                <span
-                  aria-hidden="true"
-                  className="block w-12 h-3 bg-[#E3D1AE] border border-[#0A080D]/25 mx-auto -mt-5 mb-2.5 rotate-1"
-                />
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#6A5A4F]">
+                    {item.caseNo}
+                  </span>
+                  <span
+                    className={`font-mono-label text-[10px] font-bold uppercase tracking-wider ${
+                      isSelected ? 'text-[#7A1C2E]' : 'text-[#5A4E63] opacity-75 group-hover:opacity-100'
+                    }`}
+                  >
+                    Use Case →
+                  </span>
+                </div>
 
-                <span
-                  className={`absolute top-2.5 right-2.5 rounded px-1.5 py-0.5 font-mono-label text-[9px] font-bold uppercase tracking-wider transition-opacity ${
-                    isSelected
-                      ? 'bg-[#0A080D] text-[#FFD84D] opacity-100'
-                      : 'bg-[#0A080D] text-[#FFD84D] opacity-0 group-hover:opacity-100'
-                  }`}
-                >
-                  USE CASE →
-                </span>
-
-                <p className="font-mono-label text-[11px] font-bold uppercase tracking-wider text-[#5A4E63] text-center">
-                  {item.caseNo}
-                </p>
-                <h3 className="font-editorial font-extrabold text-base uppercase tracking-tight text-[#16111C] text-center leading-tight mt-0.5 mb-2">
-                  {item.title}
-                </h3>
-
-                <div className="my-2 transition-transform duration-200 group-hover:scale-105">
+                <div className="my-2">
                   <Art />
                 </div>
 
-                <p className="text-xs font-medium text-[#362E3E] text-center leading-snug min-h-[34px] mb-3">
-                  {item.description}
-                </p>
-
-                <div className="border-2 border-[#C82333] bg-[#C82333]/10 px-2 py-1 text-center">
-                  <span className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#B61D2E]">
-                    {item.stamp}
-                  </span>
-                </div>
+                <h3 className="font-editorial font-extrabold text-base text-[#1B1210] mt-2">
+                  {item.title}
+                </h3>
+                <p className="text-xs text-[#43352E] leading-relaxed mt-1">{item.description}</p>
               </button>
             );
           })}

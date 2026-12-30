@@ -49,14 +49,33 @@
     );
 }
 
-/* Underground courtroom comic landing page backdrop */
+/* Warm mahogany courtroom backdrop across landing and setup screens */
 .landing-surface {
-  background-color: #0a080d;
+  background-color: #120b0a;
   background-image:
-    radial-gradient(circle at 75% 18%, rgba(255, 63, 145, 0.14), transparent 34%),
-    radial-gradient(circle at 18% 22%, rgba(255, 216, 77, 0.08), transparent 32%),
-    radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-  background-size: auto, auto, 22px 22px;
+    radial-gradient(ellipse 68% 48% at 68% 16%, rgba(232, 184, 75, 0.14), transparent 65%),
+    radial-gradient(ellipse 52% 45% at 22% 24%, rgba(122, 28, 46, 0.24), transparent 68%),
+    linear-gradient(180deg, #160d0b 0%, #100909 55%, #0c0707 100%);
+}
+
+/* Subtle architectural courtroom pilasters + burgundy drape vignette */
+.courtroom-stage-bg {
+  background-image:
+    radial-gradient(circle at 72% 42%, rgba(232, 184, 75, 0.15), transparent 44%),
+    linear-gradient(
+      90deg,
+      rgba(94, 23, 40, 0.42) 0%,
+      transparent 16%,
+      transparent 84%,
+      rgba(94, 23, 40, 0.42) 100%
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 224, 160, 0.025) 0px,
+      rgba(255, 224, 160, 0.025) 2px,
+      transparent 2px,
+      transparent 64px
+    );
 }
 
 .paper-card {

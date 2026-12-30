@@ -594,7 +594,10 @@ export interface PrefetchJudgeOptions {
  * Starts neural Hinglish voice synthesis in the background (for example while a meme clip
  * is playing) so the selected Judge speaks with zero latency the instant the meme ends.
  */
-export function prefetchJudgeVoice(text: string, options: PrefetchJudgeOptions = {}): void {
+export async function prefetchJudgeVoice(
+  text: string,
+  options: PrefetchJudgeOptions = {},
+): Promise<void> {
   const {
     enabled = true,
     muted = false,
@@ -604,7 +607,7 @@ export function prefetchJudgeVoice(text: string, options: PrefetchJudgeOptions =
   } = options;
   const clean = text.trim();
   if (!enabled || muted || !clean) return;
-  void fetchNeuralJudgeAudioUrl(clean, judgeId, scriptMode, protectedWords);
+  await fetchNeuralJudgeAudioUrl(clean, judgeId, scriptMode, protectedWords).catch(() => null);
 }
 
 function speakWithMaleBrowserFallback(
