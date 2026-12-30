@@ -74,10 +74,10 @@ export function LandingCaseFiles({ onSelectCase }: LandingCaseFilesProps) {
       <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
           <div className="space-y-1.5">
-            <h2 className="font-editorial font-bold text-2xl sm:text-3xl uppercase tracking-tight text-[#FAF4E8]">
+            <h2 className="font-condensed-punch font-extrabold italic text-3xl sm:text-4xl uppercase tracking-wide text-[#FFF8EA]">
               WHAT ARE WE FIGHTING ABOUT TODAY?
             </h2>
-            <p className="text-sm text-[#BFB0A6]">
+            <p className="text-sm text-[#D6C7BE]">
               Pick an example dispute to pre-fill setup, or type your own custom argument inside.
             </p>
           </div>

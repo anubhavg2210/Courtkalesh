@@ -1,5 +1,5 @@
-import { ArrowUp, Scale, Users } from 'lucide-react';
-import { CourtLogoMark } from './LandingArtwork';
+import { ArrowUp, Play, Users } from 'lucide-react';
+import { HeroLogoBadge } from './LandingArtwork';
 import type { LandingSectionId } from './LandingNav';
 
 interface LandingAftermathAndFooterProps {
@@ -30,10 +30,10 @@ export function LandingAftermathAndFooter({
       {/* Concise Final CTA */}
       <section className="py-12 sm:py-16 bg-[#140D0B] border-b border-white/10">
         <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-4">
-          <h2 className="font-editorial font-extrabold uppercase text-2xl sm:text-4xl text-[#FAF4E8]">
+          <h2 className="font-condensed-punch font-extrabold italic uppercase text-3xl sm:text-5xl tracking-wide text-[#FFF8EA]">
             READY TO SETTLE SOME KALESH?
           </h2>
-          <p className="text-sm sm:text-base text-[#BFB0A6] max-w-xl mx-auto">
+          <p className="text-sm sm:text-base text-[#D6C7BE] max-w-xl mx-auto">
             Set up on one phone in Pass &amp; Play or share a room code with your roommate on two
             separate phones.
           </p>
@@ -42,18 +42,18 @@ export function LandingAftermathAndFooter({
             <button
               type="button"
               onClick={onStartCase}
-              className="court-gold-btn w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm sm:text-base font-extrabold text-[#1A0F0A] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+              className="hero-pill-gold w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full px-8 py-3.5 text-sm sm:text-base font-extrabold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
             >
-              <Scale className="w-4 h-4 shrink-0" />
+              <Play className="w-4 h-4 fill-current shrink-0" />
               <span>Start a Case</span>
             </button>
 
             <button
               type="button"
               onClick={onJoinCase}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-[#F5D67B] hover:underline cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] rounded-full"
+              className="hero-pill-outline w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm sm:text-base font-bold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
             >
-              <Users className="w-4 h-4" />
+              <Users className="w-4 h-4 shrink-0" />
               <span>Join a Friend&apos;s Case</span>
             </button>
           </div>
@@ -65,10 +65,10 @@ export function LandingAftermathAndFooter({
         <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-5 text-center md:text-left">
           <div className="flex flex-col sm:flex-row items-center gap-3">
             <div className="inline-flex items-center gap-2">
-              <CourtLogoMark className="w-8 h-8" />
-              <span className="font-editorial font-bold uppercase leading-none">
-                <span className="block text-[10px] text-[#FFD84D] tracking-[0.16em]">COURT</span>
-                <span className="block text-sm text-[#FAF4E8]">KALESH</span>
+              <HeroLogoBadge className="w-8 h-8" />
+              <span className="font-comic-title uppercase leading-[0.86] -rotate-2">
+                <span className="block text-[13px] text-[#FFF8EA] tracking-wide">COURT</span>
+                <span className="block text-[13px] text-[#FFCF3E] tracking-wide">KALESH</span>
               </span>
             </div>
             <p className="text-xs text-[#BFB0A6]">

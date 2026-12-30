@@ -59,6 +59,97 @@ export function CourtLogoMark(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Circular golden seal with wooden gavel matching the top-left navbar badge. */
+export function HeroLogoBadge(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" {...props}>
+      <circle cx="24" cy="24" r="21" fill="url(#ckBadgeGold)" stroke="#1B0E08" strokeWidth="3" />
+      <circle cx="24" cy="24" r="17" stroke="#7A4414" strokeWidth="1.2" opacity="0.55" />
+      <g transform="rotate(-32 24 23)">
+        <rect x="13" y="13" width="19" height="9" rx="2.5" fill="#C97B2E" stroke="#1B0E08" strokeWidth="2.4" />
+        <rect x="11" y="14" width="3.5" height="7" rx="1" fill="#FFE06A" stroke="#1B0E08" strokeWidth="1.8" />
+        <rect x="30.5" y="14" width="3.5" height="7" rx="1" fill="#FFE06A" stroke="#1B0E08" strokeWidth="1.8" />
+        <rect x="20.5" y="22" width="4.5" height="14" rx="1.8" fill="#B56522" stroke="#1B0E08" strokeWidth="2.2" />
+      </g>
+      <ellipse cx="26" cy="34.5" rx="9" ry="2.6" fill="#8B4817" stroke="#1B0E08" strokeWidth="2.1" />
+      <defs>
+        <linearGradient id="ckBadgeGold" x1="24" y1="3" x2="24" y2="45" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#FFE98A" />
+          <stop offset="0.55" stopColor="#F4B933" />
+          <stop offset="1" stopColor="#D6831B" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}
+
+/** Richly inked wooden courtroom gavel positioned beside the stacked hero title. */
+export function HeroComicGavel(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 120 120" fill="none" aria-hidden="true" {...props}>
+      {/* Motion accent lines */}
+      <path d="M18 38 L28 42" stroke="#FFE9A3" strokeWidth="3.2" strokeLinecap="round" opacity="0.9" />
+      <path d="M26 22 L34 31" stroke="#FFE9A3" strokeWidth="3.2" strokeLinecap="round" opacity="0.9" />
+      {/* Gavel handle */}
+      <g transform="rotate(-12 62 56)">
+        <path
+          d="M58 56 L68 56 L74 104 C74 108 69 111 63 111 C57 111 52 108 52 104 L58 56 Z"
+          fill="url(#gavelHandle)"
+          stroke="#1B0E08"
+          strokeWidth="3.5"
+          strokeLinejoin="round"
+        />
+        <ellipse cx="63" cy="104" rx="10" ry="3.5" fill="#7A3E14" stroke="#1B0E08" strokeWidth="2.5" />
+      </g>
+      {/* Sound block resting underneath */}
+      <path
+        d="M56 106 L104 106 C106 106 107 109 105 112 L55 112 C53 109 54 106 56 106 Z"
+        fill="#753915"
+        stroke="#1B0E08"
+        strokeWidth="3"
+      />
+      {/* Gavel head tilted diagonally */}
+      <g transform="rotate(34 56 44)">
+        <rect
+          x="26"
+          y="24"
+          width="60"
+          height="38"
+          rx="9"
+          fill="url(#gavelWood)"
+          stroke="#1B0E08"
+          strokeWidth="4"
+        />
+        {/* Brass rings */}
+        <rect x="33" y="23" width="8" height="40" rx="2" fill="url(#gavelBrass)" stroke="#1B0E08" strokeWidth="3" />
+        <rect x="71" y="23" width="8" height="40" rx="2" fill="url(#gavelBrass)" stroke="#1B0E08" strokeWidth="3" />
+        {/* Top glossy highlight */}
+        <path d="M44 31 H67" stroke="#FFD699" strokeWidth="3" strokeLinecap="round" opacity="0.6" />
+        {/* Left/right end caps */}
+        <ellipse cx="26" cy="43" rx="6" ry="16" fill="#C97B2E" stroke="#1B0E08" strokeWidth="3.5" />
+        <ellipse cx="86" cy="43" rx="6" ry="16" fill="#8C4818" stroke="#1B0E08" strokeWidth="3.5" />
+      </g>
+      <defs>
+        <linearGradient id="gavelWood" x1="56" y1="24" x2="56" y2="62" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#E18D3C" />
+          <stop offset="0.55" stopColor="#A9581C" />
+          <stop offset="1" stopColor="#692F0E" />
+        </linearGradient>
+        <linearGradient id="gavelHandle" x1="52" y1="82" x2="74" y2="82" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#C9762C" />
+          <stop offset="0.5" stopColor="#944B16" />
+          <stop offset="1" stopColor="#5E290C" />
+        </linearGradient>
+        <linearGradient id="gavelBrass" x1="0" y1="23" x2="0" y2="63" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#FFF099" />
+          <stop offset="0.5" stopColor="#E8A92C" />
+          <stop offset="1" stopColor="#A36610" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}
+
 export function MaggiPacketArt() {
   return (
     <svg viewBox="0 0 120 90" className="w-28 h-20 mx-auto drop-shadow-[2px_3px_0_rgba(10,8,13,0.28)]" aria-hidden="true">
