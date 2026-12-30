@@ -1263,6 +1263,21 @@ export default function App() {
       ? hostProfile?.avatarId ?? partnerParticipant?.avatarId
       : guestProfile?.avatarId ?? partnerParticipant?.avatarId;
 
+  if (!preparingCourt && currentStatus === 'setup' && entryView === 'mode' && !createdLobby && !waitingForCode) {
+    return (
+      <ModeSelectScreen
+        prefilledCaseText={prefilledCaseText}
+        realtimeAvailable={realtimeAvailable}
+        scriptMode={scriptMode}
+        onChangeScriptMode={setScriptMode}
+        onSelectPassAndPlay={() => setEntryView('pass_play')}
+        onSelectEnterCode={() => setEntryView('join_code')}
+        onCreateOnlineRoom={() => setEntryView('host_lobby')}
+        onBack={() => setEntryView('landing')}
+      />
+    );
+  }
+
   return (
     <div className="landing-surface relative min-h-screen w-full overflow-x-hidden flex flex-col text-[#FAF4E8]">
       <CourtroomBackdrop subtle />
@@ -1368,17 +1383,6 @@ export default function App() {
               launchSeqRef.current += 1;
               setPreparingCourt(null);
             }}
-          />
-        )}
-
-        {!preparingCourt && currentStatus === 'setup' && entryView === 'mode' && !createdLobby && !waitingForCode && (
-          <ModeSelectScreen
-            prefilledCaseText={prefilledCaseText}
-            realtimeAvailable={realtimeAvailable}
-            onSelectPassAndPlay={() => setEntryView('pass_play')}
-            onSelectEnterCode={() => setEntryView('join_code')}
-            onCreateOnlineRoom={() => setEntryView('host_lobby')}
-            onBack={() => setEntryView('landing')}
           />
         )}
 
