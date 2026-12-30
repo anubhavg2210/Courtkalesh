@@ -109,10 +109,10 @@ export function LandingHowAndJudgeVerdict({
         <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-7">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div className="space-y-1.5">
-              <p className="font-mono-label text-xs font-bold uppercase tracking-widest text-[#E8B84B]">
+              <p className="font-mono-label text-xs font-bold uppercase tracking-widest text-[#FFCF3E]">
                 HOW IT WORKS
               </p>
-              <h2 className="font-editorial font-bold text-2xl sm:text-3xl text-[#FAF4E8]">
+              <h2 className="font-condensed-punch font-extrabold italic uppercase tracking-wide text-3xl sm:text-4xl text-[#FFF8EA]">
                 Six steps from roommate beef to courtroom verdict
               </h2>
             </div>
@@ -149,7 +149,7 @@ export function LandingHowAndJudgeVerdict({
               <button
                 type="button"
                 onClick={onStartCase}
-                className="court-gold-btn group inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm sm:text-base font-extrabold text-[#1A0F0A] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+                className="hero-pill-gold group inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm sm:text-base font-extrabold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
               >
                 <span>Got It — Start Playing</span>
                 <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
@@ -158,9 +158,9 @@ export function LandingHowAndJudgeVerdict({
               <button
                 type="button"
                 onClick={onJoinCase}
-                className="inline-flex items-center gap-2 rounded-full border border-[#E8B84B]/40 bg-[#1B110E] hover:border-[#F3C65F] px-4 py-3 text-xs sm:text-sm font-semibold text-[#FAF4E8] transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+                className="hero-pill-outline inline-flex items-center gap-2 rounded-full px-5 py-3 text-xs sm:text-sm font-bold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
               >
-                <Users className="w-4 h-4 text-[#E8B84B]" />
+                <Users className="w-4 h-4 text-[#FFCF3E]" />
                 <span>Join a Friend&apos;s Case</span>
               </button>
             </div>

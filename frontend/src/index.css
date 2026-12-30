@@ -33,6 +33,67 @@
   font-family: var(--font-mono);
 }
 
+.font-comic-title {
+  font-family: "Lilita One", "Baloo 2", "Noto Sans Devanagari", system-ui, sans-serif;
+}
+
+.font-condensed-punch {
+  font-family: "Barlow Condensed", "Space Grotesk", "Noto Sans Devanagari", system-ui, sans-serif;
+}
+
+.hero-ribbon-banner {
+  background: linear-gradient(180deg, #ffe376 0%, #f1b32b 100%);
+  color: #1c1009;
+  border: 2px solid #1b0e08;
+  box-shadow:
+    0 4px 0 rgba(20, 10, 6, 0.92),
+    0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+.hero-pill-gold {
+  background: linear-gradient(180deg, #ffde63 0%, #f2a922 100%);
+  color: #190e07;
+  border: 2px solid #24130a;
+  box-shadow:
+    0 4px 0 #140a05,
+    0 10px 24px rgba(0, 0, 0, 0.48);
+  transition: transform 150ms ease, filter 150ms ease, box-shadow 150ms ease;
+}
+
+.hero-pill-gold:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow:
+    0 5px 0 #140a05,
+    0 12px 28px rgba(0, 0, 0, 0.54);
+}
+
+.hero-pill-gold:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #140a05;
+}
+
+.hero-pill-outline {
+  background: rgba(20, 12, 9, 0.82);
+  color: #fff8ea;
+  border: 2px solid #e5b344;
+  box-shadow:
+    0 4px 0 rgba(14, 8, 5, 0.9),
+    0 10px 24px rgba(0, 0, 0, 0.44);
+  backdrop-filter: blur(6px);
+  transition: transform 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.hero-pill-outline:hover:not(:disabled) {
+  background: rgba(42, 24, 17, 0.92);
+  border-color: #ffd85d;
+  transform: translateY(-1px);
+}
+
+.hero-pill-outline:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
 /* Bold arcade backdrop preserved for interactive courtroom screens */
 .kalesh-bg {
   background-color: #120718;
