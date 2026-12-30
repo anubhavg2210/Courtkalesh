@@ -1283,7 +1283,7 @@ export default function App() {
       <CourtroomBackdrop subtle />
       {/* Top Warm Courtroom Header */}
       <header className="sticky top-0 z-40 w-full bg-[#120b0a]/95 border-b border-[#E8B84B]/20 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.4)]">
-        <div className="w-full max-w-7xl mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-3">
+        <div className="w-full max-w-7xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {currentStatus === 'setup' && !createdLobby && !waitingForCode && !preparingCourt && (
               <button
@@ -1367,7 +1367,7 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 flex-1 w-full px-3 sm:px-5 py-4 sm:py-6">
+      <main className="relative z-10 flex-1 w-full px-3 sm:px-5 py-2.5 sm:py-3.5">
         {preparingCourt && (
           <CourtLoadingScreen
             judgeId={preparingCourt.judgeId}

@@ -216,6 +216,15 @@ export function SetupScreen({
   }, [viewMode]);
 
   useEffect(() => {
+    if (!showAvatarPicker) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowAvatarPicker(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showAvatarPicker]);
+
+  useEffect(() => {
     if (initialCaseText?.trim()) {
       setCaseText(initialCaseText.trim());
     }
@@ -431,58 +440,34 @@ export function SetupScreen({
   const activeJudgeBadge =
     scriptMode === 'devanagari' ? activeJudge.archetypeBadgeHi : activeJudge.archetypeBadgeRoman;
 
-  // Shared Judge Picker Grid (Panel 3 style with warm gold selection frame)
+  // Shared Judge Picker Grid (Featured preview ABOVE + all 5 judges cleanly in 1 row below)
   const renderJudgePicker = () => (
-    <div className="space-y-3.5">
-      <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-3 xl:grid-cols-5 gap-2.5">
-        {JUDGE_PERSONAS.map((persona) => {
-          const isSelected = persona.id === selectedJudgeId;
-          const label = scriptMode === 'devanagari' ? persona.nameHi : persona.nameRoman;
-          return (
-            <button
-              key={persona.id}
-              type="button"
-              aria-pressed={isSelected}
-              onClick={() => {
-                setSelectedJudgeId(persona.id);
-                if (previewingJudgeId && previewingJudgeId !== persona.id) {
-                  stopPreviewAudio();
-                }
-              }}
-              className={`rounded-xl border-2 p-2 flex flex-col items-center gap-1.5 text-center transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] ${
-                isSelected
-                  ? 'border-[#F3C65F] bg-gradient-to-b from-[#3A251B] to-[#231410] text-[#F8E2A6] shadow-[0_0_20px_rgba(243,198,95,0.45)] -translate-y-0.5'
-                  : 'border-[#E8B84B]/20 bg-[#140B09]/85 text-[#E5D7CE] hover:border-[#E8B84B]/60'
-              }`}
-            >
-              <JudgeAvatarArt judgeId={persona.id} className="w-14 h-14 sm:w-16 sm:h-16" />
-              <span className="text-[11px] font-bold leading-tight line-clamp-2">{label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Selected Judge Summary + Optional Voice Preview */}
-      <div className="rounded-xl border border-[#E8B84B]/30 bg-[#140B09]/90 p-3 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <JudgeAvatarArt judgeId={selectedJudgeId} className="w-11 h-11" />
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-editorial text-sm font-bold text-[#FAF4E8] truncate">
+    <div className="space-y-3">
+      {/* Featured Selected Judge Preview (mirrors player preview on the left) */}
+      <div className="rounded-xl border border-[#E8B84B]/30 bg-[#140B09]/90 p-2.5 sm:p-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="rounded-xl border-2 border-[#F3C65F]/80 p-0.5 shadow-[0_8px_18px_rgba(0,0,0,0.5)] shrink-0">
+            <JudgeAvatarArt judgeId={selectedJudgeId} className="w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-lg" />
+          </div>
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="font-editorial text-sm sm:text-base font-extrabold text-[#FAF4E8] truncate">
                 {activeJudgeName}
               </span>
               <span className="rounded bg-[#2A1B17] border border-[#E8B84B]/40 px-1.5 py-0.5 font-mono-label text-[9px] font-bold uppercase text-[#F3C65F]">
                 {activeJudgeBadge}
               </span>
             </div>
-            <p className="text-xs text-[#CBB8AC] mt-0.5 leading-snug">{activeJudgeTagline}</p>
+            <p className="text-[11px] sm:text-xs text-[#CBB8AC] leading-snug line-clamp-2">
+              {activeJudgeTagline}
+            </p>
           </div>
         </div>
 
         <button
           type="button"
           onClick={() => handlePreviewJudgeVoice(selectedJudgeId)}
-          className={`shrink-0 min-h-[36px] rounded-full border px-3.5 py-1.5 font-mono-label text-[11px] font-bold uppercase tracking-wide flex items-center gap-1.5 cursor-pointer transition ${
+          className={`shrink-0 min-h-[34px] rounded-full border px-3 py-1 font-mono-label text-[10px] font-bold uppercase tracking-wide flex items-center gap-1.5 cursor-pointer transition ${
             previewingJudgeId === selectedJudgeId
               ? 'border-[#FFD84D] bg-[#9B1D2C] text-[#FAF4E8]'
               : 'border-[#E8B84B]/45 bg-[#2A1B17] text-[#F5D67B] hover:border-[#FFD84D]'
@@ -496,74 +481,113 @@ export function SetupScreen({
           ) : (
             <>
               <Volume2 className="w-3.5 h-3.5" />
-              <span>{copy.setup.testVoiceButton}</span>
+              <span className="hidden sm:inline">{copy.setup.testVoiceButton}</span>
+              <span className="sm:hidden">Voice</span>
             </>
           )}
         </button>
       </div>
+
+      {/* All 5 Judges tightly in ONE row */}
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+        {JUDGE_PERSONAS.map((persona) => {
+          const isSelected = persona.id === selectedJudgeId;
+          const shortRoman =
+            persona.id === 'mantri'
+              ? 'Chai-Pe-Charcha'
+              : persona.nameRoman;
+          const label = scriptMode === 'devanagari' ? persona.nameHi : shortRoman;
+          return (
+            <button
+              key={persona.id}
+              type="button"
+              aria-pressed={isSelected}
+              title={`${scriptMode === 'devanagari' ? persona.nameHi : persona.nameRoman} — ${scriptMode === 'devanagari' ? persona.taglineHi : persona.taglineRoman}`}
+              onClick={() => {
+                setSelectedJudgeId(persona.id);
+                if (previewingJudgeId && previewingJudgeId !== persona.id) {
+                  stopPreviewAudio();
+                }
+              }}
+              className={`rounded-xl border-2 p-1.5 flex flex-col items-center gap-1 text-center transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] ${
+                isSelected
+                  ? 'border-[#F3C65F] bg-gradient-to-b from-[#3E271C] to-[#231410] text-[#FFF0B8] shadow-[0_0_20px_rgba(243,198,95,0.48)] -translate-y-0.5'
+                  : 'border-[#E8B84B]/20 bg-[#140B09]/85 text-[#E5D7CE] hover:border-[#E8B84B]/60'
+              }`}
+            >
+              <JudgeAvatarArt judgeId={persona.id} className="w-full aspect-square rounded-lg" />
+              <span className="text-[10px] sm:text-[11px] font-bold leading-tight min-h-[26px] flex items-center justify-center">
+                {label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 
-  // Shared Dispute Input Box (compact wood-framed court docket styling)
+  // Shared Dispute Input Box (compact wood-framed strip fitting cleanly above the fold)
   const renderDisputeSection = () => (
-    <div className="rounded-2xl border border-[#E8B84B]/28 bg-[#180E0C]/90 p-4 sm:p-5 shadow-[0_12px_28px_rgba(0,0,0,0.45)] space-y-3">
+    <div className="rounded-xl border border-[#E8B84B]/28 bg-[#160D0B]/92 px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-[0_8px_22px_rgba(0,0,0,0.4)] space-y-2">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <label
-          htmlFor="case-text"
-          className="flex items-center gap-1.5 font-editorial text-sm sm:text-base font-extrabold uppercase tracking-tight text-[#F5D67B]"
-        >
-          <Flame className="w-4 h-4 text-[#E8B84B]" />
-          <span>{copy.setup.caseLabel}</span>
-        </label>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
+          <label
+            htmlFor="case-text"
+            className="flex items-center gap-1.5 font-editorial text-xs sm:text-sm font-extrabold uppercase tracking-tight text-[#F5D67B] shrink-0"
+          >
+            <Flame className="w-3.5 h-3.5 text-[#E8B84B]" />
+            <span>{copy.setup.caseLabel}</span>
+          </label>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {SAMPLE_CASES.map((item) => {
+              const targetText = scriptMode === 'roman' ? item.textRoman : item.textHi;
+              const isSelected = caseText.trim() === targetText;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectSample(item.id)}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition cursor-pointer ${
+                    isSelected
+                      ? 'border-[#F3C65F] bg-[#E8B84B] text-[#140B09]'
+                      : 'border-white/15 bg-[#241613] text-[#E5D7CE] hover:border-[#E8B84B]/60'
+                  }`}
+                >
+                  {scriptMode === 'roman' ? item.labelRoman : item.labelHi}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
           {voiceCase.autoCorrected && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#6FFFB0]/45 bg-[#1B7F4B]/25 px-2.5 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#9effc7]">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#6FFFB0]/45 bg-[#1B7F4B]/25 px-2 py-0.5 font-mono-label text-[9px] font-bold uppercase text-[#9effc7]">
               <Sparkles className="w-3 h-3" />
               <span>{copy.setup.voiceAutoCorrectedBadge}</span>
             </span>
           )}
-          <span className="font-mono-label text-[11px] font-bold text-[#BFB0A6] tabular-nums">
+          <span className="font-mono-label text-[10px] font-bold text-[#BFB0A6] tabular-nums">
             {caseText.length}/{MAX_CASE_CHARS}
           </span>
         </div>
       </div>
 
-      <textarea
-        id="case-text"
-        rows={2}
-        maxLength={MAX_CASE_CHARS}
-        value={caseText}
-        onChange={(e) => {
-          voiceCase.notifyManualEdit();
-          setCaseText(e.target.value.slice(0, MAX_CASE_CHARS));
-          if (error) setError(null);
-        }}
-        placeholder={copy.setup.casePlaceholder}
-        className="w-full rounded-xl border border-[#E8B84B]/30 bg-[#110908] px-4 py-2.5 text-sm sm:text-base font-semibold text-[#FAF4E8] placeholder:text-[#8A776D] focus:outline-none focus:border-[#F3C65F] resize-none"
-      />
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {SAMPLE_CASES.map((item) => {
-            const targetText = scriptMode === 'roman' ? item.textRoman : item.textHi;
-            const isSelected = caseText.trim() === targetText;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelectSample(item.id)}
-                className={`rounded-full border px-3 py-1 text-xs font-bold transition cursor-pointer ${
-                  isSelected
-                    ? 'border-[#F3C65F] bg-[#E8B84B] text-[#140B09]'
-                    : 'border-white/15 bg-[#241613] text-[#E5D7CE] hover:border-[#E8B84B]/60'
-                }`}
-              >
-                {scriptMode === 'roman' ? item.labelRoman : item.labelHi}
-              </button>
-            );
-          })}
-        </div>
-
+      {/* Compact single-row input with inline Mic button */}
+      <div className="relative">
+        <input
+          id="case-text"
+          type="text"
+          maxLength={MAX_CASE_CHARS}
+          value={caseText}
+          onChange={(e) => {
+            voiceCase.notifyManualEdit();
+            setCaseText(e.target.value.slice(0, MAX_CASE_CHARS));
+            if (error) setError(null);
+          }}
+          placeholder={copy.setup.casePlaceholder}
+          className="w-full min-h-[42px] rounded-full border border-[#E8B84B]/30 bg-[#110908] pl-4 pr-28 py-2 text-xs sm:text-sm font-semibold text-[#FAF4E8] placeholder:text-[#8A776D] focus:outline-none focus:border-[#F3C65F]"
+        />
         <button
           type="button"
           disabled={!voiceCase.speechSupported}
@@ -572,14 +596,14 @@ export function SetupScreen({
             setError(null);
             voiceCase.toggleMic();
           }}
-          className={`min-h-[34px] rounded-full border px-3.5 py-1 font-mono-label text-[11px] font-bold uppercase flex items-center gap-1.5 cursor-pointer transition disabled:opacity-45 disabled:cursor-not-allowed ${
+          className={`absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[30px] rounded-full border px-2.5 py-1 font-mono-label text-[10px] font-bold uppercase flex items-center gap-1 cursor-pointer transition disabled:opacity-45 disabled:cursor-not-allowed ${
             voiceCase.listening
               ? 'border-[#FF7BB0] bg-[#9B1D2C] text-[#FAF4E8] animate-pulse'
               : 'border-[#E8B84B]/40 bg-[#2A1B17] text-[#F5D67B] hover:border-[#FFD84D]'
           }`}
         >
-          {voiceCase.listening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
-          <span>{voiceCase.listening ? copy.court.micStop : copy.setup.voiceAutoWriteButton}</span>
+          {voiceCase.listening ? <MicOff className="w-3 h-3" /> : <Mic className="w-3 h-3" />}
+          <span>{voiceCase.listening ? copy.court.micStop : 'Speak'}</span>
         </button>
       </div>
 
@@ -1277,60 +1301,60 @@ export function SetupScreen({
   const activePlayerAvatar = activeAvatarSlot === 'player1' ? player1Avatar : player2Avatar;
 
   return (
-    <section className="w-full max-w-5xl mx-auto py-3 space-y-5">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+    <section className="w-full max-w-6xl mx-auto py-0.5 space-y-2.5 sm:space-y-3">
+      {/* Compact Single-Row Heading Bar: Back | Title | Online Room Toggle */}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <button
           type="button"
           onClick={onBackToModes}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#1B110F] px-3 py-1.5 text-xs sm:text-sm font-semibold text-[#FAF4E8] hover:border-[#E8B84B] hover:text-[#FFD84D] transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+          className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[#1B110F] px-3 py-1 text-xs font-semibold text-[#FAF4E8] hover:border-[#E8B84B] hover:text-[#FFD84D] transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back</span>
         </button>
 
-        {realtimeAvailable && (
+        <h1 className="order-3 md:order-2 w-full md:w-auto text-center font-condensed-punch font-extrabold italic uppercase tracking-wide text-2xl sm:text-3xl text-[#FFF8EA] leading-none">
+          SET UP YOUR COURTROOM
+        </h1>
+
+        {realtimeAvailable ? (
           <button
             type="button"
             onClick={onSwitchToHostLobby}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#1B110F] px-3 py-1.5 text-xs font-semibold text-[#D6C7BE] hover:border-[#E8B84B] hover:text-[#FFD84D] transition cursor-pointer"
+            className="order-2 md:order-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#1B110F] px-3 py-1 text-xs font-semibold text-[#D6C7BE] hover:border-[#E8B84B] hover:text-[#FFD84D] transition cursor-pointer"
           >
             <Users className="w-3.5 h-3.5 text-[#E8B84B]" />
-            <span>Switch to 2-Phone Online Room</span>
+            <span>2-Phone Online Room</span>
           </button>
+        ) : (
+          <span className="hidden md:block w-24" aria-hidden="true" />
         )}
       </div>
 
-      {/* Centered Panel 3 Heading + Current Case Line */}
-      <div className="text-center space-y-1">
-        <h1 className="font-editorial font-extrabold uppercase tracking-tight text-2xl sm:text-4xl text-[#FAF4E8]">
-          SET UP YOUR COURTROOM
-        </h1>
-        <p className="text-xs sm:text-sm text-[#D6C7BE]">
-          Case: <span className="font-semibold text-[#F5D67B]">{caseText}</span>
-        </p>
-      </div>
-
-      <form onSubmit={handlePassPlaySubmit} className="court-wood-panel rounded-2xl p-4 sm:p-6 space-y-5">
-        <div className="grid grid-cols-1 lg:grid-cols-[0.95fr_1.05fr] gap-5 items-start">
-          {/* LEFT INNER PANEL — YOUR DETAILS (P1 & P2 switcher + Avatar + Change Avatar + Rounded Name Input with Pencil) */}
-          <div className="rounded-2xl border border-[#E8B84B]/22 bg-[#211411]/90 p-4 sm:p-5 space-y-4">
-            <div className="text-center space-y-2.5">
-              <h2 className="font-editorial text-lg font-extrabold text-[#FAF4E8]">
+      <form
+        onSubmit={handlePassPlaySubmit}
+        className="court-wood-panel rounded-2xl p-3.5 sm:p-4 space-y-3"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-[0.82fr_1.18fr] gap-3.5 items-stretch">
+          {/* LEFT INNER PANEL — YOUR DETAILS (matches Choose the Judge height cleanly) */}
+          <div className="rounded-xl border border-[#E8B84B]/22 bg-[#211411]/90 p-3.5 sm:p-4 flex flex-col justify-between gap-3">
+            <div className="space-y-2.5">
+              <h2 className="text-center font-editorial text-base font-extrabold text-[#FAF4E8]">
                 Your Details
               </h2>
 
-              {/* Clear P1 / P2 Segmented Switcher */}
+              {/* P1 / P2 Segmented Switcher */}
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setActiveAvatarSlot('player1')}
-                  className={`rounded-xl border px-2.5 py-1.5 flex items-center gap-2 text-left transition cursor-pointer ${
+                  className={`rounded-xl border px-2 py-1.5 flex items-center gap-2 text-left transition cursor-pointer ${
                     activeAvatarSlot === 'player1'
                       ? 'border-[#F3C65F] bg-[#362219] text-[#FAF4E8] shadow-[0_0_12px_rgba(243,198,95,0.28)]'
                       : 'border-white/12 bg-[#140B09]/80 text-[#CBB8AC] hover:border-[#E8B84B]/45'
                   }`}
                 >
-                  <PlayerAvatarArt avatarId={player1Avatar} className="w-8 h-8 rounded-md shrink-0" />
+                  <PlayerAvatarArt avatarId={player1Avatar} className="w-10 h-7 rounded-md shrink-0" />
                   <div className="min-w-0">
                     <span className="block font-mono-label text-[9px] font-bold uppercase text-[#F3C65F]">
                       P1 · Accuser
@@ -1344,13 +1368,13 @@ export function SetupScreen({
                 <button
                   type="button"
                   onClick={() => setActiveAvatarSlot('player2')}
-                  className={`rounded-xl border px-2.5 py-1.5 flex items-center gap-2 text-left transition cursor-pointer ${
+                  className={`rounded-xl border px-2 py-1.5 flex items-center gap-2 text-left transition cursor-pointer ${
                     activeAvatarSlot === 'player2'
                       ? 'border-[#22E6FF] bg-[#162126] text-[#FAF4E8] shadow-[0_0_12px_rgba(34,230,255,0.25)]'
                       : 'border-white/12 bg-[#140B09]/80 text-[#CBB8AC] hover:border-[#22E6FF]/45'
                   }`}
                 >
-                  <PlayerAvatarArt avatarId={player2Avatar} className="w-8 h-8 rounded-md shrink-0" />
+                  <PlayerAvatarArt avatarId={player2Avatar} className="w-10 h-7 rounded-md shrink-0" />
                   <div className="min-w-0">
                     <span className="block font-mono-label text-[9px] font-bold uppercase text-[#22E6FF]">
                       P2 · Defendant
@@ -1363,50 +1387,49 @@ export function SetupScreen({
               </div>
             </div>
 
-            {/* Large Featured Avatar Portrait + Change Avatar Pill matching Panel 3 */}
-            <div className="flex flex-col items-center gap-2.5 pt-1">
-              <div
-                className={`rounded-2xl border-2 p-1 shadow-[0_10px_24px_rgba(0,0,0,0.5)] ${
-                  activeAvatarSlot === 'player1' ? 'border-[#F3C65F]/80' : 'border-[#22E6FF]/80'
-                }`}
-              >
-                <PlayerAvatarArt avatarId={activePlayerAvatar} className="w-28 h-24 sm:w-32 sm:h-28" />
-              </div>
+            {/* Larger Featured Avatar (7:5 ratio matches portrait art cleanly, zero cream bars!) */}
+            {(() => {
+              const avMeta = getPlayerAvatar(activePlayerAvatar, DEFAULT_P1_AVATAR);
+              const avLabel = scriptMode === 'devanagari' ? avMeta.labelHi : avMeta.labelRoman;
+              const avTagline = scriptMode === 'devanagari' ? avMeta.taglineHi : avMeta.taglineRoman;
+              return (
+                <div className="rounded-xl border border-[#E8B84B]/20 bg-[#140B09]/85 p-3 flex items-center gap-3.5">
+                  <div
+                    className={`rounded-xl border-2 overflow-hidden shadow-[0_8px_20px_rgba(0,0,0,0.5)] shrink-0 ${
+                      activeAvatarSlot === 'player1' ? 'border-[#F3C65F]/85' : 'border-[#22E6FF]/85'
+                    }`}
+                  >
+                    <PlayerAvatarArt
+                      avatarId={activePlayerAvatar}
+                      framed={false}
+                      className="w-28 aspect-[7/5] sm:w-32"
+                    />
+                  </div>
 
-              <button
-                type="button"
-                onClick={() => setShowAvatarPicker((prev) => !prev)}
-                className="rounded-full border border-[#E8B84B]/45 bg-[#2A1B17] hover:bg-[#3A251B] px-3.5 py-1 text-xs font-bold text-[#F5E6C8] transition cursor-pointer"
-              >
-                {showAvatarPicker
-                  ? 'Hide Avatars'
-                  : `Change Avatar (${getPlayerAvatar(activePlayerAvatar, DEFAULT_P1_AVATAR).labelRoman})`}
-              </button>
-            </div>
+                  <div className="flex flex-col items-start gap-1.5 min-w-0">
+                    <p className="font-editorial text-sm font-extrabold text-[#FAF4E8] truncate max-w-full">
+                      {avLabel}
+                    </p>
+                    <p className="text-[11px] text-[#CBB8AC] leading-snug line-clamp-2">
+                      {avTagline}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowAvatarPicker(true)}
+                      className="mt-0.5 rounded-full border border-[#E8B84B]/50 bg-[#2A1B17] hover:bg-[#3A251B] hover:border-[#F3C65F] px-3 py-1 text-[11px] font-bold text-[#F5E6C8] transition cursor-pointer"
+                    >
+                      Change Avatar
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
 
-            {showAvatarPicker && (
-              <div className="pt-1">
-                <PlayerAvatarPickerGrid
-                  selectedAvatar={activePlayerAvatar}
-                  accent={activeAvatarSlot === 'player1' ? 'gold' : 'cyan'}
-                  scriptMode={scriptMode}
-                  onSelect={(id) => {
-                    if (activeAvatarSlot === 'player1') {
-                      setPlayer1Avatar(id);
-                    } else {
-                      setPlayer2Avatar(id);
-                    }
-                    setShowAvatarPicker(false);
-                  }}
-                />
-              </div>
-            )}
-
-            {/* Rounded Pill Name Input with Pencil Icon matching Panel 3 */}
-            <div className="space-y-1.5">
+            {/* Rounded Pill Name Input with Pencil Icon */}
+            <div className="space-y-1">
               <label
                 htmlFor={activeAvatarSlot === 'player1' ? 'p1-name' : 'p2-name'}
-                className="block font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#CBB8AC] px-1"
+                className="block font-mono-label text-[9px] font-bold uppercase tracking-wider text-[#CBB8AC] px-1"
               >
                 {activeAvatarSlot === 'player1'
                   ? copy.setup.player1Label
@@ -1432,23 +1455,23 @@ export function SetupScreen({
                       ? copy.setup.player1Placeholder
                       : copy.setup.player2Placeholder
                   }
-                  className="w-full min-h-[44px] rounded-full border border-[#E8B84B]/30 bg-[#140B09] pl-4 pr-10 py-2 text-sm font-bold text-[#FAF4E8] placeholder:text-[#7C6D63] focus:outline-none focus:border-[#F3C65F]"
+                  className="w-full min-h-[40px] rounded-full border border-[#E8B84B]/30 bg-[#140B09] pl-4 pr-10 py-1.5 text-sm font-bold text-[#FAF4E8] placeholder:text-[#7C6D63] focus:outline-none focus:border-[#F3C65F]"
                 />
                 <Pencil
                   aria-hidden="true"
-                  className="w-4 h-4 text-[#E8B84B]/80 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="w-3.5 h-3.5 text-[#E8B84B]/80 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 />
               </div>
             </div>
           </div>
 
           {/* RIGHT INNER PANEL — CHOOSE THE JUDGE */}
-          <div className="rounded-2xl border border-[#E8B84B]/22 bg-[#211411]/90 p-4 sm:p-5 space-y-4">
-            <div className="text-center space-y-0.5">
-              <h2 className="font-editorial text-lg font-extrabold text-[#FAF4E8]">
+          <div className="rounded-xl border border-[#E8B84B]/22 bg-[#211411]/90 p-3.5 space-y-2.5 flex flex-col justify-start">
+            <div className="text-center">
+              <h2 className="font-editorial text-base font-extrabold text-[#FAF4E8]">
                 Choose the Judge
               </h2>
-              <p className="font-mono-label text-[10px] uppercase tracking-wider text-[#CBB8AC]">
+              <p className="font-mono-label text-[9px] uppercase tracking-wider text-[#CBB8AC]">
                 {JUDGE_PERSONAS.length} AI Judges · Voice Enabled
               </p>
             </div>
@@ -1457,7 +1480,7 @@ export function SetupScreen({
           </div>
         </div>
 
-        {/* Dispute Field + Quick Samples + Dictation */}
+        {/* Compact Dispute Strip + Quick Samples + Inline Mic */}
         {renderDisputeSection()}
 
         {error && (
@@ -1470,10 +1493,10 @@ export function SetupScreen({
           </div>
         )}
 
-        <div className="flex justify-center pt-1">
+        <div className="flex justify-center">
           <button
             type="submit"
-            className="court-gold-btn w-full max-w-md min-h-[54px] rounded-full px-8 py-3.5 text-base sm:text-lg font-editorial font-extrabold uppercase tracking-wide text-[#1A0F0A] flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+            className="hero-pill-gold w-full max-w-md min-h-[48px] rounded-full px-8 py-2.5 text-base font-editorial font-extrabold uppercase tracking-wide flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
           >
             <Gavel className="w-5 h-5" />
             <span>ENTER THE COURTROOM</span>
@@ -1481,6 +1504,67 @@ export function SetupScreen({
           </button>
         </div>
       </form>
+
+      {/* Avatar Picker Overlay Modal — zero layout shift or blank space in Choose the Judge */}
+      {showAvatarPicker && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="avatar-picker-title"
+          onClick={() => setShowAvatarPicker(false)}
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm p-4 flex items-center justify-center"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="court-wood-panel w-full max-w-2xl rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.75)]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2
+                  id="avatar-picker-title"
+                  className="font-editorial text-lg font-extrabold text-[#FAF4E8]"
+                >
+                  Choose Avatar for{' '}
+                  <span
+                    className={
+                      activeAvatarSlot === 'player1' ? 'text-[#F3C65F]' : 'text-[#22E6FF]'
+                    }
+                  >
+                    {activeAvatarSlot === 'player1'
+                      ? player1Name.trim() || defaults.player1
+                      : player2Name.trim() || defaults.player2}
+                  </span>
+                </h2>
+                <p className="font-mono-label text-[10px] uppercase tracking-wider text-[#CBB8AC]">
+                  {activeAvatarSlot === 'player1' ? 'P1 · Accuser' : 'P2 · Defendant'} · Pick one
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAvatarPicker(false)}
+                aria-label="Close avatar picker"
+                className="w-9 h-9 rounded-full border border-white/20 bg-[#140B09] hover:border-[#F3C65F] text-[#FAF4E8] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <PlayerAvatarPickerGrid
+              selectedAvatar={activePlayerAvatar}
+              accent={activeAvatarSlot === 'player1' ? 'gold' : 'cyan'}
+              scriptMode={scriptMode}
+              onSelect={(id) => {
+                if (activeAvatarSlot === 'player1') {
+                  setPlayer1Avatar(id);
+                } else {
+                  setPlayer2Avatar(id);
+                }
+                setShowAvatarPicker(false);
+              }}
+            />
+          </div>
+        </div>
+      )}
     </section>
   );
 }
