@@ -58,10 +58,29 @@ import {
   stopJudgeVoice,
   unlockJudgeAudio,
 } from './lib/speech';
-import { SetupScreen } from './components/SetupScreen';
+import { SetupScreen, type SetupViewMode } from './components/SetupScreen';
+import { ModeSelectScreen } from './components/ModeSelectScreen';
+import { CourtLoadingScreen } from './components/CourtLoadingScreen';
 import { Courtroom } from './components/Courtroom';
 import { VerdictCard } from './components/VerdictCard';
 import { LandingPage } from './components/landing/LandingPage';
+
+type EntryView = 'landing' | 'mode' | 'pass_play' | 'host_lobby' | 'join_code' | 'guest_lobby';
+
+interface PreparingCourtState {
+  judgeId: JudgePersonaId;
+  statusDetail: string;
+  errorMessage: string | null;
+  retryPayload?: {
+    player1Name: string;
+    player2Name: string;
+    player1Avatar: PlayerAvatarId;
+    player2Avatar: PlayerAvatarId;
+    caseText: string;
+    judgeId: JudgePersonaId;
+    mode: 'local' | 'online';
+  };
+}
 
 function makeLocalId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -103,13 +122,11 @@ function buildVerdictVoiceSpeech(
 
 export default function App() {
   const initialJoinCode = getInitialRoomCodeFromUrl();
-  const [showLanding, setShowLanding] = useState<boolean>(
-    () => !isValidJoinCode(initialJoinCode)
-  );
-  const [setupIntent, setSetupIntent] = useState<'start' | 'join'>(
-    () => (isValidJoinCode(initialJoinCode) ? 'join' : 'start')
+  const [entryView, setEntryView] = useState<EntryView>(
+    () => (isValidJoinCode(initialJoinCode) ? 'join_code' : 'landing')
   );
   const [prefilledCaseText, setPrefilledCaseText] = useState<string | null>(null);
+  const [preparingCourt, setPreparingCourt] = useState<PreparingCourtState | null>(null);
 
   const [scriptMode, setScriptMode] = useState<ScriptMode>('roman');
   const [room, setRoom] = useState<Room | null>(null);
@@ -131,6 +148,10 @@ export default function App() {
   const [waitingLobbyInfo, setWaitingLobbyInfo] = useState<RoomLobbyInfo | null>(null);
   const [waitingForCode, setWaitingForCode] = useState<string | null>(null);
   const [guestProfile, setGuestProfile] = useState<{
+    displayName?: string;
+    avatarId?: PlayerAvatarId;
+  } | null>(null);
+  const [hostProfile, setHostProfile] = useState<{
     displayName?: string;
     avatarId?: PlayerAvatarId;
   } | null>(null);
@@ -171,6 +192,7 @@ export default function App() {
   const pendingSpeechRef = useRef<{ triggerId: number; text: string } | null>(null);
   const pendingVerdictSpeechRef = useRef<string | null>(null);
   const speechSeqRef = useRef(0);
+  const launchSeqRef = useRef(0);
   const reactionTriggerIdRef = useRef(reactionTriggerId);
   const ttsEnabledRef = useRef(ttsEnabled);
   const mutedRef = useRef(muted);
@@ -192,10 +214,17 @@ export default function App() {
   const ttsSupported = isSpeechSynthesisSupported();
   const realtimeAvailable = isRealtimeConfigured();
 
-  const handleEnterGame = (prefill?: string, intent: 'start' | 'join' = 'start') => {
-    setSetupIntent(intent);
+  const handleOpenModeSelect = (prefill?: string) => {
     setPrefilledCaseText(prefill ?? null);
-    setShowLanding(false);
+    setEntryView('mode');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleOpenJoinFlow = () => {
+    setPrefilledCaseText(null);
+    setEntryView('join_code');
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -359,15 +388,18 @@ export default function App() {
   };
 
   const resetLocalState = () => {
+    launchSeqRef.current += 1;
     speechSeqRef.current += 1;
     pendingSpeechRef.current = null;
     pendingVerdictSpeechRef.current = null;
     stopMemeAudio();
     stopJudgeVoice();
     setIsJudgeSpeaking(false);
+    setPreparingCourt(null);
     setCreatedLobby(null);
     setWaitingLobbyInfo(null);
     setGuestProfile(null);
+    setHostProfile(null);
     setRoom(null);
     setTurns([]);
     setVerdict(null);
@@ -377,7 +409,6 @@ export default function App() {
     setLastSamosaAward(null);
     setSlapAlert(null);
     setWaitingForCode(null);
-    setGuestProfile(null);
     setIsBuffering(false);
     setIsListening(false);
     setJudgeSource(null);
@@ -462,6 +493,11 @@ export default function App() {
           displayName: event.payload.displayName,
           avatarId: event.payload.avatarId,
         });
+      } else if (event.payload.playerSlot === 'player1') {
+        setHostProfile({
+          displayName: event.payload.displayName,
+          avatarId: event.payload.avatarId,
+        });
       }
       return;
     }
@@ -469,11 +505,11 @@ export default function App() {
     if (event.type === 'CASE_OPENED') {
       const incomingRoom = event.payload;
       const isNewSession = roomRef.current?.id !== incomingRoom.id;
-      roomRef.current = incomingRoom;
-      setRoom(incomingRoom);
       setWaitingForCode(null);
       setWaitingLobbyInfo(null);
       if (isNewSession) {
+        const launchId = launchSeqRef.current + 1;
+        launchSeqRef.current = launchId;
         turnsRef.current = [];
         verdictRef.current = null;
         samosasRef.current = { ...EMPTY_SAMOSAS };
@@ -486,11 +522,33 @@ export default function App() {
         setIsBuffering(false);
         setIsListening(false);
         setJudgeSource(null);
-        triggerReaction(
-          'court_open',
-          '',
-          buildCourtOpenSpeech(incomingRoom, scriptModeRef.current),
-        );
+
+        const openSpeech = buildCourtOpenSpeech(incomingRoom, scriptModeRef.current);
+        const judgeId = incomingRoom.judgeId ?? DEFAULT_JUDGE_ID;
+        setPreparingCourt({
+          judgeId,
+          statusDetail: 'Opening synchronized courtroom...',
+          errorMessage: null,
+        });
+        void Promise.race([
+          prefetchJudgeVoice(openSpeech, {
+            enabled: ttsEnabledRef.current,
+            muted: mutedRef.current,
+            judgeId,
+            scriptMode: scriptModeRef.current,
+            protectedWords: [incomingRoom.player1Name, incomingRoom.player2Name],
+          }),
+          new Promise<void>((resolve) => window.setTimeout(resolve, 1200)),
+        ]).finally(() => {
+          if (launchSeqRef.current !== launchId) return;
+          roomRef.current = incomingRoom;
+          setRoom(incomingRoom);
+          setPreparingCourt(null);
+          triggerReaction('court_open', '', openSpeech);
+        });
+      } else {
+        roomRef.current = incomingRoom;
+        setRoom(incomingRoom);
       }
       return;
     }
@@ -626,13 +684,15 @@ export default function App() {
       setSessionMode('local');
       setLocalSlot(null);
       resetLocalState();
+      setEntryView('mode');
     }
   };
 
   const connectOnlineChannel = (
     joinCode: string,
     slot: PlayerSlot,
-    displayName?: string
+    displayName?: string,
+    avatarId?: PlayerAvatarId,
   ): RoomChannelHandle => {
     teardownChannel();
     setRealtimeError(null);
@@ -640,6 +700,7 @@ export default function App() {
     const handle = joinRoomChannel(joinCode, {
       playerSlot: slot,
       displayName,
+      avatarId,
       getHostState:
         slot === 'player1'
           ? () => ({
@@ -713,14 +774,21 @@ export default function App() {
     });
   };
 
-  const handleCreateOnlineRoom = (roomTag: string) => {
+  const handleCreateOnlineRoom = (
+    roomTag: string,
+    hostName?: string,
+    hostAvatar?: PlayerAvatarId,
+  ) => {
     if (!realtimeAvailable) return;
     const code = generateJoinCode();
-    const lobby: RoomLobbyInfo = { joinCode: code, roomTag };
+    const cleanHostName = hostName?.trim() || 'Host';
+    const lobby: RoomLobbyInfo = { joinCode: code, roomTag, hostName: cleanHostName };
     lobbyRef.current = lobby;
     setCreatedLobby(lobby);
+    setEntryView('host_lobby');
     setSessionMode('online');
     setLocalSlot('player1');
+    setHostProfile({ displayName: cleanHostName, avatarId: hostAvatar ?? DEFAULT_P1_AVATAR });
     setRoom(null);
     setTurns([]);
     setVerdict(null);
@@ -730,7 +798,7 @@ export default function App() {
     setLastSamosaAward(null);
     setSlapAlert(null);
     pendingEventsRef.current = [{ type: 'ROOM_CREATED', payload: lobby }];
-    connectOnlineChannel(code, 'player1', 'Host');
+    connectOnlineChannel(code, 'player1', cleanHostName, hostAvatar ?? DEFAULT_P1_AVATAR);
   };
 
   const handleLeaveOnlineLobby = () => {
@@ -741,8 +809,35 @@ export default function App() {
     lobbyRef.current = null;
     setCreatedLobby(null);
     setGuestProfile(null);
+    setHostProfile(null);
     setSessionMode('local');
     setLocalSlot(null);
+  };
+
+  const handleUpdateHostProfile = (profile: {
+    displayName: string;
+    avatarId: PlayerAvatarId;
+  }) => {
+    setHostProfile(profile);
+    if (lobbyRef.current) {
+      lobbyRef.current = { ...lobbyRef.current, hostName: profile.displayName };
+    }
+    publishEvent({
+      type: 'PARTICIPANT_UPDATED',
+      payload: {
+        playerSlot: 'player1',
+        displayName: profile.displayName,
+        avatarId: profile.avatarId,
+      },
+    });
+    if (channelRef.current) {
+      void channelRef.current.trackPresence({
+        presenceKey: `host-${createdLobby?.joinCode ?? 'local'}`,
+        playerSlot: 'player1',
+        displayName: profile.displayName,
+        avatarId: profile.avatarId,
+      });
+    }
   };
 
   const handleUpdateGuestProfile = (profile: {
@@ -767,7 +862,7 @@ export default function App() {
     }
   };
 
-  const handleStartCourt = (data: {
+  const handleStartCourt = async (data: {
     player1Name: string;
     player2Name: string;
     player1Avatar: PlayerAvatarId;
@@ -777,6 +872,8 @@ export default function App() {
     mode: 'local' | 'online';
   }) => {
     unlockJudgeAudio();
+    const launchId = launchSeqRef.current + 1;
+    launchSeqRef.current = launchId;
     const useOnline = data.mode === 'online' && realtimeAvailable;
     const joinCode = createdLobby?.joinCode || generateJoinCode();
     const newRoom: Room = {
@@ -794,6 +891,71 @@ export default function App() {
       createdAt: new Date().toISOString(),
     };
 
+    const openSpeech = buildCourtOpenSpeech(newRoom, scriptMode);
+
+    setPreparingCourt({
+      judgeId: data.judgeId,
+      statusDetail: useOnline
+        ? 'Connecting courtroom channel and preparing Judge voice...'
+        : 'Preparing Judge voice and courtroom audio...',
+      errorMessage: null,
+      retryPayload: data,
+    });
+
+    const voiceWarmPromise = prefetchJudgeVoice(openSpeech, {
+      enabled: ttsEnabledRef.current,
+      muted: mutedRef.current,
+      judgeId: data.judgeId,
+      scriptMode,
+      protectedWords: [data.player1Name, data.player2Name],
+    });
+
+    if (useOnline) {
+      setSessionMode('online');
+      setLocalSlot('player1');
+      if (!channelRef.current) {
+        pendingEventsRef.current = [{ type: 'CASE_OPENED', payload: newRoom }];
+        connectOnlineChannel(newRoom.joinCode, 'player1', newRoom.player1Name);
+      }
+
+      // Wait for real channel subscription before entering courtroom
+      const deadline = Date.now() + 7500;
+      while (!channelSubscribedRef.current && Date.now() < deadline) {
+        if (launchSeqRef.current !== launchId) return;
+        await new Promise((resolve) => window.setTimeout(resolve, 120));
+      }
+
+      if (launchSeqRef.current !== launchId) return;
+
+      if (!channelSubscribedRef.current) {
+        setPreparingCourt({
+          judgeId: data.judgeId,
+          statusDetail: '',
+          errorMessage:
+            'Could not sync the online courtroom channel in time. Check your connection and try again.',
+          retryPayload: data,
+        });
+        return;
+      }
+
+      publishEvent({ type: 'CASE_OPENED', payload: newRoom });
+      await Promise.race([
+        voiceWarmPromise,
+        new Promise<void>((resolve) => window.setTimeout(resolve, 1200)),
+      ]);
+    } else {
+      teardownChannel();
+      setCreatedLobby(null);
+      setSessionMode('local');
+      setLocalSlot(null);
+      await Promise.race([
+        voiceWarmPromise,
+        new Promise<void>((resolve) => window.setTimeout(resolve, 1400)),
+      ]);
+    }
+
+    if (launchSeqRef.current !== launchId) return;
+
     roomRef.current = newRoom;
     turnsRef.current = [];
     verdictRef.current = null;
@@ -809,34 +971,21 @@ export default function App() {
     setIsBuffering(false);
     setIsListening(false);
     setJudgeSource(null);
+    setPreparingCourt(null);
     setRoom(newRoom);
-    triggerReaction('court_open', '', buildCourtOpenSpeech(newRoom, scriptMode));
-
-    if (useOnline) {
-      setSessionMode('online');
-      setLocalSlot('player1');
-      if (channelRef.current) {
-        publishEvent({ type: 'CASE_OPENED', payload: newRoom });
-      } else {
-        pendingEventsRef.current = [{ type: 'CASE_OPENED', payload: newRoom }];
-        connectOnlineChannel(newRoom.joinCode, 'player1', newRoom.player1Name);
-      }
-    } else {
-      teardownChannel();
-      setCreatedLobby(null);
-      setSessionMode('local');
-      setLocalSlot(null);
-    }
+    triggerReaction('court_open', '', openSpeech);
   };
 
   const handleJoinOnlineRoom = (joinCode: string, guestName?: string) => {
     if (!realtimeAvailable) return;
     const clean = normalizeJoinCode(joinCode);
+    setEntryView('guest_lobby');
     setSessionMode('online');
     setLocalSlot('player2');
     setCreatedLobby(null);
     setWaitingLobbyInfo(null);
     setGuestProfile(null);
+    setHostProfile(null);
     setRoom(null);
     setTurns([]);
     setVerdict(null);
@@ -854,6 +1003,7 @@ export default function App() {
     setSessionMode('local');
     setLocalSlot(null);
     resetLocalState();
+    setEntryView('join_code');
   };
 
   const handleSubmitTurn = async (
@@ -1075,6 +1225,7 @@ export default function App() {
     setSessionMode('local');
     setLocalSlot(null);
     resetLocalState();
+    setEntryView('mode');
   };
 
   const partnerParticipant = participants.find(
@@ -1084,44 +1235,44 @@ export default function App() {
 
   const currentStatus = room?.status ?? 'setup';
 
-  if (showLanding && currentStatus === 'setup' && !createdLobby && !waitingForCode) {
+  if (entryView === 'landing' && currentStatus === 'setup' && !createdLobby && !waitingForCode && !preparingCourt) {
     return (
       <LandingPage
-        onStartCase={(prefill) => handleEnterGame(prefill, 'start')}
-        onJoinCase={() => handleEnterGame(undefined, 'join')}
+        onStartCase={(prefill) => handleOpenModeSelect(prefill)}
+        onJoinCase={handleOpenJoinFlow}
       />
     );
   }
 
-  return (
-    <div className="landing-surface relative min-h-screen w-full overflow-x-hidden flex flex-col text-[#F8F5F0]">
-      {/* Subtle ambient courtroom spotlight matching landing surface */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div
-          className="anim-spotlight absolute -top-24 right-[-10%] w-[480px] h-[480px] rounded-full opacity-70"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(255,63,145,0.16) 0%, rgba(255,216,77,0.06) 45%, transparent 72%)',
-          }}
-        />
-        <div
-          className="absolute -bottom-32 left-[-10%] w-[440px] h-[440px] rounded-full opacity-60"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(34,230,255,0.11) 0%, rgba(255,216,77,0.05) 45%, transparent 72%)',
-          }}
-        />
-      </div>
+  const activeSetupViewMode: SetupViewMode = createdLobby
+    ? 'host_lobby'
+    : waitingForCode
+      ? 'guest_lobby'
+      : entryView === 'join_code' || entryView === 'host_lobby'
+        ? entryView
+        : 'pass_play';
 
-      {/* Top Editorial Comic Header matching LandingNav */}
-      <header className="sticky top-0 z-40 w-full bg-[#0A080D]/90 border-b border-white/10 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.4)]">
-        <div className="w-full px-2.5 sm:px-4 h-16 flex items-center justify-between gap-3">
+  const resolvedPartnerName =
+    localSlot === 'player2'
+      ? hostProfile?.displayName ?? waitingLobbyInfo?.hostName ?? partnerParticipant?.displayName
+      : guestProfile?.displayName ?? partnerParticipant?.displayName;
+
+  const resolvedPartnerAvatar =
+    localSlot === 'player2'
+      ? hostProfile?.avatarId ?? partnerParticipant?.avatarId
+      : guestProfile?.avatarId ?? partnerParticipant?.avatarId;
+
+  return (
+    <div className="landing-surface relative min-h-screen w-full overflow-x-hidden flex flex-col text-[#FAF4E8]">
+      {/* Top Warm Courtroom Header */}
+      <header className="sticky top-0 z-40 w-full bg-[#120b0a]/95 border-b border-[#E8B84B]/20 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.4)]">
+        <div className="w-full max-w-7xl mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            {currentStatus === 'setup' && !createdLobby && !waitingForCode && (
+            {currentStatus === 'setup' && !createdLobby && !waitingForCode && !preparingCourt && (
               <button
                 type="button"
-                onClick={() => setShowLanding(true)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-white/20 bg-[#141119] px-2.5 py-1.5 font-mono-label text-[11px] font-bold uppercase tracking-wider text-[#F8F5F0] hover:border-[#FFD84D] hover:text-[#FFD84D] transition cursor-pointer shrink-0"
+                onClick={() => setEntryView('landing')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#1B120F] px-2.5 py-1.5 font-mono-label text-[11px] font-bold uppercase tracking-wider text-[#FAF4E8] hover:border-[#E8B84B] hover:text-[#FFD84D] transition cursor-pointer shrink-0"
                 title="Back to landing page"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -1130,7 +1281,13 @@ export default function App() {
             )}
             <button
               type="button"
-              onClick={handleResetToSetup}
+              onClick={() => {
+                if (currentStatus === 'setup' && !createdLobby && !waitingForCode && !preparingCourt) {
+                  setEntryView('landing');
+                } else {
+                  handleResetToSetup();
+                }
+              }}
               className="inline-flex items-center gap-2.5 text-left group cursor-pointer min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] rounded-md"
             >
               <CourtLogoMark className="w-9 h-9 shrink-0 transition-transform duration-200 group-hover:-rotate-6" />
@@ -1138,38 +1295,40 @@ export default function App() {
                 <span className="block text-[10px] text-[#FFD84D] tracking-[0.16em]">
                   {scriptMode === 'devanagari' ? 'अदालत' : 'COURT'}
                 </span>
-                <span className="block text-base sm:text-lg text-[#F8F5F0] -mt-0.5 truncate">
+                <span className="block text-base sm:text-lg text-[#FAF4E8] -mt-0.5 truncate">
                   {scriptMode === 'devanagari' ? 'कलेश' : 'KALESH'}
                 </span>
               </span>
-              <span className="hidden md:inline-block ml-2 pl-3 border-l border-white/15 font-mono-label text-[11px] text-[#AAA2B0] truncate max-w-[260px]">
+              <span className="hidden md:inline-block ml-2 pl-3 border-l border-white/15 font-mono-label text-[11px] text-[#BFB0A6] truncate max-w-[260px]">
                 {copy.tagline}
               </span>
             </button>
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <span className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#141119] px-2.5 py-1 font-mono-label text-[10px] font-semibold uppercase tracking-wider text-[#AAA2B0]">
-              <span className="w-2 h-2 rounded-full bg-[#FF3F91] animate-pulse" />
+            <span className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#1B120F] px-2.5 py-1 font-mono-label text-[10px] font-semibold uppercase tracking-wider text-[#BFB0A6]">
+              <span className="w-2 h-2 rounded-full bg-[#E8B84B] animate-pulse" />
               <span>
-                {currentStatus === 'setup'
-                  ? 'DOCKET OPEN'
-                  : currentStatus === 'verdict'
-                    ? 'CASE CLOSED'
-                    : 'LIVE TRIAL'}
+                {preparingCourt
+                  ? 'PREPARING BENCH'
+                  : currentStatus === 'setup'
+                    ? 'CASE SETUP'
+                    : currentStatus === 'verdict'
+                      ? 'CASE CLOSED'
+                      : 'LIVE TRIAL'}
               </span>
             </span>
 
             {/* Roman Hinglish (default) / Devanagari Toggle */}
-            <div className="inline-flex items-center rounded-md border-2 border-[#0A080D] bg-[#141119] p-0.5 shadow-[3px_3px_0_#FF3F91] ring-1 ring-white/15">
-              <Languages className="w-3.5 h-3.5 text-[#FFD84D] mx-1.5 hidden sm:block" />
+            <div className="inline-flex items-center rounded-lg border border-[#E8B84B]/35 bg-[#1B120F] p-0.5">
+              <Languages className="w-3.5 h-3.5 text-[#E8B84B] mx-1.5 hidden sm:block" />
               <button
                 type="button"
                 onClick={() => setScriptMode('roman')}
                 className={`min-h-[30px] px-2.5 rounded text-xs font-bold uppercase tracking-wide transition cursor-pointer ${
                   scriptMode === 'roman'
-                    ? 'bg-[#FFD84D] text-[#0A080D]'
-                    : 'text-[#AAA2B0] hover:text-[#F8F5F0]'
+                    ? 'bg-[#E8B84B] text-[#140B09]'
+                    : 'text-[#BFB0A6] hover:text-[#FAF4E8]'
                 }`}
               >
                 {copy.scriptToggleRoman}
@@ -1179,8 +1338,8 @@ export default function App() {
                 onClick={() => setScriptMode('devanagari')}
                 className={`min-h-[30px] px-2.5 rounded text-xs font-bold transition cursor-pointer ${
                   scriptMode === 'devanagari'
-                    ? 'bg-[#FF3F91] text-[#0A080D]'
-                    : 'text-[#AAA2B0] hover:text-[#F8F5F0]'
+                    ? 'bg-[#E8B84B] text-[#140B09]'
+                    : 'text-[#BFB0A6] hover:text-[#FAF4E8]'
                 }`}
               >
                 {copy.scriptToggleDevanagari}
@@ -1191,33 +1350,70 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 flex-1 w-full px-2.5 sm:px-4 py-4 sm:py-6">
-        {currentStatus === 'setup' && (
+      <main className="relative z-10 flex-1 w-full px-3 sm:px-5 py-4 sm:py-6">
+        {preparingCourt && (
+          <CourtLoadingScreen
+            judgeId={preparingCourt.judgeId}
+            scriptMode={scriptMode}
+            statusDetail={preparingCourt.statusDetail}
+            errorMessage={preparingCourt.errorMessage}
+            onRetry={
+              preparingCourt.retryPayload
+                ? () => void handleStartCourt(preparingCourt.retryPayload!)
+                : undefined
+            }
+            onBack={() => {
+              launchSeqRef.current += 1;
+              setPreparingCourt(null);
+            }}
+          />
+        )}
+
+        {!preparingCourt && currentStatus === 'setup' && entryView === 'mode' && !createdLobby && !waitingForCode && (
+          <ModeSelectScreen
+            prefilledCaseText={prefilledCaseText}
+            realtimeAvailable={realtimeAvailable}
+            onSelectPassAndPlay={() => setEntryView('pass_play')}
+            onSelectEnterCode={() => setEntryView('join_code')}
+            onCreateOnlineRoom={() => setEntryView('host_lobby')}
+            onBack={() => setEntryView('landing')}
+          />
+        )}
+
+        {!preparingCourt && currentStatus === 'setup' && (entryView !== 'mode' || createdLobby || waitingForCode) && (
           <SetupScreen
+            viewMode={activeSetupViewMode}
             scriptMode={scriptMode}
             copy={copy}
             realtimeAvailable={realtimeAvailable}
             realtimeStatus={realtimeStatus}
             realtimeError={realtimeError}
             initialJoinCode={initialJoinCode}
-            initialIntent={setupIntent}
             initialCaseText={prefilledCaseText}
             createdLobby={createdLobby}
             partnerConnected={partnerConnected}
-            partnerName={guestProfile?.displayName ?? partnerParticipant?.displayName}
-            partnerAvatar={guestProfile?.avatarId ?? partnerParticipant?.avatarId}
+            partnerName={resolvedPartnerName}
+            partnerAvatar={resolvedPartnerAvatar}
             waitingForCode={waitingForCode}
             waitingLobbyInfo={waitingLobbyInfo}
+            onBackToModes={() => {
+              if (createdLobby) handleLeaveOnlineLobby();
+              if (waitingForCode) handleCancelJoin();
+              setEntryView('mode');
+            }}
+            onSwitchToHostLobby={() => setEntryView('host_lobby')}
+            onSwitchToPassPlay={() => setEntryView('pass_play')}
             onCreateOnlineRoom={handleCreateOnlineRoom}
             onLeaveOnlineLobby={handleLeaveOnlineLobby}
+            onUpdateHostProfile={handleUpdateHostProfile}
             onUpdateGuestProfile={handleUpdateGuestProfile}
-            onStart={handleStartCourt}
+            onStart={(data) => void handleStartCourt(data)}
             onJoinOnlineRoom={handleJoinOnlineRoom}
             onCancelJoin={handleCancelJoin}
           />
         )}
 
-        {(currentStatus === 'p1_turn' || currentStatus === 'p2_turn') && room && (
+        {!preparingCourt && (currentStatus === 'p1_turn' || currentStatus === 'p2_turn') && room && (
           <Courtroom
             room={room}
             turns={turns}

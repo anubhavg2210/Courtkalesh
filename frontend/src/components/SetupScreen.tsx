@@ -1,24 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Gavel,
-  Lock,
-  Smartphone,
-  Users,
-  Flame,
   AlertCircle,
-  Loader2,
-  KeyRound,
-  Copy,
+  ArrowLeft,
+  ArrowRight,
   Check,
-  Radio,
-  Tag,
+  Clock,
+  Copy,
+  Flame,
+  Gavel,
+  KeyRound,
   Link2,
-  Volume2,
-  Square,
+  Loader2,
+  Lock,
   Mic,
   MicOff,
+  Radio,
   Sparkles,
-  Clock,
+  Square,
+  Tag,
+  UserCheck,
+  Users,
+  Volume2,
   X,
 } from 'lucide-react';
 import {
@@ -45,9 +47,11 @@ import { JudgeAvatarArt, PlayerAvatarArt } from './CourtAvatars';
 
 const MAX_CASE_CHARS = 140;
 
+export type SetupViewMode = 'pass_play' | 'join_code' | 'host_lobby' | 'guest_lobby';
+
 interface PlayerAvatarPickerGridProps {
   selectedAvatar: PlayerAvatarId;
-  accent: 'pink' | 'cyan';
+  accent: 'gold' | 'cyan' | 'pink';
   scriptMode: ScriptMode;
   onSelect: (avatarId: PlayerAvatarId) => void;
   columnsClassName?: string;
@@ -58,12 +62,14 @@ function PlayerAvatarPickerGrid({
   accent,
   scriptMode,
   onSelect,
-  columnsClassName = 'grid-cols-2 sm:grid-cols-4 gap-2',
+  columnsClassName = 'grid-cols-2 sm:grid-cols-4 gap-2.5',
 }: PlayerAvatarPickerGridProps) {
   const activeClasses =
-    accent === 'pink'
-      ? 'border-[#FF3F91] bg-[#FF3F91]/20 shadow-[3px_3px_0_#FFD84D]'
-      : 'border-[#22E6FF] bg-[#22E6FF]/20 shadow-[3px_3px_0_#FFD84D]';
+    accent === 'cyan'
+      ? 'border-[#22E6FF] bg-[#22E6FF]/15 ring-2 ring-[#22E6FF]/60'
+      : accent === 'pink'
+        ? 'border-[#FF3F91] bg-[#FF3F91]/15 ring-2 ring-[#FF3F91]/60'
+        : 'border-[#FFD84D] bg-[#E8B84B]/20 ring-2 ring-[#FFD84D]/70';
 
   return (
     <div className={`grid ${columnsClassName}`}>
@@ -75,16 +81,17 @@ function PlayerAvatarPickerGrid({
           <button
             key={av.id}
             type="button"
+            aria-pressed={active}
             onClick={() => onSelect(av.id)}
             title={`${label} — ${tagline}`}
-            className={`rounded-lg border-2 overflow-hidden flex flex-col transition cursor-pointer ${
+            className={`rounded-xl border-2 overflow-hidden flex flex-col transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] ${
               active
                 ? `${activeClasses} -translate-y-0.5`
-                : 'border-white/15 bg-[#0A080D] hover:border-white/40'
+                : 'border-white/15 bg-[#120B0A] hover:border-[#E8B84B]/60'
             }`}
           >
             <PlayerAvatarArt avatarId={av.id} framed={false} className="w-full aspect-[7/5]" />
-            <span className="font-mono-label text-[10px] sm:text-[11px] font-bold text-[#F8F5F0] leading-tight px-1 py-1 min-h-[28px] w-full flex items-center justify-center text-center">
+            <span className="font-mono-label text-[10px] sm:text-[11px] font-bold text-[#FAF4E8] leading-tight px-1.5 py-1.5 min-h-[28px] w-full flex items-center justify-center text-center">
               {label}
             </span>
           </button>
@@ -95,13 +102,13 @@ function PlayerAvatarPickerGrid({
 }
 
 interface SetupScreenProps {
+  viewMode: SetupViewMode;
   scriptMode: ScriptMode;
   copy: AppCopy;
   realtimeAvailable: boolean;
   realtimeStatus?: RealtimeChannelStatus;
   realtimeError?: string | null;
   initialJoinCode?: string;
-  initialIntent?: 'start' | 'join';
   initialCaseText?: string | null;
   createdLobby?: RoomLobbyInfo | null;
   partnerConnected?: boolean;
@@ -109,8 +116,12 @@ interface SetupScreenProps {
   partnerAvatar?: PlayerAvatarId;
   waitingForCode?: string | null;
   waitingLobbyInfo?: RoomLobbyInfo | null;
-  onCreateOnlineRoom: (roomTag: string) => void;
+  onBackToModes: () => void;
+  onSwitchToHostLobby: () => void;
+  onSwitchToPassPlay: () => void;
+  onCreateOnlineRoom: (roomTag: string, hostName?: string, hostAvatar?: PlayerAvatarId) => void;
   onLeaveOnlineLobby: () => void;
+  onUpdateHostProfile?: (profile: { displayName: string; avatarId: PlayerAvatarId }) => void;
   onUpdateGuestProfile?: (profile: { displayName: string; avatarId: PlayerAvatarId }) => void;
   onStart: (data: {
     player1Name: string;
@@ -126,13 +137,13 @@ interface SetupScreenProps {
 }
 
 export function SetupScreen({
+  viewMode,
   scriptMode,
   copy,
   realtimeAvailable,
   realtimeStatus = 'disabled',
   realtimeError = null,
   initialJoinCode = '',
-  initialIntent = 'start',
   initialCaseText = null,
   createdLobby = null,
   partnerConnected = false,
@@ -140,8 +151,12 @@ export function SetupScreen({
   partnerAvatar,
   waitingForCode = null,
   waitingLobbyInfo = null,
+  onBackToModes,
+  onSwitchToHostLobby,
+  onSwitchToPassPlay,
   onCreateOnlineRoom,
   onLeaveOnlineLobby,
+  onUpdateHostProfile,
   onUpdateGuestProfile,
   onStart,
   onJoinOnlineRoom,
@@ -149,22 +164,18 @@ export function SetupScreen({
 }: SetupScreenProps) {
   const defaults = DEFAULT_PLAYER_NAMES[scriptMode];
   const normalizedInitialCode = normalizeJoinCode(initialJoinCode);
-  const hasInitialInvite = realtimeAvailable && isValidJoinCode(normalizedInitialCode);
 
   const [player1Name, setPlayer1Name] = useState(defaults.player1);
   const [player2Name, setPlayer2Name] = useState(defaults.player2);
   const [player1Avatar, setPlayer1Avatar] = useState<PlayerAvatarId>(DEFAULT_P1_AVATAR);
   const [player2Avatar, setPlayer2Avatar] = useState<PlayerAvatarId>(DEFAULT_P2_AVATAR);
+  const [activeAvatarSlot, setActiveAvatarSlot] = useState<'player1' | 'player2'>('player1');
+
   const [caseText, setCaseText] = useState(
     initialCaseText?.trim() ||
       (scriptMode === 'roman' ? SAMPLE_CASES[2].textRoman : SAMPLE_CASES[2].textHi),
   );
-  const [playMode, setPlayMode] = useState<'local' | 'online'>(
-    createdLobby || hasInitialInvite || initialIntent === 'join' ? 'online' : 'local',
-  );
-  const [onlineAction, setOnlineAction] = useState<'create' | 'join'>(
-    (hasInitialInvite || initialIntent === 'join') && !createdLobby ? 'join' : 'create',
-  );
+
   const [roomTagInput, setRoomTagInput] = useState('');
   const [joinCodeInput, setJoinCodeInput] = useState(normalizedInitialCode);
   const [guestNameInput, setGuestNameInput] = useState(defaults.player2);
@@ -185,18 +196,6 @@ export function SetupScreen({
   const hostOverrodeP2NameRef = useRef(false);
   const hostOverrodeP2AvatarRef = useRef(false);
 
-  useEffect(() => {
-    if (createdLobby) return;
-    if (hasInitialInvite || initialIntent === 'join') {
-      setPlayMode('online');
-      setOnlineAction('join');
-    } else if (initialIntent === 'start') {
-      setPlayMode('local');
-      setOnlineAction('create');
-    }
-    setError(null);
-  }, [initialIntent, hasInitialInvite, createdLobby]);
-
   useEffect(
     () => () => {
       if (previewActiveRef.current) {
@@ -210,6 +209,11 @@ export function SetupScreen({
   );
 
   useEffect(() => {
+    setError(null);
+    submittingRef.current = false;
+  }, [viewMode]);
+
+  useEffect(() => {
     if (initialCaseText?.trim()) {
       setCaseText(initialCaseText.trim());
     }
@@ -217,8 +221,6 @@ export function SetupScreen({
 
   useEffect(() => {
     if (createdLobby) {
-      setPlayMode('online');
-      setOnlineAction('create');
       if (partnerConnected) {
         setHasConnectedInLobby(true);
       }
@@ -229,21 +231,23 @@ export function SetupScreen({
     }
   }, [createdLobby, partnerConnected]);
 
-  // Auto-fill Player 2 name & avatar on Host when Guest updates profile after connecting
+  // Sync Guest updates onto Host Lobby Opponent card
   useEffect(() => {
+    if (viewMode !== 'host_lobby') return;
     const cleanGuest = partnerName?.trim();
     if (cleanGuest && !hostOverrodeP2NameRef.current) {
       setPlayer2Name(cleanGuest.slice(0, 24));
     }
-  }, [partnerName]);
+  }, [partnerName, viewMode]);
 
   useEffect(() => {
+    if (viewMode !== 'host_lobby') return;
     if (partnerAvatar && !hostOverrodeP2AvatarRef.current) {
       setPlayer2Avatar(partnerAvatar);
     }
-  }, [partnerAvatar]);
+  }, [partnerAvatar, viewMode]);
 
-  // Sync untouched default names & sample case when switching Hindi / Hinglish
+  // Sync default names & preset disputes when switching Hinglish / Hindi toggle
   useEffect(() => {
     const hiDefaults = DEFAULT_PLAYER_NAMES.devanagari;
     const romanDefaults = DEFAULT_PLAYER_NAMES.roman;
@@ -267,16 +271,17 @@ export function SetupScreen({
     });
   }, [scriptMode]);
 
-  const showCaseAndPlayers =
-    playMode === 'local' ||
-    (playMode === 'online' &&
-      onlineAction === 'create' &&
-      Boolean(createdLobby) &&
-      (partnerConnected || hasConnectedInLobby));
+  const stopPreviewAudio = () => {
+    previewSeqRef.current += 1;
+    previewActiveRef.current = false;
+    stopMemeAudio();
+    stopJudgeVoice();
+    setPreviewingJudgeId(null);
+  };
 
-  const launchCourt = (overrideCaseText?: string) => {
-    const p1 = player1Name.trim() || defaults.player1;
-    const p2 = player2Name.trim() || defaults.player2;
+  const launchCourt = (mode: 'local' | 'online', overrideCaseText?: string) => {
+    const p1 = player1Name.trim();
+    const p2 = player2Name.trim();
     const trimmedCase = (overrideCaseText ?? caseText).trim();
 
     if (!p1 || !p2) {
@@ -290,11 +295,8 @@ export function SetupScreen({
     if (submittingRef.current) return;
     submittingRef.current = true;
     setError(null);
-    previewSeqRef.current += 1;
-    previewActiveRef.current = false;
-    stopMemeAudio();
-    stopJudgeVoice();
-    setPreviewingJudgeId(null);
+    stopPreviewAudio();
+
     onStart({
       player1Name: p1.slice(0, 24),
       player2Name: p2.slice(0, 24),
@@ -302,9 +304,13 @@ export function SetupScreen({
       player2Avatar,
       caseText: trimmedCase.slice(0, MAX_CASE_CHARS),
       judgeId: selectedJudgeId,
-      mode: playMode,
+      mode,
     });
   };
+
+  const canVoiceSubmitDispute =
+    viewMode === 'pass_play' ||
+    (viewMode === 'host_lobby' && Boolean(createdLobby) && (partnerConnected || hasConnectedInLobby));
 
   const voiceCase = useVoiceAutoSubmit({
     value: caseText,
@@ -315,11 +321,11 @@ export function SetupScreen({
     maxLength: MAX_CASE_CHARS,
     scriptMode,
     kind: 'case',
-    disabled: !showCaseAndPlayers,
-    canAutoSubmit: showCaseAndPlayers,
+    disabled: !canVoiceSubmitDispute,
+    canAutoSubmit: canVoiceSubmitDispute,
     countdownSeconds: 12,
     onAutoSubmit: (finalText) => {
-      launchCourt(finalText);
+      launchCourt(viewMode === 'host_lobby' ? 'online' : 'local', finalText);
     },
     onMicError: (code) => {
       if (code === 'unsupported') setMicMessage(copy.court.micUnsupported);
@@ -366,224 +372,18 @@ export function SetupScreen({
     setGuestSynced(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    voiceCase.cancelAutoSubmit();
-    voiceCase.stopMic();
-
-    if (playMode === 'online' && onlineAction === 'join') {
-      if (!realtimeAvailable) {
-        setError(copy.setup.onlineUnavailableDesc);
-        return;
-      }
-      const code = normalizeJoinCode(joinCodeInput);
-      if (!isValidJoinCode(code)) {
-        setError(copy.setup.validationJoinCode);
-        return;
-      }
-      if (submittingRef.current) return;
-      submittingRef.current = true;
-      setError(null);
-      onJoinOnlineRoom(code);
-      window.setTimeout(() => {
-        submittingRef.current = false;
-      }, 600);
-      return;
-    }
-
-    if (playMode === 'online' && onlineAction === 'create' && !createdLobby) {
-      if (!realtimeAvailable) {
-        setError(copy.setup.onlineUnavailableDesc);
-        return;
-      }
-      if (submittingRef.current) return;
-      submittingRef.current = true;
-      const tag = roomTagInput.trim() || 'Court Kalesh';
-      setError(null);
-      onCreateOnlineRoom(tag.slice(0, 30));
-      window.setTimeout(() => {
-        submittingRef.current = false;
-      }, 600);
-      return;
-    }
-
-    launchCourt();
+  const syncHostNow = (nextName: string, nextAvatar: PlayerAvatarId) => {
+    if (!createdLobby || !onUpdateHostProfile) return;
+    onUpdateHostProfile({
+      displayName: nextName.trim().slice(0, 24) || defaults.player1,
+      avatarId: nextAvatar,
+    });
   };
-
-  // Guest room screen: show live connection state + Name & Avatar selection AFTER connecting
-  if (waitingForCode) {
-    const isConnecting = realtimeStatus === 'connecting';
-    const isConnected = realtimeStatus === 'subscribed';
-    const isFailed = realtimeStatus === 'error' || realtimeStatus === 'closed';
-
-    return (
-      <section className="w-full max-w-4xl mx-auto py-3">
-        <div className="relative paper-card border-[3px] border-[#0A080D] p-5 sm:p-6 shadow-[8px_8px_0_#22E6FF] space-y-5">
-          <span
-            aria-hidden="true"
-            className="block w-16 h-4 bg-[#E3D1AE] border border-[#0A080D]/25 mx-auto -mt-8 mb-1 -rotate-1"
-          />
-
-          <div className="flex flex-col items-center text-center space-y-2">
-            <div
-              className={`inline-flex items-center justify-center w-12 h-12 rounded-lg border-2 border-[#0A080D] shadow-[3px_3px_0_#FF3F91] ${
-                isFailed
-                  ? 'bg-[#C82333] text-white'
-                  : isConnected
-                    ? 'bg-[#6FFFB0] text-[#0A080D]'
-                    : 'bg-[#22E6FF] text-[#0A080D]'
-              }`}
-            >
-              {isConnecting ? (
-                <Loader2 className="w-6 h-6 animate-spin" />
-              ) : isFailed ? (
-                <AlertCircle className="w-6 h-6" />
-              ) : (
-                <Radio className="w-6 h-6 animate-pulse" />
-              )}
-            </div>
-
-            {waitingLobbyInfo?.roomTag && (
-              <span className="inline-flex items-center gap-1.5 rounded border border-[#0A080D] bg-[#FF3F91] px-3 py-0.5 font-mono-label text-[11px] font-bold uppercase tracking-wider text-[#0A080D] -rotate-1">
-                <Tag className="w-3.5 h-3.5" />
-                <span>{waitingLobbyInfo.roomTag}</span>
-              </span>
-            )}
-
-            <h2 className="font-editorial text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-[#16111C]">
-              {isConnecting
-                ? scriptMode === 'devanagari'
-                  ? `रूम ${waitingForCode} से जुड़ रहे हैं...`
-                  : `Connecting to Room ${waitingForCode}...`
-                : isFailed
-                  ? scriptMode === 'devanagari'
-                    ? `रूम ${waitingForCode} से कनेक्ट नहीं हो पाया`
-                    : `Could Not Connect to Room ${waitingForCode}`
-                  : copy.setup.waitingHostTitle(waitingForCode)}
-            </h2>
-            <p className="text-sm font-semibold text-[#362E3E] leading-relaxed max-w-lg">
-              {isConnecting
-                ? scriptMode === 'devanagari'
-                  ? 'लाइव रूम चैनल से कनेक्शन बन रहा है, कृपया थोड़ा इंतज़ार करें...'
-                  : 'Joining live courtroom channel—this usually takes a second...'
-                : isFailed
-                  ? copy.setup.realtimeErrorDesc
-                  : copy.setup.waitingHostDesc}
-            </p>
-          </div>
-
-          {!isFailed && (
-            <div className="rounded-xl border-2 border-[#0A080D] bg-[#141119] p-4 space-y-4 text-left text-[#F8F5F0] shadow-[4px_4px_0_#0A080D]">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div>
-                  <p className="font-mono-label text-[11px] font-bold uppercase tracking-wider text-[#22E6FF]">
-                    {copy.setup.guestProfileTitle}
-                  </p>
-                  <p className="text-xs text-[#AAA2B0] mt-0.5">{copy.setup.guestProfileDesc}</p>
-                </div>
-                {guestSynced && (
-                  <span className="inline-flex items-center gap-1 rounded border border-[#6FFFB0]/50 bg-[#6FFFB0]/15 px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#8affc1]">
-                    <Check className="w-3 h-3" />
-                    <span>{copy.setup.guestProfileSynced}</span>
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-3">
-                <PlayerAvatarArt avatarId={guestAvatarInput} className="w-24 h-[68px] sm:w-28 sm:h-20" />
-                <div className="flex-1 min-w-0">
-                  <label
-                    htmlFor="connected-guest-name"
-                    className="block font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#AAA2B0] mb-1"
-                  >
-                    {copy.setup.player2Label}
-                  </label>
-                  <input
-                    id="connected-guest-name"
-                    type="text"
-                    maxLength={24}
-                    value={guestNameInput}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setGuestNameInput(next);
-                      syncGuestNow(next, guestAvatarInput);
-                    }}
-                    placeholder={copy.setup.guestNamePlaceholder}
-                    className="w-full min-h-[42px] rounded-md border border-white/20 bg-[#0A080D] px-3 py-2 text-sm font-bold text-[#F8F5F0] placeholder:text-[#6e6675] focus:outline-none focus:border-[#22E6FF]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#FFD84D] mb-2">
-                  {copy.setup.avatarLabel}
-                </p>
-                <PlayerAvatarPickerGrid
-                  selectedAvatar={guestAvatarInput}
-                  accent="cyan"
-                  scriptMode={scriptMode}
-                  columnsClassName="grid-cols-2 sm:grid-cols-4 gap-2.5"
-                  onSelect={(id) => {
-                    setGuestAvatarInput(id);
-                    syncGuestNow(guestNameInput, id);
-                  }}
-                />
-              </div>
-            </div>
-          )}
-
-          {isFailed && (
-            <div className="rounded border-2 border-[#C82333] bg-[#C82333]/10 px-3 py-2.5 text-xs font-bold text-[#B61D2E] text-left space-y-2">
-              <p>
-                {copy.setup.realtimeErrorDesc}
-                {realtimeError ? ` (${realtimeError})` : ''}
-              </p>
-              <button
-                type="button"
-                onClick={() => onJoinOnlineRoom(waitingForCode, guestNameInput)}
-                className="inline-flex items-center gap-1.5 rounded border-2 border-[#0A080D] bg-[#FFD84D] px-3 py-1.5 font-mono-label text-[11px] font-extrabold uppercase text-[#0A080D] cursor-pointer"
-              >
-                <span>{scriptMode === 'devanagari' ? 'दोबारा कोशिश करें' : 'Retry Connection'}</span>
-              </button>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={onCancelJoin}
-            className="w-full min-h-[46px] rounded-md border-2 border-[#0A080D] bg-[#141119] px-4 py-2.5 text-sm font-bold uppercase tracking-wide text-[#F8F5F0] hover:bg-[#1C1721] shadow-[3px_3px_0_#0A080D] cursor-pointer transition"
-          >
-            {copy.setup.cancelJoin}
-          </button>
-        </div>
-      </section>
-    );
-  }
-
-  const isJoiningOnline = playMode === 'online' && onlineAction === 'join';
-  const isCreatingLobbyStep1 = playMode === 'online' && onlineAction === 'create' && !createdLobby;
-  const isWaitingForPartnerAfterCode =
-    playMode === 'online' && onlineAction === 'create' && Boolean(createdLobby) && !showCaseAndPlayers;
-
-  const activeJudge = getJudgePersona(selectedJudgeId);
-  const activeJudgeName = scriptMode === 'devanagari' ? activeJudge.nameHi : activeJudge.nameRoman;
-  const activeJudgeTagline =
-    scriptMode === 'devanagari' ? activeJudge.taglineHi : activeJudge.taglineRoman;
-  const activeJudgeBadge =
-    scriptMode === 'devanagari' ? activeJudge.archetypeBadgeHi : activeJudge.archetypeBadgeRoman;
-  const judgeGreeting =
-    scriptMode === 'devanagari'
-      ? `“${activeJudge.sampleGreetingHi}”`
-      : `“${activeJudge.sampleGreetingRoman}”`;
 
   const handlePreviewJudgeVoice = (judgeId: JudgePersonaId) => {
     unlockJudgeAudio();
     if (previewingJudgeId === judgeId) {
-      previewSeqRef.current += 1;
-      previewActiveRef.current = false;
-      stopMemeAudio();
-      stopJudgeVoice();
-      setPreviewingJudgeId(null);
+      stopPreviewAudio();
       return;
     }
     const seq = previewSeqRef.current + 1;
@@ -622,589 +422,326 @@ export function SetupScreen({
     );
   };
 
-  return (
-    <section className="w-full space-y-4">
-      {/* Editorial Hero Header matching Landing Page */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_0.75fr] gap-4 items-center">
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#1C1721] px-3 py-1 font-mono-label text-[11px] font-semibold uppercase tracking-wider text-[#F8F5F0]">
-              <span className="w-2 h-2 rounded-full bg-[#FF3F91] animate-pulse" />
-              <span>{scriptMode === 'devanagari' ? 'केस फाइलिंग' : 'CASE SETUP'}</span>
-            </span>
-            <span className="inline-block bg-[#FF3F91] text-[#0A080D] font-mono-label text-[11px] font-bold uppercase tracking-widest px-3 py-1 -rotate-1 border border-[#0A080D] shadow-[3px_3px_0_#0A080D]">
-              {copy.setup.badge}
-            </span>
-          </div>
+  const activeJudge = getJudgePersona(selectedJudgeId);
+  const activeJudgeName = scriptMode === 'devanagari' ? activeJudge.nameHi : activeJudge.nameRoman;
+  const activeJudgeTagline =
+    scriptMode === 'devanagari' ? activeJudge.taglineHi : activeJudge.taglineRoman;
+  const activeJudgeBadge =
+    scriptMode === 'devanagari' ? activeJudge.archetypeBadgeHi : activeJudge.archetypeBadgeRoman;
 
-          <h1 className="font-editorial font-bold uppercase tracking-[-0.025em] leading-[1.18] text-3xl sm:text-4xl lg:text-[2.75rem] text-[#F8F5F0]">
-            <span className="brush-highlight text-[#0A080D] px-3.5 py-1.5 italic">
-              {copy.setup.heading}
-            </span>
-          </h1>
+  // Shared Judge Picker Grid
+  const renderJudgePicker = () => (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-3 xl:grid-cols-5 gap-2">
+        {JUDGE_PERSONAS.map((persona) => {
+          const isSelected = persona.id === selectedJudgeId;
+          const label = scriptMode === 'devanagari' ? persona.nameHi : persona.nameRoman;
+          return (
+            <button
+              key={persona.id}
+              type="button"
+              aria-pressed={isSelected}
+              onClick={() => {
+                setSelectedJudgeId(persona.id);
+                if (previewingJudgeId && previewingJudgeId !== persona.id) {
+                  stopPreviewAudio();
+                }
+              }}
+              className={`rounded-xl border-2 p-2 flex flex-col items-center gap-1.5 text-center transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] ${
+                isSelected
+                  ? 'border-[#FFD84D] bg-[#E8B84B] text-[#140B09] shadow-[0_3px_0_#0A080D]'
+                  : 'border-white/15 bg-[#120B0A] text-[#FAF4E8] hover:border-[#E8B84B]/60'
+              }`}
+            >
+              <JudgeAvatarArt judgeId={persona.id} className="w-14 h-14" />
+              <span className="text-[11px] font-extrabold leading-tight line-clamp-2">{label}</span>
+            </button>
+          );
+        })}
+      </div>
 
-          <p className="text-sm sm:text-base text-[#AAA2B0] max-w-2xl leading-relaxed font-medium">
-            {copy.setup.subhead}
-          </p>
-        </div>
-
-        {/* Selected Judge Bench Peek Card with matching Judge Avatar */}
-        <div className="hidden sm:flex items-center gap-3.5 rounded-xl border border-white/15 bg-[#141119] p-3.5 shadow-[5px_5px_0_#0A080D]">
-          <JudgeAvatarArt judgeId={selectedJudgeId} className="w-20 h-20" />
-          <div className="min-w-0 space-y-1">
+      {/* Selected Judge Summary + Optional Voice Preview */}
+      <div className="rounded-xl border border-[#E8B84B]/35 bg-[#120B0A] p-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <JudgeAvatarArt judgeId={selectedJudgeId} className="w-11 h-11" />
+          <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="rounded bg-[#FFD84D] px-1.5 py-0.5 font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#0A080D]">
+              <span className="font-editorial text-sm font-bold text-[#FAF4E8] truncate">
                 {activeJudgeName}
               </span>
-              <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#AAA2B0]">
+              <span className="rounded bg-[#221512] border border-[#E8B84B]/40 px-1.5 py-0.5 font-mono-label text-[9px] font-bold uppercase text-[#E8B84B]">
                 {activeJudgeBadge}
               </span>
             </div>
-            <p className="text-xs sm:text-[13px] font-medium text-[#F8F5F0] leading-snug">
-              {judgeGreeting}
-            </p>
+            <p className="text-xs text-[#BFB0A6] mt-0.5 leading-snug">{activeJudgeTagline}</p>
           </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => handlePreviewJudgeVoice(selectedJudgeId)}
+          className={`shrink-0 min-h-[36px] rounded-lg border border-[#0A080D] px-3 py-1.5 font-mono-label text-[11px] font-bold uppercase tracking-wide flex items-center gap-1.5 cursor-pointer transition ${
+            previewingJudgeId === selectedJudgeId
+              ? 'bg-[#FF3F91] text-[#0A080D]'
+              : 'bg-[#2A1B18] text-[#FFD84D] border-[#E8B84B]/40 hover:border-[#FFD84D]'
+          }`}
+        >
+          {previewingJudgeId === selectedJudgeId ? (
+            <>
+              <Square className="w-3 h-3 fill-current" />
+              <span>{copy.setup.stopVoiceButton}</span>
+            </>
+          ) : (
+            <>
+              <Volume2 className="w-3.5 h-3.5" />
+              <span>{copy.setup.testVoiceButton}</span>
+            </>
+          )}
+        </button>
+      </div>
+    </div>
+  );
+
+  // Shared Dispute Input Box
+  const renderDisputeSection = () => (
+    <div className="paper-card rounded-2xl border-2 border-[#0A080D] p-4 sm:p-5 shadow-[0_10px_24px_rgba(0,0,0,0.38)] space-y-3">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <label
+          htmlFor="case-text"
+          className="flex items-center gap-1.5 font-editorial text-base sm:text-lg font-extrabold uppercase tracking-tight text-[#1B1210]"
+        >
+          <Flame className="w-4 h-4 text-[#9B1D2C]" />
+          <span>{copy.setup.caseLabel}</span>
+        </label>
+        <div className="flex items-center gap-2">
+          {voiceCase.autoCorrected && (
+            <span className="inline-flex items-center gap-1 rounded border border-[#1B7F4B] bg-[#1B7F4B]/15 px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#115732]">
+              <Sparkles className="w-3 h-3" />
+              <span>{copy.setup.voiceAutoCorrectedBadge}</span>
+            </span>
+          )}
+          <span className="font-mono-label text-[11px] font-bold text-[#6A5A4F] tabular-nums">
+            {caseText.length}/{MAX_CASE_CHARS}
+          </span>
         </div>
       </div>
 
-      {/* Main Case Filing Dossier Form */}
-      <form
-        onSubmit={handleSubmit}
-        className={`grid gap-4 items-start ${
-          showCaseAndPlayers
-            ? 'grid-cols-1 lg:grid-cols-[1.32fr_0.68fr]'
-            : 'grid-cols-1 max-w-2xl mx-auto'
-        }`}
-      >
-        {/* LEFT PANEL — Mode, Room Code Lobby, Litigants + Avatars, Judge Selector */}
-        <div className="rounded-xl border border-white/15 bg-[#141119] p-3 sm:p-4 shadow-[6px_6px_0_#0A080D] space-y-4">
-          {/* Play Mode Selector */}
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-2.5">
-              <p className="font-mono-label text-[11px] font-bold uppercase tracking-widest text-[#FFD84D]">
-                01 // {copy.setup.modeLabel}
-              </p>
-              <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#AAA2B0]">
-                {playMode === 'local' ? 'LOCAL DEVICE' : 'REALTIME SYNC'}
-              </span>
-            </div>
+      <textarea
+        id="case-text"
+        rows={2}
+        maxLength={MAX_CASE_CHARS}
+        value={caseText}
+        onChange={(e) => {
+          voiceCase.notifyManualEdit();
+          setCaseText(e.target.value.slice(0, MAX_CASE_CHARS));
+          if (error) setError(null);
+        }}
+        placeholder={copy.setup.casePlaceholder}
+        className="w-full rounded-lg border-2 border-[#0A080D] bg-[#FAF4E8] px-3.5 py-2.5 text-sm sm:text-base font-bold text-[#1B1210] placeholder:text-[#7a6f82] focus:outline-none focus:ring-2 focus:ring-[#E8B84B] resize-none"
+      />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {SAMPLE_CASES.map((item) => {
+            const targetText = scriptMode === 'roman' ? item.textRoman : item.textHi;
+            const isSelected = caseText.trim() === targetText;
+            return (
               <button
+                key={item.id}
                 type="button"
-                onClick={() => {
-                  if (createdLobby) onLeaveOnlineLobby();
-                  setPlayMode('local');
-                  setError(null);
-                }}
-                className={`rounded-lg border-2 p-3 flex items-start gap-2.5 text-left transition-all cursor-pointer ${
-                  playMode === 'local'
-                    ? 'border-[#FFD84D] bg-[#1C1721] shadow-[4px_4px_0_#FF3F91] -translate-y-0.5'
-                    : 'border-white/10 bg-[#0A080D]/60 hover:border-white/25'
+                onClick={() => handleSelectSample(item.id)}
+                className={`rounded-md border border-[#0A080D] px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                  isSelected
+                    ? 'bg-[#E8B84B] text-[#140B09]'
+                    : 'bg-[#FAF4E8] text-[#1B1210] hover:bg-white'
                 }`}
               >
-                <div
-                  className={`rounded-md border border-[#0A080D] p-2 shrink-0 ${
-                    playMode === 'local'
-                      ? 'bg-[#FFD84D] text-[#0A080D]'
-                      : 'bg-[#1C1721] text-[#AAA2B0]'
-                  }`}
-                >
-                  <Smartphone className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="font-editorial text-sm font-bold uppercase tracking-tight text-[#F8F5F0]">
-                    {copy.setup.passAndPlay}
-                  </p>
-                  <p className="text-xs text-[#AAA2B0] mt-0.5 leading-snug">
-                    {copy.setup.passAndPlayDesc}
-                  </p>
-                </div>
+                {scriptMode === 'roman' ? item.labelRoman : item.labelHi}
               </button>
+            );
+          })}
+        </div>
 
-              <button
-                type="button"
-                disabled={!realtimeAvailable}
-                onClick={() => {
-                  if (!realtimeAvailable) return;
-                  setPlayMode('online');
-                  setError(null);
-                }}
-                className={`rounded-lg border-2 p-3 flex items-start gap-2.5 text-left transition-all ${
-                  !realtimeAvailable
-                    ? 'border-white/10 bg-[#0A080D]/50 opacity-60 cursor-not-allowed'
-                    : playMode === 'online'
-                      ? 'border-[#22E6FF] bg-[#1C1721] shadow-[4px_4px_0_#22E6FF] -translate-y-0.5 cursor-pointer'
-                      : 'border-white/10 bg-[#0A080D]/60 hover:border-white/25 cursor-pointer'
-                }`}
-              >
-                <div
-                  className={`rounded-md border border-[#0A080D] p-2 shrink-0 ${
-                    playMode === 'online' && realtimeAvailable
-                      ? 'bg-[#22E6FF] text-[#0A080D]'
-                      : 'bg-[#1C1721] text-[#AAA2B0]'
-                  }`}
-                >
-                  <Users className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <p className="font-editorial text-sm font-bold uppercase tracking-tight text-[#F8F5F0]">
-                      {copy.setup.onlineRoom}
-                    </p>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono-label text-[9px] font-bold uppercase tracking-wider ${
-                        realtimeAvailable
-                          ? 'bg-[#22E6FF] text-[#0A080D]'
-                          : 'bg-[#1C1721] text-[#FFD84D] border border-white/10'
-                      }`}
-                    >
-                      {!realtimeAvailable && <Lock className="w-2.5 h-2.5" />}
-                      {realtimeAvailable ? copy.setup.onlineRoomBadge : 'Offline'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#AAA2B0] mt-0.5 leading-snug">
-                    {realtimeAvailable
-                      ? copy.setup.onlineRoomDesc
-                      : copy.setup.onlineUnavailableDesc}
-                  </p>
-                </div>
-              </button>
-            </div>
+        <button
+          type="button"
+          disabled={!voiceCase.speechSupported}
+          onClick={() => {
+            setMicMessage(null);
+            setError(null);
+            voiceCase.toggleMic();
+          }}
+          className={`min-h-[34px] rounded-md border border-[#0A080D] px-3 py-1 font-mono-label text-[11px] font-bold uppercase flex items-center gap-1.5 cursor-pointer transition disabled:opacity-45 disabled:cursor-not-allowed ${
+            voiceCase.listening
+              ? 'bg-[#FF3F91] text-[#0A080D] animate-pulse'
+              : 'bg-[#1B120F] text-[#FFD84D] hover:bg-[#2A1B18]'
+          }`}
+        >
+          {voiceCase.listening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+          <span>{voiceCase.listening ? copy.court.micStop : copy.setup.voiceAutoWriteButton}</span>
+        </button>
+      </div>
+
+      {voiceCase.isPolishing && (
+        <div className="flex items-center gap-2 rounded border border-[#0A080D] bg-[#FFD84D]/35 px-3 py-1.5 text-xs font-bold text-[#1B1210]">
+          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+          <span>{copy.setup.voicePolishingLabel}</span>
+        </div>
+      )}
+
+      {voiceCase.secondsToAutoSubmit !== null && !voiceCase.isPolishing && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#0A080D] bg-[#FAF4E8] px-3 py-2 text-xs font-bold text-[#1B1210]">
+          <div className="flex items-center gap-1.5">
+            <Clock className="w-4 h-4 shrink-0" />
+            <span>{copy.setup.autoSubmitCountdown(voiceCase.secondsToAutoSubmit)}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={voiceCase.cancelAutoSubmit}
+              className="rounded border border-[#0A080D] bg-white px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#1B1210] cursor-pointer flex items-center gap-1"
+            >
+              <X className="w-3 h-3" />
+              <span>{copy.setup.autoSubmitCancel}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                voiceCase.cancelAutoSubmit();
+                launchCourt(viewMode === 'host_lobby' ? 'online' : 'local');
+              }}
+              className="rounded border border-[#0A080D] bg-[#E8B84B] px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#140B09] cursor-pointer"
+            >
+              {copy.setup.autoSubmitSendNow}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {voiceCase.autoPausedByEdit && (
+        <p className="text-[11px] font-bold text-[#5A4E63]">{copy.setup.autoSubmitPausedByEdit}</p>
+      )}
+
+      {scriptMode === 'roman' && hasDevanagari(caseText) && (
+        <div className="flex items-center justify-between gap-2 rounded border border-[#0A080D]/40 bg-[#FAF4E8] px-2.5 py-1.5 text-[11px] font-bold text-[#1B1210]">
+          <span>Hindi script detected — keep editing or convert to Roman Hinglish.</span>
+          <button
+            type="button"
+            onClick={() =>
+              setCaseText((prev) => transliterateDevanagariToRoman(prev).slice(0, MAX_CASE_CHARS))
+            }
+            className="shrink-0 rounded border border-[#0A080D] bg-[#E8B84B] px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#140B09] cursor-pointer"
+          >
+            Convert to Roman
+          </button>
+        </div>
+      )}
+
+      {micMessage && (
+        <p className="text-xs font-bold text-[#9B1D2C] bg-[#9B1D2C]/10 border border-[#9B1D2C]/40 rounded px-2.5 py-1.5 flex items-center gap-1.5">
+          <MicOff className="w-3.5 h-3.5 shrink-0" />
+          <span>{micMessage}</span>
+        </p>
+      )}
+    </div>
+  );
+
+  // ============================================================================
+  // SCREEN FOUR — JOIN A FRIEND'S CASE (ENTER CODE)
+  // ============================================================================
+  if (viewMode === 'join_code') {
+    const handleJoinSubmit = (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!realtimeAvailable) {
+        setError(copy.setup.onlineUnavailableDesc);
+        return;
+      }
+      const code = normalizeJoinCode(joinCodeInput);
+      if (!isValidJoinCode(code)) {
+        setError(copy.setup.validationJoinCode);
+        return;
+      }
+      if (submittingRef.current) return;
+      submittingRef.current = true;
+      setError(null);
+      onJoinOnlineRoom(code);
+      window.setTimeout(() => {
+        submittingRef.current = false;
+      }, 600);
+    };
+
+    return (
+      <section className="w-full max-w-xl mx-auto py-3 sm:py-6 space-y-5">
+        <button
+          type="button"
+          onClick={onBackToModes}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#1B110F] px-3 py-1.5 text-xs sm:text-sm font-semibold text-[#FAF4E8] hover:border-[#E8B84B] hover:text-[#FFD84D] transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back</span>
+        </button>
+
+        <form
+          onSubmit={handleJoinSubmit}
+          className="rounded-2xl border border-[#E8B84B]/35 bg-[#1B120F] p-6 sm:p-8 shadow-[0_20px_50px_rgba(0,0,0,0.5)] space-y-5"
+        >
+          <div className="text-center space-y-1.5">
+            <h1 className="font-editorial font-extrabold uppercase tracking-tight text-2xl sm:text-3xl text-[#FAF4E8]">
+              JOIN A FRIEND&apos;S CASE
+            </h1>
+            <p className="text-sm text-[#BFB0A6]">Enter the room code shared by your friend.</p>
           </div>
 
-          {/* Create vs Join Tabs when Online Room is selected */}
-          {playMode === 'online' && (
-            <div className="grid grid-cols-2 gap-2 rounded-lg border border-white/15 bg-[#0A080D] p-1">
+          {!realtimeAvailable ? (
+            <div className="space-y-4 rounded-xl border border-white/15 bg-[#120B0A] p-4">
+              <div className="flex items-start gap-2.5 text-xs sm:text-sm text-[#E8B84B]">
+                <Lock className="w-4 h-4 shrink-0 mt-0.5" />
+                <p>{copy.setup.onlineUnavailableDesc}</p>
+              </div>
               <button
                 type="button"
-                onClick={() => {
-                  setOnlineAction('create');
-                  setError(null);
-                }}
-                className={`min-h-[38px] rounded-md font-editorial text-xs sm:text-sm font-bold uppercase tracking-wide transition cursor-pointer ${
-                  onlineAction === 'create'
-                    ? 'bg-[#FF3F91] text-[#0A080D] shadow-[2px_2px_0_#FFD84D]'
-                    : 'text-[#AAA2B0] hover:text-[#F8F5F0]'
-                }`}
+                onClick={onSwitchToPassPlay}
+                className="w-full min-h-[46px] rounded-lg bg-[#E8B84B] hover:bg-[#FFD84D] px-4 py-2.5 text-sm font-bold text-[#140B09] border border-[#0A080D] cursor-pointer"
               >
-                {copy.setup.createRoomTab}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (createdLobby) onLeaveOnlineLobby();
-                  setOnlineAction('join');
-                  setError(null);
-                }}
-                className={`min-h-[38px] rounded-md font-editorial text-xs sm:text-sm font-bold uppercase tracking-wide transition cursor-pointer ${
-                  onlineAction === 'join'
-                    ? 'bg-[#22E6FF] text-[#0A080D] shadow-[2px_2px_0_#FFD84D]'
-                    : 'text-[#AAA2B0] hover:text-[#F8F5F0]'
-                }`}
-              >
-                {copy.setup.joinRoomTab}
+                Play Pass &amp; Play on This Device Instead
               </button>
             </div>
-          )}
-
-          {/* Step 1 of Create Room: Optional Room Tag -> Instant 4-digit Code */}
-          {isCreatingLobbyStep1 && (
-            <div className="rounded-lg border-2 border-[#FF3F91]/60 bg-[#1C1721] p-4 space-y-2.5">
-              <label
-                htmlFor="room-tag"
-                className="flex items-center gap-1.5 font-mono-label text-xs font-bold uppercase tracking-wider text-[#FFD84D]"
-              >
-                <Tag className="w-3.5 h-3.5" />
-                <span>{copy.setup.roomTagLabel}</span>
-              </label>
-              <input
-                id="room-tag"
-                type="text"
-                maxLength={30}
-                value={roomTagInput}
-                onChange={(e) => {
-                  setRoomTagInput(e.target.value);
-                  if (error) setError(null);
-                }}
-                placeholder={copy.setup.roomTagPlaceholder}
-                className="w-full min-h-[46px] rounded-md border border-white/20 bg-[#0A080D] px-3.5 py-2.5 text-base font-bold text-[#F8F5F0] placeholder:text-[#6e6675] focus:outline-none focus:border-[#FF3F91]"
-              />
-            </div>
-          )}
-
-          {/* Step 2 of Create Room: Torn-Paper Summons Code Card FIRST */}
-          {playMode === 'online' && onlineAction === 'create' && createdLobby && (
-            <div className="relative paper-card border-[3px] border-[#0A080D] p-4 shadow-[5px_5px_0_#22E6FF] space-y-3">
-              <span
-                aria-hidden="true"
-                className="block w-14 h-3.5 bg-[#E3D1AE] border border-[#0A080D]/25 mx-auto -mt-6 mb-1 rotate-1"
-              />
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="inline-flex items-center gap-1.5 rounded border border-[#0A080D] bg-[#FF3F91] px-2.5 py-0.5 font-mono-label text-[11px] font-bold uppercase text-[#0A080D]">
-                  <Tag className="w-3 h-3" />
-                  <span>{createdLobby.roomTag}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={onLeaveOnlineLobby}
-                  className="font-mono-label text-[11px] font-bold uppercase text-[#B61D2E] underline hover:opacity-80 cursor-pointer"
+          ) : (
+            <>
+              <div className="space-y-2">
+                <label
+                  htmlFor="join-code"
+                  className="flex items-center gap-1.5 font-mono-label text-xs font-bold uppercase tracking-wider text-[#E8B84B]"
                 >
-                  {copy.setup.changeRoom}
-                </button>
-              </div>
+                  <KeyRound className="w-4 h-4" />
+                  <span>Enter Room Code</span>
+                </label>
 
-              <div className="text-center space-y-1.5">
-                <p className="font-mono-label text-[11px] font-bold uppercase tracking-wider text-[#5A4E63]">
-                  {copy.setup.roomReadyTitle}
+                <input
+                  id="join-code"
+                  type="text"
+                  inputMode="text"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  maxLength={4}
+                  value={joinCodeInput}
+                  onChange={(e) => {
+                    setJoinCodeInput(normalizeJoinCode(e.target.value));
+                    if (error) setError(null);
+                  }}
+                  placeholder="e.g. 4829"
+                  className="w-full min-h-[58px] rounded-xl border-2 border-[#0A080D] bg-[#FAF4E8] px-4 py-2 text-center font-mono-label text-3xl font-extrabold tracking-[0.3em] text-[#1B1210] placeholder:text-[#8E7F74] placeholder:tracking-normal placeholder:text-base focus:outline-none focus:ring-2 focus:ring-[#E8B84B]"
+                />
+                <p className="text-xs text-[#BFB0A6]">
+                  Ask your friend to select &ldquo;Create Online Room&rdquo; and share their 4-digit
+                  code or invite link.
                 </p>
-                <div className="inline-block rounded-md border-[3px] border-[#0A080D] bg-[#FAF4E8] px-6 py-2 font-mono-label text-4xl font-extrabold tracking-[0.3em] text-[#16111C] shadow-[3px_3px_0_#0A080D]">
-                  {createdLobby.joinCode}
-                </div>
-                <p className="text-xs font-medium text-[#362E3E]">{copy.setup.roomCodeHint}</p>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => void handleCopyCode(createdLobby.joinCode)}
-                  className="min-h-[38px] rounded-md border-2 border-[#0A080D] bg-[#FFD84D] px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-[#0A080D] flex items-center justify-center gap-1.5 cursor-pointer shadow-[2px_2px_0_#0A080D] hover:-translate-y-0.5 transition"
-                >
-                  {copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedCode ? copy.setup.copiedCode : copy.setup.copyCode}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleCopyLink(createdLobby.joinCode)}
-                  className="min-h-[38px] rounded-md border-2 border-[#0A080D] bg-[#22E6FF] px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-[#0A080D] flex items-center justify-center gap-1.5 cursor-pointer shadow-[2px_2px_0_#0A080D] hover:-translate-y-0.5 transition"
-                >
-                  {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
-                  <span>{copiedLink ? copy.setup.copiedInvite : copy.setup.copyInvite}</span>
-                </button>
-              </div>
-
-              {realtimeStatus === 'error' ? (
-                <div className="rounded border-2 border-[#C82333] bg-[#C82333]/10 px-3 py-2 text-xs font-bold text-[#B61D2E]">
-                  {copy.setup.realtimeErrorDesc}
-                  {realtimeError ? ` (${realtimeError})` : ''}
-                </div>
-              ) : (
-                <div
-                  className={`rounded border-2 px-3 py-2 text-xs font-bold flex items-center gap-2 ${
-                    partnerConnected || hasConnectedInLobby
-                      ? 'border-[#1B7F4B] bg-[#1B7F4B]/15 text-[#115732]'
-                      : 'border-[#0A080D]/30 bg-[#FAF4E8] text-[#362E3E]'
-                  }`}
-                >
-                  <Radio
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      partnerConnected || hasConnectedInLobby
-                        ? 'text-[#1B7F4B]'
-                        : 'text-[#B61D2E] animate-pulse'
-                    }`}
-                  />
-                  <span>
-                    {partnerConnected || hasConnectedInLobby
-                      ? copy.setup.connectedTeammateReady(partnerName)
-                      : copy.setup.partnerWaitingLobby(createdLobby.joinCode)}
-                  </span>
-                </div>
-              )}
-
-              {isWaitingForPartnerAfterCode && (
-                <div className="rounded border border-dashed border-[#0A080D]/35 bg-[#FAF4E8]/80 px-3 py-2.5 text-center space-y-0.5">
-                  <p className="font-mono-label text-[11px] font-extrabold uppercase text-[#16111C]">
-                    {copy.setup.waitingPartnerBannerTitle}
-                  </p>
-                  <p className="text-xs font-medium text-[#5A4E63]">
-                    {copy.setup.waitingPartnerBannerDesc(createdLobby.joinCode)}
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Join Room (Guest): Explain room code + clearly labelled input + validation */}
-          {isJoiningOnline && (
-            <div className="rounded-lg border-2 border-[#22E6FF]/70 bg-[#1C1721] p-4 space-y-3">
-              {!realtimeAvailable ? (
-                <div className="space-y-3">
-                  <div className="flex items-start gap-2 text-xs sm:text-sm font-semibold text-[#FFD84D]">
-                    <Lock className="w-4 h-4 shrink-0 mt-0.5" />
-                    <p>{copy.setup.onlineUnavailableDesc}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPlayMode('local');
-                      setOnlineAction('create');
-                      setError(null);
-                    }}
-                    className="w-full min-h-[44px] rounded-md border-2 border-[#0A080D] bg-[#FFD84D] px-4 py-2 text-sm font-bold uppercase tracking-wide text-[#0A080D] shadow-[3px_3px_0_#FF3F91] cursor-pointer"
-                  >
-                    {scriptMode === 'devanagari'
-                      ? 'एक फ़ोन (Pass & Play) से खेलें'
-                      : 'Play Pass & Play (1 Phone) Instead'}
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <div>
-                    <label
-                      htmlFor="join-code"
-                      className="flex items-center gap-1.5 font-mono-label text-xs font-bold uppercase tracking-wider text-[#22E6FF] mb-1.5"
-                    >
-                      <KeyRound className="w-4 h-4" />
-                      <span>{copy.setup.joinCodeLabel}</span>
-                    </label>
-                    <p className="text-xs text-[#AAA2B0] mb-2.5">
-                      {scriptMode === 'devanagari'
-                        ? 'आपके दोस्त ने जो 4-अंक का रूम कोड या इनवाइट लिंक शेयर किया है, वह यहाँ डालें।'
-                        : 'Ask your friend (Host) to choose Online Room -> Start New Room and share their 4-character Room Code or invite link.'}
-                    </p>
-                    <input
-                      id="join-code"
-                      type="text"
-                      inputMode="text"
-                      autoCapitalize="characters"
-                      autoComplete="off"
-                      maxLength={4}
-                      value={joinCodeInput}
-                      onChange={(e) => {
-                        setJoinCodeInput(normalizeJoinCode(e.target.value));
-                        if (error) setError(null);
-                      }}
-                      placeholder={copy.setup.joinCodePlaceholder}
-                      className="w-full min-h-[54px] rounded-md border-2 border-[#0A080D] bg-[#0A080D] px-4 py-2 text-center font-mono-label text-3xl font-extrabold tracking-[0.35em] text-[#FFD84D] placeholder:text-[#5b5363] placeholder:tracking-normal placeholder:text-base focus:outline-none focus:border-[#22E6FF]"
-                    />
-                  </div>
-                  <p className="text-xs font-medium text-[#AAA2B0]">
-                    {scriptMode === 'devanagari'
-                      ? 'रूम से जुड़ने के बाद आप अपना नाम और अवतार चुन सकेंगे।'
-                      : 'Once connected, you will pick your player name and character avatar while waiting for the Host.'}
-                  </p>
-                </>
-              )}
-            </div>
-          )}
-
-          {/* Fighter Select: Both Player Names + Court Kalesh Theme Avatars */}
-          {showCaseAndPlayers && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-mono-label text-[11px] font-bold uppercase tracking-widest text-[#FF3F91]">
-                  02 // {scriptMode === 'devanagari' ? 'नाम और अवतार चुनें' : 'NAMES & AVATARS'}
-                </p>
-                <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#AAA2B0]">
-                  2 PLAYERS
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Player 1 Card */}
-                <div className="rounded-lg border-2 border-[#FF3F91]/80 bg-[#1C1721] p-2.5 sm:p-3 shadow-[3px_3px_0_#0A080D] space-y-2.5">
-                  <div className="flex items-center gap-3">
-                    <PlayerAvatarArt avatarId={player1Avatar} className="w-24 h-[68px] xl:w-28 xl:h-20" />
-                    <div className="flex-1 min-w-0">
-                      <label
-                        htmlFor="p1-name"
-                        className="flex items-center justify-between gap-1 font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#FF3F91] mb-1"
-                      >
-                        <span className="truncate">{copy.setup.player1Label}</span>
-                        <span className="text-[#AAA2B0] shrink-0">P1</span>
-                      </label>
-                      <input
-                        id="p1-name"
-                        type="text"
-                        maxLength={24}
-                        value={player1Name}
-                        onChange={(e) => setPlayer1Name(e.target.value)}
-                        placeholder={copy.setup.player1Placeholder}
-                        className="w-full min-h-[40px] rounded-md border border-white/15 bg-[#0A080D] px-2.5 py-1.5 text-sm font-bold text-[#F8F5F0] placeholder:text-[#6e6675] focus:outline-none focus:border-[#FF3F91]"
-                      />
-                    </div>
-                  </div>
-
-                  <p className="text-[11px] font-semibold text-[#FFD84D] leading-snug">
-                    <span className="font-bold">
-                      {scriptMode === 'devanagari'
-                        ? getPlayerAvatar(player1Avatar, DEFAULT_P1_AVATAR).labelHi
-                        : getPlayerAvatar(player1Avatar, DEFAULT_P1_AVATAR).labelRoman}
-                      :
-                    </span>{' '}
-                    <span className="text-[#AAA2B0]">
-                      {scriptMode === 'devanagari'
-                        ? getPlayerAvatar(player1Avatar, DEFAULT_P1_AVATAR).taglineHi
-                        : getPlayerAvatar(player1Avatar, DEFAULT_P1_AVATAR).taglineRoman}
-                    </span>
-                  </p>
-
-                  <div>
-                    <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#AAA2B0] mb-1.5">
-                      {copy.setup.avatarLabel} ({PLAYER_AVATARS.length})
-                    </p>
-                    <PlayerAvatarPickerGrid
-                      selectedAvatar={player1Avatar}
-                      accent="pink"
-                      scriptMode={scriptMode}
-                      onSelect={setPlayer1Avatar}
-                    />
-                  </div>
-                </div>
-
-                {/* Player 2 Card */}
-                <div className="rounded-lg border-2 border-[#22E6FF]/80 bg-[#1C1721] p-2.5 sm:p-3 shadow-[3px_3px_0_#0A080D] space-y-2.5">
-                  <div className="flex items-center gap-3">
-                    <PlayerAvatarArt avatarId={player2Avatar} className="w-24 h-[68px] xl:w-28 xl:h-20" />
-                    <div className="flex-1 min-w-0">
-                      <label
-                        htmlFor="p2-name"
-                        className="flex items-center justify-between gap-1 font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#22E6FF] mb-1"
-                      >
-                        <span className="truncate">{copy.setup.player2Label}</span>
-                        <span className="text-[#AAA2B0] shrink-0">P2</span>
-                      </label>
-                      <input
-                        id="p2-name"
-                        type="text"
-                        maxLength={24}
-                        value={player2Name}
-                        onChange={(e) => {
-                          hostOverrodeP2NameRef.current = true;
-                          setPlayer2Name(e.target.value);
-                        }}
-                        placeholder={copy.setup.player2Placeholder}
-                        className="w-full min-h-[40px] rounded-md border border-white/15 bg-[#0A080D] px-2.5 py-1.5 text-sm font-bold text-[#F8F5F0] placeholder:text-[#6e6675] focus:outline-none focus:border-[#22E6FF]"
-                      />
-                    </div>
-                  </div>
-
-                  <p className="text-[11px] font-semibold text-[#22E6FF] leading-snug">
-                    <span className="font-bold">
-                      {scriptMode === 'devanagari'
-                        ? getPlayerAvatar(player2Avatar, DEFAULT_P2_AVATAR).labelHi
-                        : getPlayerAvatar(player2Avatar, DEFAULT_P2_AVATAR).labelRoman}
-                      :
-                    </span>{' '}
-                    <span className="text-[#AAA2B0]">
-                      {scriptMode === 'devanagari'
-                        ? getPlayerAvatar(player2Avatar, DEFAULT_P2_AVATAR).taglineHi
-                        : getPlayerAvatar(player2Avatar, DEFAULT_P2_AVATAR).taglineRoman}
-                    </span>
-                  </p>
-
-                  <div>
-                    <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#AAA2B0] mb-1.5">
-                      {copy.setup.avatarLabel} ({PLAYER_AVATARS.length})
-                    </p>
-                    <PlayerAvatarPickerGrid
-                      selectedAvatar={player2Avatar}
-                      accent="cyan"
-                      scriptMode={scriptMode}
-                      onSelect={(id) => {
-                        hostOverrodeP2AvatarRef.current = true;
-                        setPlayer2Avatar(id);
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Judge Persona Selector + Name-Matched Judge Avatars + Voice Preview */}
-          {showCaseAndPlayers && (
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-mono-label text-[11px] font-bold uppercase tracking-widest text-[#FFD84D]">
-                  03 // {copy.setup.judgeSelectorLabel}
-                </p>
-                <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#AAA2B0]">
-                  {JUDGE_PERSONAS.length} JUDGES & AVATARS
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                {JUDGE_PERSONAS.map((persona) => {
-                  const isSelected = persona.id === selectedJudgeId;
-                  const label = scriptMode === 'devanagari' ? persona.nameHi : persona.nameRoman;
-                  return (
-                    <button
-                      key={persona.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedJudgeId(persona.id);
-                        if (previewingJudgeId && previewingJudgeId !== persona.id) {
-                          previewSeqRef.current += 1;
-                          previewActiveRef.current = false;
-                          stopMemeAudio();
-                          stopJudgeVoice();
-                          setPreviewingJudgeId(null);
-                        }
-                      }}
-                      className={`rounded-lg border-2 p-2 flex flex-col items-center gap-1.5 text-center transition cursor-pointer ${
-                        isSelected
-                          ? 'border-[#FFD84D] bg-[#FFD84D] text-[#0A080D] shadow-[3px_3px_0_#FF3F91] -translate-y-0.5'
-                          : 'border-white/15 bg-[#0A080D] text-[#F8F5F0] hover:border-white/35'
-                      }`}
-                    >
-                      <JudgeAvatarArt judgeId={persona.id} className="w-12 h-12" />
-                      <span className="text-[11px] font-extrabold leading-tight line-clamp-2">
-                        {label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="rounded-lg border border-[#FFD84D]/50 bg-[#1C1721] p-3 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <JudgeAvatarArt judgeId={selectedJudgeId} className="w-11 h-11" />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-editorial text-sm font-bold text-[#F8F5F0] truncate">
-                        {activeJudgeName}
-                      </span>
-                      <span className="rounded bg-[#0A080D] border border-white/15 px-1.5 py-0.5 font-mono-label text-[9px] font-bold uppercase text-[#FFD84D]">
-                        {activeJudgeBadge}
-                      </span>
-                    </div>
-                    <p className="text-xs text-[#AAA2B0] mt-0.5 leading-snug">
-                      {activeJudgeTagline}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => handlePreviewJudgeVoice(selectedJudgeId)}
-                  className={`shrink-0 min-h-[36px] rounded-md border-2 border-[#0A080D] px-3 py-1.5 font-mono-label text-[11px] font-bold uppercase tracking-wide flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0_#0A080D] transition ${
-                    previewingJudgeId === selectedJudgeId
-                      ? 'bg-[#FF3F91] text-[#0A080D]'
-                      : 'bg-[#22E6FF] text-[#0A080D] hover:-translate-y-0.5'
-                  }`}
-                >
-                  {previewingJudgeId === selectedJudgeId ? (
-                    <>
-                      <Square className="w-3 h-3 fill-current" />
-                      <span>{copy.setup.stopVoiceButton}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Volume2 className="w-3.5 h-3.5" />
-                      <span>{copy.setup.testVoiceButton}</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Error + CTA when NOT showing the right-hand paper column (Online Create Step 1 / Join) */}
-          {!showCaseAndPlayers && !isWaitingForPartnerAfterCode && (!isJoiningOnline || realtimeAvailable) && (
-            <div className="space-y-3 pt-1">
               {error && (
-                <div className="flex items-center gap-2 rounded-md border-2 border-[#FF3F91] bg-[#FF3F91]/15 px-3 py-2 text-xs sm:text-sm font-bold text-[#ffb0d0]">
+                <div
+                  role="alert"
+                  className="flex items-center gap-2 rounded-lg border border-[#FF3F91]/60 bg-[#FF3F91]/15 px-3 py-2 text-xs sm:text-sm font-semibold text-[#ffb0d0]"
+                >
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{error}</span>
                 </div>
@@ -1212,224 +749,756 @@ export function SetupScreen({
 
               <button
                 type="submit"
-                disabled={!realtimeAvailable}
-                className="group w-full min-h-[54px] rounded-md bg-[#FFD84D] px-6 py-3.5 text-base sm:text-lg font-editorial font-extrabold uppercase tracking-wide text-[#0A080D] border-2 border-[#0A080D] shadow-[4px_4px_0_#FF3F91] hover:-translate-y-0.5 hover:bg-[#ffe170] hover:shadow-[6px_6px_0_#FF3F91] active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full min-h-[52px] rounded-lg bg-[#E8B84B] hover:bg-[#FFD84D] px-6 py-3 text-base font-editorial font-extrabold text-[#140B09] border border-[#0A080D] shadow-[0_4px_0_#0A080D] transition flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
               >
-                <Gavel className="w-5 h-5" />
-                <span>
-                  {isJoiningOnline ? copy.setup.joinRoomButton : copy.setup.createRoomButton}
-                </span>
-                <span className="transition-transform duration-200 group-hover:translate-x-1">→</span>
+                <span>Join Case</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </>
+          )}
+        </form>
+      </section>
+    );
+  }
+
+  // ============================================================================
+  // SCREEN FIVE (GUEST) — MULTIPLAYER PRE-GAME LOBBY AFTER JOINING CODE
+  // ============================================================================
+  if (viewMode === 'guest_lobby' && waitingForCode) {
+    const isConnecting = realtimeStatus === 'connecting';
+    const isConnected = realtimeStatus === 'subscribed';
+    const isFailed = realtimeStatus === 'error' || realtimeStatus === 'closed';
+    const cleanHostName = partnerName?.trim();
+
+    return (
+      <section className="w-full max-w-5xl mx-auto py-3 space-y-5">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <button
+            type="button"
+            onClick={onCancelJoin}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#1B110F] px-3 py-1.5 text-xs sm:text-sm font-semibold text-[#FAF4E8] hover:border-[#E8B84B] hover:text-[#FFD84D] transition cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>{copy.setup.cancelJoin}</span>
+          </button>
+
+          <div className="flex items-center gap-2">
+            {waitingLobbyInfo?.roomTag && (
+              <span className="inline-flex items-center gap-1 rounded border border-[#E8B84B]/35 bg-[#1B110F] px-2.5 py-1 font-mono-label text-xs text-[#E8B84B]">
+                <Tag className="w-3.5 h-3.5" />
+                <span>{waitingLobbyInfo.roomTag}</span>
+              </span>
+            )}
+            <span className="rounded border border-[#E8B84B]/50 bg-[#231713] px-3 py-1 font-mono-label text-xs font-bold text-[#FFD84D]">
+              ROOM: {waitingForCode}
+            </span>
+          </div>
+        </div>
+
+        <div className="text-center space-y-1.5">
+          <h1 className="font-editorial font-extrabold uppercase tracking-tight text-2xl sm:text-3xl text-[#FAF4E8]">
+            {isConnecting
+              ? `JOINING ROOM ${waitingForCode}...`
+              : isFailed
+                ? `CONNECTION ISSUE IN ROOM ${waitingForCode}`
+                : 'YOUR COURTROOM IS GETTING READY'}
+          </h1>
+          <p className="text-sm text-[#BFB0A6]">
+            {isConnecting
+              ? 'Connecting to live courtroom channel...'
+              : isFailed
+                ? copy.setup.realtimeErrorDesc
+                : 'Customize your name and avatar while the Host prepares the case.'}
+          </p>
+        </div>
+
+        {isFailed ? (
+          <div className="max-w-lg mx-auto rounded-2xl border border-[#FF3F91]/55 bg-[#1B120F] p-5 space-y-3 text-center">
+            <AlertCircle className="w-8 h-8 text-[#FF3F91] mx-auto" />
+            <p className="text-sm font-semibold text-[#ffb0d0]">
+              {copy.setup.realtimeErrorDesc}
+              {realtimeError ? ` (${realtimeError})` : ''}
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2.5 justify-center">
+              <button
+                type="button"
+                onClick={() => onJoinOnlineRoom(waitingForCode, guestNameInput)}
+                className="rounded-lg bg-[#E8B84B] hover:bg-[#FFD84D] px-4 py-2 text-sm font-bold text-[#140B09] cursor-pointer"
+              >
+                Retry Connection
+              </button>
+              <button
+                type="button"
+                onClick={onCancelJoin}
+                className="rounded-lg border border-white/20 bg-[#120B0A] px-4 py-2 text-sm font-semibold text-[#FAF4E8] cursor-pointer"
+              >
+                Enter Different Code
               </button>
             </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+            {/* YOUR PLAYER PANEL (GUEST) */}
+            <div className="rounded-2xl border-2 border-[#22E6FF]/55 bg-[#1B120F] p-4 sm:p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="font-mono-label text-xs font-bold uppercase tracking-wider text-[#22E6FF]">
+                  YOUR PLAYER (DEFENDANT · P2)
+                </span>
+                {guestSynced && isConnected && (
+                  <span className="inline-flex items-center gap-1 rounded border border-[#6FFFB0]/45 bg-[#6FFFB0]/10 px-2 py-0.5 font-mono-label text-[10px] font-bold text-[#8affc1]">
+                    <Check className="w-3 h-3" />
+                    <span>Synced live</span>
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-3.5">
+                <PlayerAvatarArt avatarId={guestAvatarInput} className="w-24 h-[68px]" />
+                <div className="flex-1 min-w-0">
+                  <label
+                    htmlFor="connected-guest-name"
+                    className="block font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#BFB0A6] mb-1"
+                  >
+                    Your Name
+                  </label>
+                  <input
+                    id="connected-guest-name"
+                    type="text"
+                    maxLength={24}
+                    value={guestNameInput}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setGuestNameInput(next);
+                      syncGuestNow(next, guestAvatarInput);
+                    }}
+                    placeholder={copy.setup.guestNamePlaceholder}
+                    className="w-full min-h-[42px] rounded-lg border border-white/20 bg-[#120B0A] px-3 py-2 text-sm font-bold text-[#FAF4E8] placeholder:text-[#7C6D63] focus:outline-none focus:border-[#22E6FF]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#E8B84B] mb-2">
+                  Choose Your Avatar
+                </p>
+                <PlayerAvatarPickerGrid
+                  selectedAvatar={guestAvatarInput}
+                  accent="cyan"
+                  scriptMode={scriptMode}
+                  onSelect={(id) => {
+                    setGuestAvatarInput(id);
+                    syncGuestNow(guestNameInput, id);
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* OPPONENT PANEL (HOST — REAL PRESENCE DATA ONLY) */}
+            <div className="rounded-2xl border border-white/15 bg-[#1B120F] p-4 sm:p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono-label text-xs font-bold uppercase tracking-wider text-[#E8B84B]">
+                  OPPONENT (HOST · P1)
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase ${
+                    partnerConnected
+                      ? 'bg-[#6FFFB0]/15 text-[#8affc1]'
+                      : 'bg-[#E8B84B]/15 text-[#FFD84D]'
+                  }`}
+                >
+                  <Radio className="w-3 h-3" />
+                  <span>{partnerConnected ? 'Connected' : 'Waiting'}</span>
+                </span>
+              </div>
+
+              {!partnerConnected ? (
+                <div className="rounded-xl border border-dashed border-white/20 bg-[#120B0A] p-6 text-center space-y-2">
+                  <Loader2 className="w-6 h-6 text-[#E8B84B] animate-spin mx-auto" />
+                  <p className="text-sm font-bold text-[#FAF4E8]">Waiting for your opponent...</p>
+                  <p className="text-xs text-[#BFB0A6]">
+                    Waiting for the Host to connect on Room {waitingForCode}.
+                  </p>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-white/10 bg-[#120B0A] p-4 flex items-center gap-3.5">
+                  {partnerAvatar ? (
+                    <PlayerAvatarArt avatarId={partnerAvatar} className="w-24 h-[68px]" />
+                  ) : (
+                    <div className="w-24 h-[68px] rounded-lg border border-white/15 bg-[#1F1412] flex items-center justify-center text-xs font-mono-label text-[#BFB0A6]">
+                      Ready
+                    </div>
+                  )}
+                  <div className="min-w-0 space-y-1">
+                    <p className="font-editorial text-lg font-bold text-[#FAF4E8] truncate">
+                      {cleanHostName || 'Host connected'}
+                    </p>
+                    <p className="text-xs text-[#BFB0A6]">
+                      {partnerAvatar
+                        ? `${getPlayerAvatar(partnerAvatar, DEFAULT_P1_AVATAR).labelRoman} avatar`
+                        : 'Choosing avatar...'}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Accurate shared-judge status */}
+              <div className="rounded-xl border border-white/10 bg-[#120B0A] p-4 space-y-1.5">
+                <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#E8B84B]">
+                  MATCH JUDGE &amp; CASE START
+                </p>
+                <p className="text-xs sm:text-sm text-[#DDD0C8] leading-relaxed">
+                  {isConnecting
+                    ? 'Connecting to room channel...'
+                    : 'Shared Judge: Choosing judge... The Host selects the shared Judge, sets the dispute, and starts the courtroom.'}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  // ============================================================================
+  // SCREEN FIVE (HOST) — HOST CREATE ROOM & MULTIPLAYER PRE-GAME LOBBY
+  // ============================================================================
+  if (viewMode === 'host_lobby') {
+    const canHostStart = Boolean(createdLobby) && (partnerConnected || hasConnectedInLobby);
+
+    const handleHostSubmit = (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!createdLobby) {
+        if (!realtimeAvailable) {
+          setError(copy.setup.onlineUnavailableDesc);
+          return;
+        }
+        const tag = roomTagInput.trim() || 'Court Kalesh';
+        setError(null);
+        onCreateOnlineRoom(tag.slice(0, 30), player1Name.trim() || defaults.player1, player1Avatar);
+        return;
+      }
+      voiceCase.cancelAutoSubmit();
+      voiceCase.stopMic();
+      launchCourt('online');
+    };
+
+    return (
+      <section className="w-full max-w-6xl mx-auto py-3 space-y-5">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <button
+            type="button"
+            onClick={() => {
+              if (createdLobby) onLeaveOnlineLobby();
+              onBackToModes();
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#1B110F] px-3 py-1.5 text-xs sm:text-sm font-semibold text-[#FAF4E8] hover:border-[#E8B84B] hover:text-[#FFD84D] transition cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back</span>
+          </button>
+
+          {createdLobby && (
+            <button
+              type="button"
+              onClick={onLeaveOnlineLobby}
+              className="text-xs font-semibold text-[#BFB0A6] hover:text-[#FFD84D] underline cursor-pointer"
+            >
+              Reset Room Code
+            </button>
           )}
         </div>
 
-        {/* RIGHT PANEL — Exhibit A: Kalesh Ka Point (Voice Auto-Write + Auto-Correct + 12s Auto-Submit) */}
-        {showCaseAndPlayers && (
-          <div className="space-y-4">
-            <div className="relative paper-card border-[3px] border-[#0A080D] p-4 sm:p-5 shadow-[8px_8px_0_#FF3F91]">
-              {/* Masking tape strip */}
-              <span
-                aria-hidden="true"
-                className="block w-16 h-4 bg-[#E3D1AE] border border-[#0A080D]/25 mx-auto -mt-6 mb-2 -rotate-1"
-              />
-
-              {/* Header + Red Evidence Stamp */}
-              <div className="flex items-start justify-between gap-2 mb-3">
-                <div>
-                  <p className="font-mono-label text-[10px] font-bold uppercase tracking-widest text-[#5A4E63]">
-                    04 // {scriptMode === 'devanagari' ? 'कलेश का पॉइंट' : "TODAY'S DISPUTE"}
-                  </p>
-                  <label
-                    htmlFor="case-text"
-                    className="flex items-center gap-1.5 font-editorial text-lg sm:text-xl font-extrabold uppercase tracking-tight text-[#16111C] mt-0.5"
-                  >
-                    <Flame className="w-4 h-4 text-[#B61D2E]" />
-                    <span>{copy.setup.caseLabel}</span>
-                  </label>
-                </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {voiceCase.autoCorrected && (
-                    <span className="inline-flex items-center gap-1 border border-[#1B7F4B] bg-[#1B7F4B]/15 px-2 py-0.5 font-mono-label text-[9px] font-extrabold uppercase text-[#115732]">
-                      <Sparkles className="w-3 h-3" />
-                      <span>{copy.setup.voiceAutoCorrectedBadge}</span>
-                    </span>
-                  )}
-                  <span className="border-2 border-[#C82333] bg-[#C82333]/10 px-2 py-0.5 font-mono-label text-[10px] font-black uppercase tracking-wider text-[#B61D2E] -rotate-3">
-                    EXHIBIT A
-                  </span>
-                </div>
+        <form onSubmit={handleHostSubmit} className="space-y-5">
+          {!createdLobby ? (
+            <div className="max-w-xl mx-auto rounded-2xl border border-[#E8B84B]/35 bg-[#1B120F] p-6 sm:p-8 shadow-[0_20px_50px_rgba(0,0,0,0.45)] space-y-4">
+              <div className="text-center space-y-1.5">
+                <h1 className="font-editorial font-extrabold uppercase tracking-tight text-2xl sm:text-3xl text-[#FAF4E8]">
+                  CREATE ONLINE COURTROOM
+                </h1>
+                <p className="text-sm text-[#BFB0A6]">
+                  Generate a 4-digit room code so your friend can join from another phone.
+                </p>
               </div>
 
-              <textarea
-                id="case-text"
-                rows={3}
-                maxLength={MAX_CASE_CHARS}
-                value={caseText}
-                onChange={(e) => {
-                  voiceCase.notifyManualEdit();
-                  setCaseText(e.target.value.slice(0, MAX_CASE_CHARS));
-                  if (error) setError(null);
-                }}
-                placeholder={copy.setup.casePlaceholder}
-                className="w-full rounded-md border-2 border-[#0A080D] bg-[#FAF4E8] px-3.5 py-2.5 text-sm sm:text-base font-bold text-[#16111C] placeholder:text-[#7a6f82] focus:outline-none focus:ring-2 focus:ring-[#FF3F91] resize-none shadow-[2px_2px_0_rgba(10,8,13,0.15)]"
-              />
-
-              {/* Voice Auto-Write Controls */}
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                <button
-                  type="button"
-                  disabled={!voiceCase.speechSupported}
-                  onClick={() => {
-                    setMicMessage(null);
-                    setError(null);
-                    voiceCase.toggleMic();
-                  }}
-                  className={`min-h-[38px] rounded-md border-2 border-[#0A080D] px-3 py-1.5 font-mono-label text-[11px] font-extrabold uppercase tracking-wide flex items-center gap-1.5 shadow-[2px_2px_0_#0A080D] cursor-pointer transition disabled:opacity-45 disabled:cursor-not-allowed ${
-                    voiceCase.listening
-                      ? 'bg-[#FF3F91] text-[#0A080D] animate-pulse'
-                      : 'bg-[#22E6FF] text-[#0A080D] hover:-translate-y-0.5'
-                  }`}
+              <div className="space-y-2">
+                <label
+                  htmlFor="room-tag"
+                  className="flex items-center gap-1.5 font-mono-label text-xs font-bold uppercase tracking-wider text-[#E8B84B]"
                 >
-                  {voiceCase.listening ? (
-                    <>
-                      <MicOff className="w-3.5 h-3.5" />
-                      <span>{copy.court.micStop}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Mic className="w-3.5 h-3.5" />
-                      <span>{copy.setup.voiceAutoWriteButton}</span>
-                    </>
-                  )}
-                </button>
-
-                <span className="font-mono-label text-[11px] font-bold text-[#5A4E63] tabular-nums">
-                  {caseText.length}/{MAX_CASE_CHARS}
-                </span>
+                  <Tag className="w-3.5 h-3.5" />
+                  <span>{copy.setup.roomTagLabel}</span>
+                </label>
+                <input
+                  id="room-tag"
+                  type="text"
+                  maxLength={30}
+                  value={roomTagInput}
+                  onChange={(e) => {
+                    setRoomTagInput(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  placeholder={copy.setup.roomTagPlaceholder}
+                  className="w-full min-h-[46px] rounded-lg border border-white/20 bg-[#120B0A] px-3.5 py-2.5 text-sm font-bold text-[#FAF4E8] placeholder:text-[#7C6D63] focus:outline-none focus:border-[#E8B84B]"
+                />
               </div>
 
-              {voiceCase.isPolishing && (
-                <div className="mt-2 flex items-center gap-2 rounded border-2 border-[#0A080D] bg-[#FFD84D]/35 px-3 py-1.5 text-xs font-bold text-[#16111C]">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                  <span>{copy.setup.voicePolishingLabel}</span>
-                </div>
-              )}
-
-              {voiceCase.secondsToAutoSubmit !== null && !voiceCase.isPolishing && (
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border-2 border-[#0A080D] bg-[#22E6FF]/35 px-3 py-2 text-xs font-bold text-[#16111C] shadow-[2px_2px_0_#0A080D]">
-                  <div className="flex items-center gap-1.5">
-                    <Clock className="w-4 h-4 animate-pulse shrink-0" />
-                    <span>{copy.setup.autoSubmitCountdown(voiceCase.secondsToAutoSubmit)}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={voiceCase.cancelAutoSubmit}
-                      className="rounded border border-[#0A080D] bg-[#FAF4E8] px-2 py-0.5 font-mono-label text-[10px] font-extrabold uppercase text-[#16111C] cursor-pointer flex items-center gap-1"
-                    >
-                      <X className="w-3 h-3" />
-                      <span>{copy.setup.autoSubmitCancel}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        voiceCase.cancelAutoSubmit();
-                        launchCourt();
-                      }}
-                      className="rounded border border-[#0A080D] bg-[#FFD84D] px-2 py-0.5 font-mono-label text-[10px] font-extrabold uppercase text-[#0A080D] cursor-pointer"
-                    >
-                      {copy.setup.autoSubmitSendNow}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {voiceCase.autoPausedByEdit && (
-                <p className="mt-1.5 text-[11px] font-bold text-[#5A4E63]">
-                  {copy.setup.autoSubmitPausedByEdit}
+              {error && (
+                <p className="text-xs font-semibold text-[#ffb0d0] flex items-center gap-1.5">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{error}</span>
                 </p>
               )}
 
-              {scriptMode === 'roman' && hasDevanagari(caseText) && (
-                <div className="mt-2 flex items-center justify-between gap-2 rounded border border-[#0A080D]/40 bg-[#FAF4E8] px-2.5 py-1.5 text-[11px] font-bold text-[#16111C]">
-                  <span>Hindi script detected — keep editing or convert to Roman Hinglish.</span>
+              <button
+                type="submit"
+                className="w-full min-h-[50px] rounded-lg bg-[#E8B84B] hover:bg-[#FFD84D] px-5 py-3 text-sm sm:text-base font-editorial font-extrabold text-[#140B09] border border-[#0A080D] shadow-[0_4px_0_#0A080D] flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Gavel className="w-4 h-4" />
+                <span>{copy.setup.createRoomButton}</span>
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="text-center space-y-1.5">
+                <h1 className="font-editorial font-extrabold uppercase tracking-tight text-2xl sm:text-3xl text-[#FAF4E8]">
+                  YOUR COURTROOM IS GETTING READY
+                </h1>
+                <p className="text-sm text-[#BFB0A6]">
+                  Share room code <strong className="text-[#FFD84D]">{createdLobby.joinCode}</strong>{' '}
+                  with your friend, choose the Judge, and enter the courtroom.
+                </p>
+              </div>
+
+              {/* Room Code Share Card */}
+              <div className="paper-card rounded-2xl border-2 border-[#0A080D] p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-[0_10px_24px_rgba(0,0,0,0.4)]">
+                <div className="flex items-center gap-4">
+                  <div className="rounded-lg border-2 border-[#0A080D] bg-[#FAF4E8] px-5 py-2 text-center">
+                    <span className="block font-mono-label text-[9px] font-bold uppercase text-[#6A5A4F]">
+                      ROOM CODE
+                    </span>
+                    <span className="font-mono-label text-3xl font-extrabold tracking-[0.25em] text-[#1B1210]">
+                      {createdLobby.joinCode}
+                    </span>
+                  </div>
+                  <div>
+                    <p className="font-editorial text-sm sm:text-base font-extrabold text-[#1B1210]">
+                      {createdLobby.roomTag}
+                    </p>
+                    <p className="text-xs text-[#43352E]">
+                      Friend selects &ldquo;Enter Code&rdquo; and types {createdLobby.joinCode}.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 w-full sm:w-auto">
                   <button
                     type="button"
-                    onClick={() =>
-                      setCaseText((prev) =>
-                        transliterateDevanagariToRoman(prev).slice(0, MAX_CASE_CHARS),
-                      )
-                    }
-                    className="shrink-0 rounded border border-[#0A080D] bg-[#22E6FF] px-2 py-0.5 font-mono-label text-[10px] font-extrabold uppercase text-[#0A080D] cursor-pointer"
+                    onClick={() => void handleCopyCode(createdLobby.joinCode)}
+                    className="flex-1 sm:flex-initial min-h-[38px] rounded-lg border border-[#0A080D] bg-[#E8B84B] px-3.5 py-1.5 text-xs font-bold text-[#140B09] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    Convert to Roman
+                    {copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedCode ? copy.setup.copiedCode : copy.setup.copyCode}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyLink(createdLobby.joinCode)}
+                    className="flex-1 sm:flex-initial min-h-[38px] rounded-lg border border-[#0A080D] bg-[#FAF4E8] px-3.5 py-1.5 text-xs font-bold text-[#1B1210] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                    <span>{copiedLink ? copy.setup.copiedInvite : copy.setup.copyInvite}</span>
                   </button>
                 </div>
-              )}
+              </div>
 
-              {micMessage && (
-                <p className="mt-2 text-xs font-bold text-[#B61D2E] bg-[#C82333]/10 border border-[#C82333]/40 rounded px-2.5 py-1.5 flex items-center gap-1.5">
-                  <MicOff className="w-3.5 h-3.5 shrink-0" />
-                  <span>{micMessage}</span>
-                </p>
-              )}
+              {/* Two Separated Player Panels: Your Player (Host) & Opponent (Guest) */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+                {/* YOUR PLAYER (HOST P1) */}
+                <div className="rounded-2xl border-2 border-[#E8B84B]/55 bg-[#1B120F] p-4 sm:p-5 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono-label text-xs font-bold uppercase tracking-wider text-[#E8B84B]">
+                      YOUR PLAYER (HOST · P1)
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-mono-label text-[10px] text-[#8affc1]">
+                      <UserCheck className="w-3.5 h-3.5" />
+                      <span>Ready</span>
+                    </span>
+                  </div>
 
-              {/* Sample Case Evidence Stickers */}
-              <div className="mt-3.5 pt-3 border-t-2 border-[#0A080D]/15">
-                <p className="font-mono-label text-[10px] font-bold uppercase tracking-widest text-[#5A4E63] mb-2">
-                  {copy.setup.sampleCasesLabel}
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {SAMPLE_CASES.map((item, idx) => {
-                    const targetText = scriptMode === 'roman' ? item.textRoman : item.textHi;
-                    const isSelected = caseText.trim() === targetText;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => handleSelectSample(item.id)}
-                        className={`min-h-[38px] rounded-md border-2 border-[#0A080D] px-2.5 py-1.5 text-left transition cursor-pointer flex items-center gap-2 ${
-                          isSelected
-                            ? 'bg-[#FFD84D] text-[#0A080D] shadow-[3px_3px_0_#0A080D] -translate-y-0.5'
-                            : 'bg-[#FAF4E8] text-[#16111C] hover:bg-[#fffdf8] shadow-[2px_2px_0_rgba(10,8,13,0.2)]'
-                        }`}
+                  <div className="flex items-center gap-3.5">
+                    <PlayerAvatarArt avatarId={player1Avatar} className="w-24 h-[68px]" />
+                    <div className="flex-1 min-w-0">
+                      <label
+                        htmlFor="host-p1-name"
+                        className="block font-mono-label text-[10px] font-bold uppercase text-[#BFB0A6] mb-1"
                       >
-                        <span className="rounded bg-[#0A080D] px-1.5 py-0.5 font-mono-label text-[9px] font-bold text-[#FFD84D] shrink-0">
-                          #0{idx + 1}
-                        </span>
-                        <span className="text-xs font-extrabold truncate">
-                          {scriptMode === 'roman' ? item.labelRoman : item.labelHi}
-                        </span>
-                      </button>
-                    );
-                  })}
+                        Your Name
+                      </label>
+                      <input
+                        id="host-p1-name"
+                        type="text"
+                        maxLength={24}
+                        value={player1Name}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setPlayer1Name(next);
+                          syncHostNow(next, player1Avatar);
+                        }}
+                        placeholder={copy.setup.player1Placeholder}
+                        className="w-full min-h-[40px] rounded-lg border border-white/20 bg-[#120B0A] px-3 py-1.5 text-sm font-bold text-[#FAF4E8] focus:outline-none focus:border-[#E8B84B]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#BFB0A6] mb-2">
+                      Choose Your Avatar
+                    </p>
+                    <PlayerAvatarPickerGrid
+                      selectedAvatar={player1Avatar}
+                      accent="gold"
+                      scriptMode={scriptMode}
+                      onSelect={(id) => {
+                        setPlayer1Avatar(id);
+                        syncHostNow(player1Name, id);
+                      }}
+                    />
+                  </div>
                 </div>
+
+                {/* OPPONENT PANEL (GUEST P2) */}
+                <div className="rounded-2xl border border-white/15 bg-[#1B120F] p-4 sm:p-5 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono-label text-xs font-bold uppercase tracking-wider text-[#22E6FF]">
+                      OPPONENT (GUEST · P2)
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase ${
+                        partnerConnected || hasConnectedInLobby
+                          ? 'bg-[#6FFFB0]/15 text-[#8affc1]'
+                          : 'bg-[#E8B84B]/15 text-[#FFD84D]'
+                      }`}
+                    >
+                      <Radio className="w-3 h-3" />
+                      <span>{partnerConnected || hasConnectedInLobby ? 'Connected' : 'Waiting'}</span>
+                    </span>
+                  </div>
+
+                  {!partnerConnected && !hasConnectedInLobby ? (
+                    <div className="rounded-xl border border-dashed border-white/20 bg-[#120B0A] p-6 text-center space-y-2">
+                      <Loader2 className="w-6 h-6 text-[#E8B84B] animate-spin mx-auto" />
+                      <p className="text-sm font-bold text-[#FAF4E8]">Waiting for your opponent...</p>
+                      <p className="text-xs text-[#BFB0A6]">
+                        They will appear here automatically after joining with code{' '}
+                        {createdLobby.joinCode}.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-white/10 bg-[#120B0A] p-4 flex items-center gap-3.5">
+                      <PlayerAvatarArt avatarId={player2Avatar} className="w-24 h-[68px]" />
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <label
+                          htmlFor="host-p2-name"
+                          className="block font-mono-label text-[10px] font-bold uppercase text-[#BFB0A6]"
+                        >
+                          Opponent Name (synced)
+                        </label>
+                        <input
+                          id="host-p2-name"
+                          type="text"
+                          maxLength={24}
+                          value={player2Name}
+                          onChange={(e) => {
+                            hostOverrodeP2NameRef.current = true;
+                            setPlayer2Name(e.target.value);
+                          }}
+                          className="w-full min-h-[38px] rounded-lg border border-white/15 bg-[#1B120F] px-3 py-1 text-sm font-bold text-[#FAF4E8] focus:outline-none focus:border-[#22E6FF]"
+                        />
+                        <p className="text-[11px] text-[#BFB0A6]">
+                          Avatar: {getPlayerAvatar(player2Avatar, DEFAULT_P2_AVATAR).labelRoman}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Shared Judge Selection controlled by Host */}
+                  <div className="pt-2 border-t border-white/10 space-y-2.5">
+                    <p className="font-mono-label text-[11px] font-bold uppercase tracking-wider text-[#E8B84B]">
+                      CHOOSE YOUR JUDGE (SHARED FOR THIS MATCH)
+                    </p>
+                    {renderJudgePicker()}
+                  </div>
+                </div>
+              </div>
+
+              {renderDisputeSection()}
+
+              {error && (
+                <div className="flex items-center gap-2 rounded-lg border border-[#FF3F91]/60 bg-[#FF3F91]/15 px-3 py-2 text-xs sm:text-sm font-semibold text-[#ffb0d0]">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={!canHostStart}
+                className="w-full min-h-[54px] rounded-lg bg-[#E8B84B] hover:bg-[#FFD84D] px-6 py-3.5 text-base sm:text-lg font-editorial font-extrabold uppercase tracking-wide text-[#140B09] border border-[#0A080D] shadow-[0_4px_0_#0A080D] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <span>
+                  {canHostStart
+                    ? 'ENTER THE COURTROOM →'
+                    : 'Waiting for Opponent to Join Before Entering...'}
+                </span>
+              </button>
+            </>
+          )}
+        </form>
+      </section>
+    );
+  }
+
+  // ============================================================================
+  // SCREEN THREE — PASS & PLAY SETUP ("SET UP YOUR COURTROOM")
+  // ============================================================================
+  const handlePassPlaySubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    voiceCase.cancelAutoSubmit();
+    voiceCase.stopMic();
+    launchCourt('local');
+  };
+
+  return (
+    <section className="w-full max-w-6xl mx-auto py-3 space-y-5">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <button
+          type="button"
+          onClick={onBackToModes}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-[#1B110F] px-3 py-1.5 text-xs sm:text-sm font-semibold text-[#FAF4E8] hover:border-[#E8B84B] hover:text-[#FFD84D] transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back</span>
+        </button>
+
+        {realtimeAvailable && (
+          <button
+            type="button"
+            onClick={onSwitchToHostLobby}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#1B110F] px-3 py-1.5 text-xs font-semibold text-[#D6C7BE] hover:border-[#E8B84B] hover:text-[#FFD84D] transition cursor-pointer"
+          >
+            <Users className="w-3.5 h-3.5 text-[#E8B84B]" />
+            <span>Switch to 2-Phone Online Room</span>
+          </button>
+        )}
+      </div>
+
+      <div className="text-center space-y-1">
+        <h1 className="font-editorial font-extrabold uppercase tracking-tight text-2xl sm:text-4xl text-[#FAF4E8]">
+          SET UP YOUR COURTROOM
+        </h1>
+        <p className="text-sm sm:text-base text-[#BFB0A6]">Choose your identity and your judge.</p>
+      </div>
+
+      <form onSubmit={handlePassPlaySubmit} className="space-y-5">
+        <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-5 items-start">
+          {/* SECTION A — PLAYER DETAILS */}
+          <div className="rounded-2xl border border-white/15 bg-[#1B120F] p-4 sm:p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-editorial text-lg font-extrabold uppercase tracking-tight text-[#FFD84D]">
+                Your Player Details
+              </h2>
+              <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#BFB0A6]">
+                Pass &amp; Play · 2 Players
+              </span>
+            </div>
+
+            {/* Both Players Side-by-Side (Names + Selected Avatars + Click to Edit Avatar) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div
+                className={`rounded-xl border-2 p-3 space-y-2 transition ${
+                  activeAvatarSlot === 'player1'
+                    ? 'border-[#FFD84D] bg-[#231713]'
+                    : 'border-white/12 bg-[#120B0A]'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setActiveAvatarSlot('player1')}
+                    className="shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] rounded-lg"
+                    title="Select avatar for Player 1"
+                  >
+                    <PlayerAvatarArt avatarId={player1Avatar} className="w-20 h-14" />
+                  </button>
+                  <div className="flex-1 min-w-0">
+                    <label
+                      htmlFor="p1-name"
+                      className="block font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#E8B84B] mb-1"
+                    >
+                      {copy.setup.player1Label}
+                    </label>
+                    <input
+                      id="p1-name"
+                      type="text"
+                      maxLength={24}
+                      value={player1Name}
+                      onFocus={() => setActiveAvatarSlot('player1')}
+                      onChange={(e) => {
+                        setPlayer1Name(e.target.value);
+                        if (error) setError(null);
+                      }}
+                      placeholder={copy.setup.player1Placeholder}
+                      className="w-full min-h-[38px] rounded-lg border border-white/20 bg-[#120B0A] px-2.5 py-1 text-sm font-bold text-[#FAF4E8] focus:outline-none focus:border-[#FFD84D]"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveAvatarSlot('player1')}
+                  className="w-full text-left font-mono-label text-[10px] font-bold text-[#D6C7BE] hover:text-[#FFD84D] cursor-pointer"
+                >
+                  Avatar: {getPlayerAvatar(player1Avatar, DEFAULT_P1_AVATAR).labelRoman}
+                  {activeAvatarSlot === 'player1' ? ' (editing below)' : ' · Click to change'}
+                </button>
+              </div>
+
+              <div
+                className={`rounded-xl border-2 p-3 space-y-2 transition ${
+                  activeAvatarSlot === 'player2'
+                    ? 'border-[#22E6FF] bg-[#162024]'
+                    : 'border-white/12 bg-[#120B0A]'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setActiveAvatarSlot('player2')}
+                    className="shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22E6FF] rounded-lg"
+                    title="Select avatar for Player 2"
+                  >
+                    <PlayerAvatarArt avatarId={player2Avatar} className="w-20 h-14" />
+                  </button>
+                  <div className="flex-1 min-w-0">
+                    <label
+                      htmlFor="p2-name"
+                      className="block font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#22E6FF] mb-1"
+                    >
+                      {copy.setup.player2Label}
+                    </label>
+                    <input
+                      id="p2-name"
+                      type="text"
+                      maxLength={24}
+                      value={player2Name}
+                      onFocus={() => setActiveAvatarSlot('player2')}
+                      onChange={(e) => {
+                        setPlayer2Name(e.target.value);
+                        if (error) setError(null);
+                      }}
+                      placeholder={copy.setup.player2Placeholder}
+                      className="w-full min-h-[38px] rounded-lg border border-white/20 bg-[#120B0A] px-2.5 py-1 text-sm font-bold text-[#FAF4E8] focus:outline-none focus:border-[#22E6FF]"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveAvatarSlot('player2')}
+                  className="w-full text-left font-mono-label text-[10px] font-bold text-[#D6C7BE] hover:text-[#22E6FF] cursor-pointer"
+                >
+                  Avatar: {getPlayerAvatar(player2Avatar, DEFAULT_P2_AVATAR).labelRoman}
+                  {activeAvatarSlot === 'player2' ? ' (editing below)' : ' · Click to change'}
+                </button>
               </div>
             </div>
 
-            {error && (
-              <div className="flex items-center gap-2 rounded-md border-2 border-[#FF3F91] bg-[#FF3F91]/15 px-3 py-2 text-xs sm:text-sm font-bold text-[#ffb0d0]">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
+            {/* Large Shared Avatar Selector for the Focused Player */}
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <p className="font-mono-label text-[11px] font-bold uppercase tracking-wider text-[#FAF4E8]">
+                  Choose Avatar for{' '}
+                  <span className={activeAvatarSlot === 'player1' ? 'text-[#FFD84D]' : 'text-[#22E6FF]'}>
+                    {activeAvatarSlot === 'player1'
+                      ? player1Name.trim() || 'Player 1'
+                      : player2Name.trim() || 'Player 2'}
+                  </span>
+                </p>
 
-            {/* Signature Landing-Page Style Primary CTA */}
-            <button
-              type="submit"
-              className="group w-full min-h-[56px] rounded-md bg-[#FFD84D] px-6 py-3.5 text-base sm:text-lg font-editorial font-extrabold uppercase tracking-wide text-[#0A080D] border-2 border-[#0A080D] shadow-[5px_5px_0_#FF3F91] hover:-translate-y-0.5 hover:bg-[#ffe170] hover:shadow-[7px_7px_0_#FF3F91] active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-center gap-2.5 cursor-pointer"
-            >
-              <Gavel className="w-5 h-5" />
-              <span>{copy.setup.startButton}</span>
-              <span className="inline-block transition-transform duration-200 group-hover:translate-x-1">
-                →
+                <div className="inline-flex rounded-md border border-white/15 bg-[#120B0A] p-0.5 text-[10px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setActiveAvatarSlot('player1')}
+                    className={`px-2 py-1 rounded cursor-pointer ${
+                      activeAvatarSlot === 'player1'
+                        ? 'bg-[#E8B84B] text-[#140B09]'
+                        : 'text-[#BFB0A6]'
+                    }`}
+                  >
+                    P1
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveAvatarSlot('player2')}
+                    className={`px-2 py-1 rounded cursor-pointer ${
+                      activeAvatarSlot === 'player2'
+                        ? 'bg-[#22E6FF] text-[#140B09]'
+                        : 'text-[#BFB0A6]'
+                    }`}
+                  >
+                    P2
+                  </button>
+                </div>
+              </div>
+
+              <PlayerAvatarPickerGrid
+                selectedAvatar={activeAvatarSlot === 'player1' ? player1Avatar : player2Avatar}
+                accent={activeAvatarSlot === 'player1' ? 'gold' : 'cyan'}
+                scriptMode={scriptMode}
+                onSelect={(id) => {
+                  if (activeAvatarSlot === 'player1') {
+                    setPlayer1Avatar(id);
+                  } else {
+                    setPlayer2Avatar(id);
+                  }
+                }}
+              />
+            </div>
+          </div>
+
+          {/* SECTION B — CHOOSE YOUR JUDGE */}
+          <div className="rounded-2xl border border-white/15 bg-[#1B120F] p-4 sm:p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-editorial text-lg font-extrabold uppercase tracking-tight text-[#FFD84D]">
+                Choose Your Judge
+              </h2>
+              <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#BFB0A6]">
+                {JUDGE_PERSONAS.length} AI Judges
               </span>
-            </button>
+            </div>
+
+            {renderJudgePicker()}
+          </div>
+        </div>
+
+        {/* Dispute Field + Quick Samples + Dictation */}
+        {renderDisputeSection()}
+
+        {error && (
+          <div
+            role="alert"
+            className="flex items-center gap-2 rounded-lg border border-[#FF3F91]/60 bg-[#FF3F91]/15 px-3 py-2 text-xs sm:text-sm font-semibold text-[#ffb0d0]"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
           </div>
         )}
+
+        <button
+          type="submit"
+          className="w-full min-h-[54px] rounded-lg bg-[#E8B84B] hover:bg-[#FFD84D] px-6 py-3.5 text-base sm:text-lg font-editorial font-extrabold uppercase tracking-wide text-[#140B09] border border-[#0A080D] shadow-[0_4px_0_#0A080D] transition flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+        >
+          <Gavel className="w-5 h-5" />
+          <span>ENTER THE COURTROOM</span>
+          <ArrowRight className="w-5 h-5" />
+        </button>
       </form>
     </section>
   );
