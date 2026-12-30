@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Languages, ArrowLeft } from 'lucide-react';
 import { CourtLogoMark } from './components/landing/LandingArtwork';
+import { CourtroomBackdrop } from './components/CourtroomBackdrop';
 import type {
   JudgePersonaId,
   PlayerAvatarId,
@@ -1264,6 +1265,7 @@ export default function App() {
 
   return (
     <div className="landing-surface relative min-h-screen w-full overflow-x-hidden flex flex-col text-[#FAF4E8]">
+      <CourtroomBackdrop subtle />
       {/* Top Warm Courtroom Header */}
       <header className="sticky top-0 z-40 w-full bg-[#120b0a]/95 border-b border-[#E8B84B]/20 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.4)]">
         <div className="w-full max-w-7xl mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-3">

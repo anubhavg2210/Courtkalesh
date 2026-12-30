@@ -78,18 +78,49 @@
     );
 }
 
+/* Torn parchment verdict scroll look */
 .paper-card {
-  background-color: #f3e8d2;
+  background-color: #f3e6cb;
   background-image:
-    radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.45), transparent 55%),
+    radial-gradient(circle at 22% 22%, rgba(255, 250, 238, 0.7), transparent 58%),
+    radial-gradient(circle at 80% 82%, rgba(196, 152, 92, 0.18), transparent 52%),
     repeating-linear-gradient(
       0deg,
-      rgba(10, 8, 13, 0.02) 0px,
-      rgba(10, 8, 13, 0.02) 1px,
+      rgba(27, 18, 14, 0.022) 0px,
+      rgba(27, 18, 14, 0.022) 1px,
       transparent 1px,
       transparent 22px
     );
-  color: #16111c;
+  color: #1b1210;
+}
+
+.court-wood-panel {
+  background: linear-gradient(180deg, rgba(38, 22, 17, 0.94) 0%, rgba(24, 14, 11, 0.97) 100%);
+  border: 1.5px solid rgba(232, 184, 75, 0.3);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 224, 160, 0.1);
+}
+
+.court-speech-bubble {
+  position: relative;
+  background: linear-gradient(180deg, #fffaf0 0%, #f4e6ca 100%);
+  color: #1b1210;
+  border: 2px solid #2b1a14;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+}
+
+.court-gold-btn {
+  background: linear-gradient(180deg, #ffe066 0%, #e6a92e 100%);
+  color: #1a0f0c;
+  border: 1.5px solid #2d1a0b;
+  box-shadow:
+    0 4px 0 #1b0f08,
+    0 8px 18px rgba(0, 0, 0, 0.35);
+}
+
+.court-gold-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffe885 0%, #f0b63a 100%);
 }
 
 .brush-highlight {

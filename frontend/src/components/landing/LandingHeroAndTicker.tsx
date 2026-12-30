@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowRight, Play, Users } from 'lucide-react';
-import { JudgeFallbackSvg } from './LandingArtwork';
+import { CourtroomBackdrop } from '../CourtroomBackdrop';
+import { CourtLogoMark, JudgeFallbackSvg } from './LandingArtwork';
 
 interface LandingHeroAndTickerProps {
   onStartCase: () => void;
@@ -27,59 +28,68 @@ export function LandingHeroAndTicker({ onStartCase, onJoinCase }: LandingHeroAnd
     <>
       <section
         id="court"
-        className="courtroom-stage-bg relative scroll-mt-20 overflow-hidden border-b border-[#E8B84B]/20 pt-8 pb-10 sm:pt-12 sm:pb-14"
+        className="relative scroll-mt-20 overflow-hidden border-b border-[#E8B84B]/25 pt-7 pb-10 sm:pt-11 sm:pb-14 bg-[#140B0A]"
       >
-        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] gap-8 lg:gap-6 items-center">
-          {/* Left Column — Concise, Immediate Pitch & Direct CTAs */}
-          <div className="space-y-4">
-            <p className="inline-block rounded-full border border-[#E8B84B]/40 bg-[#231411] px-3.5 py-1 font-mono-label text-[11px] font-semibold uppercase tracking-widest text-[#E8B84B]">
-              THE ROOMMATE COURT IS NOW IN SESSION
-            </p>
+        <CourtroomBackdrop />
 
-            <div className="space-y-1.5">
-              <p className="font-display font-extrabold uppercase tracking-tight text-2xl sm:text-3xl text-[#FFD84D]">
-                COURT KALESH
-              </p>
-              <h1 className="font-editorial font-bold uppercase tracking-[-0.025em] leading-[0.98] text-3xl sm:text-5xl text-[#FAF4E8]">
+        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-8 lg:gap-6 items-center">
+          {/* Left Column — Cinematic Gold/Cream Title & Direct Actions matching Reference Panel 1 */}
+          <div className="space-y-4 text-center lg:text-left">
+            <div className="inline-block rounded-full border border-[#E8B84B]/50 bg-[#1B100D]/90 px-4 py-1 font-mono-label text-[11px] font-bold uppercase tracking-widest text-[#FFD84D]">
+              THE ROOMMATE COURT IS NOW IN SESSION
+            </div>
+
+            {/* Stacked Display Wordmark + Gavel + Punchy Subheading */}
+            <div className="space-y-1">
+              <div className="inline-flex items-center justify-center lg:justify-start gap-2.5">
+                <span className="font-display font-black uppercase tracking-tight leading-[0.86] text-5xl sm:text-6xl text-[#FAF4E8] drop-shadow-[0_4px_0_#140B09]">
+                  COURT
+                </span>
+                <CourtLogoMark className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 -rotate-12" />
+              </div>
+              <div className="font-display font-black uppercase tracking-tight leading-[0.86] text-5xl sm:text-6xl bg-gradient-to-b from-[#FFE680] to-[#E6A325] bg-clip-text text-transparent drop-shadow-[0_4px_0_rgba(20,11,9,0.9)]">
+                KALESH
+              </div>
+
+              <h1 className="pt-2 font-editorial font-extrabold uppercase tracking-[-0.02em] leading-tight text-2xl sm:text-4xl text-[#FAF4E8]">
                 <span className="block">ROOMMATE KA KAAND.</span>
-                <span className="block mt-1.5 text-[#E8B84B]">JUDGE KA FAISLA.</span>
+                <span className="block text-[#FFD84D]">JUDGE KA FAISLA.</span>
               </h1>
             </div>
 
-            <p className="text-sm sm:text-base text-[#DDD0C8] max-w-xl leading-relaxed">
+            <p className="text-sm sm:text-base text-[#E6D9D0] max-w-xl mx-auto lg:mx-0 leading-relaxed">
               Turn everyday roommate fights into hilarious courtroom battles. Present your side,
               challenge your opponent, and let Judge Kalesh decide who&apos;s guilty.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            {/* Primary & Secondary Action Pills */}
+            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-1">
               <button
                 type="button"
                 onClick={onStartCase}
-                className="group inline-flex items-center gap-2 rounded-lg bg-[#E8B84B] hover:bg-[#FFD84D] px-6 py-3.5 text-sm sm:text-base font-bold text-[#140B09] border border-[#0A080D] shadow-[0_4px_0_#0A080D] hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+                className="court-gold-btn group inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-sm sm:text-base font-bold hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
               >
                 <Play className="w-4 h-4 fill-current shrink-0" />
                 <span>Start a Case</span>
-                <ArrowRight className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
               </button>
 
               <button
                 type="button"
                 onClick={onJoinCase}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#E8B84B]/45 bg-[#1F1412]/90 hover:bg-[#2A1B18] hover:border-[#E8B84B] px-5 py-3.5 text-sm sm:text-base font-semibold text-[#FAF4E8] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#E8B84B]/50 bg-[#1B110E]/90 hover:bg-[#2A1A15] hover:border-[#FFD84D] px-5 py-3.5 text-sm sm:text-base font-semibold text-[#FAF4E8] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
               >
                 <Users className="w-4 h-4 text-[#E8B84B] shrink-0" />
                 <span>Join a Friend&apos;s Case</span>
               </button>
             </div>
 
-            <div className="pt-1 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#BFB0A6]">
-              <span className="font-medium text-[#E8DFD6]">
-                Pick a dispute. Defend your side. Face the verdict.
-              </span>
+            <div className="pt-1 flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-1.5 text-xs text-[#C7B6AC]">
+              <span>Pick a dispute. Defend your side. Face the verdict.</span>
               <button
                 type="button"
                 onClick={scrollToHowItWorks}
-                className="inline-flex items-center gap-1 font-semibold text-[#E8B84B] hover:underline cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] rounded"
+                className="inline-flex items-center gap-1 font-semibold text-[#FFD84D] hover:underline cursor-pointer"
               >
                 <span>How It Works</span>
                 <ArrowDown className="w-3.5 h-3.5" />
@@ -87,15 +97,14 @@ export function LandingHeroAndTicker({ onStartCase, onJoinCase }: LandingHeroAnd
             </div>
           </div>
 
-          {/* Right Column — Single Strong Judge Courtroom Visual */}
-          <div className="relative flex justify-center lg:justify-end">
-            <div className="relative w-full max-w-[440px]">
-              {/* Subtle warm courtroom bench frame */}
-              <div className="rounded-2xl border border-[#E8B84B]/25 bg-[#1A100E] p-2 shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
+          {/* Right Column — Existing Judge Hero Bench Artwork integrated into Courtroom Backdrop */}
+          <div className="relative flex flex-col items-center lg:items-end">
+            <div className="relative w-full max-w-[460px]">
+              <div className="court-wood-panel rounded-2xl p-2">
                 {!heroImgFailed ? (
                   <img
                     src="/landing/judge-hero.jpg"
-                    alt="Judge Kalesh seated at the courtroom bench holding a gavel"
+                    alt="Judge Kalesh presiding behind the wooden courtroom bench"
                     onError={() => setHeroImgFailed(true)}
                     className="w-full h-auto rounded-xl object-cover select-none"
                   />
@@ -104,15 +113,15 @@ export function LandingHeroAndTicker({ onStartCase, onJoinCase }: LandingHeroAnd
                 )}
               </div>
 
-              <div className="hidden sm:inline-block mt-2.5 px-3 py-1 rounded border border-[#E8B84B]/30 bg-[#1B110F] font-mono-label text-[11px] font-semibold text-[#E8B84B] float-right">
-                Bench Plaque // COURT KALESH
+              <div className="hidden sm:inline-flex items-center gap-2 mt-2.5 px-3 py-1 rounded-md border border-[#E8B84B]/35 bg-[#1C110E] font-mono-label text-[11px] font-bold text-[#E8B84B] float-right">
+                COURT KALESH // LIVE BENCH
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Subtle Courtroom Ticker Strip */}
+      {/* Courtroom Disputes Ticker */}
       <div
         className="ticker-wrapper w-full bg-[#E8B84B] text-[#140B09] border-b border-[#0A080D] py-2 overflow-hidden select-none"
         aria-label="Common roommate disputes"

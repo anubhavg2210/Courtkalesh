@@ -149,7 +149,7 @@ export function LandingHowAndJudgeVerdict({
               <button
                 type="button"
                 onClick={onStartCase}
-                className="group inline-flex items-center gap-2 rounded-lg bg-[#E8B84B] hover:bg-[#FFD84D] px-6 py-3 text-sm sm:text-base font-bold text-[#140B09] border border-[#0A080D] shadow-[0_3px_0_#0A080D] transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+                className="court-gold-btn group inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm sm:text-base font-extrabold text-[#1A0F0A] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
               >
                 <span>Got It — Start Playing</span>
                 <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
@@ -158,7 +158,7 @@ export function LandingHowAndJudgeVerdict({
               <button
                 type="button"
                 onClick={onJoinCase}
-                className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-[#120B0A] hover:border-[#E8B84B] px-4 py-3 text-xs sm:text-sm font-semibold text-[#FAF4E8] transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+                className="inline-flex items-center gap-2 rounded-full border border-[#E8B84B]/40 bg-[#1B110E] hover:border-[#F3C65F] px-4 py-3 text-xs sm:text-sm font-semibold text-[#FAF4E8] transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
               >
                 <Users className="w-4 h-4 text-[#E8B84B]" />
                 <span>Join a Friend&apos;s Case</span>

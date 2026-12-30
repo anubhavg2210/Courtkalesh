@@ -42,7 +42,7 @@ export function LandingAftermathAndFooter({
             <button
               type="button"
               onClick={onStartCase}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-[#E8B84B] hover:bg-[#FFD84D] px-6 py-3.5 text-sm sm:text-base font-bold text-[#140B09] border border-[#0A080D] shadow-[0_4px_0_#0A080D] transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+              className="court-gold-btn w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm sm:text-base font-extrabold text-[#1A0F0A] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
             >
               <Scale className="w-4 h-4 shrink-0" />
               <span>Start a Case</span>
@@ -51,7 +51,7 @@ export function LandingAftermathAndFooter({
             <button
               type="button"
               onClick={onJoinCase}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-[#E8B84B] hover:underline cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] rounded"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-[#F5D67B] hover:underline cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] rounded-full"
             >
               <Users className="w-4 h-4" />
               <span>Join a Friend&apos;s Case</span>
