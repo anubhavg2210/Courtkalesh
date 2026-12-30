@@ -72,14 +72,27 @@ const VALID_EVENT_TYPES = new Set<RealtimeEvent['type']>([
 let cachedClient: SupabaseClient | null = null;
 let cachedConfigKey = '';
 
+function cleanEnvValue(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  let value = raw.trim();
+  if (
+    value.length >= 2 &&
+    ((value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'")))
+  ) {
+    value = value.slice(1, -1).trim();
+  }
+  return value;
+}
+
 function readPublicSupabaseConfig(): { url: string; anonKey: string } | null {
   const nodeEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } })
     .process?.env;
   const rawUrl = import.meta.env?.VITE_SUPABASE_URL ?? nodeEnv?.VITE_SUPABASE_URL;
   const rawAnonKey = import.meta.env?.VITE_SUPABASE_ANON_KEY ?? nodeEnv?.VITE_SUPABASE_ANON_KEY;
 
-  const url = typeof rawUrl === 'string' ? rawUrl.trim() : '';
-  const anonKey = typeof rawAnonKey === 'string' ? rawAnonKey.trim() : '';
+  const url = cleanEnvValue(rawUrl).replace(/\/+$/, '');
+  const anonKey = cleanEnvValue(rawAnonKey);
 
   if (!/^https?:\/\/.+/.test(url) || !anonKey) {
     return null;
