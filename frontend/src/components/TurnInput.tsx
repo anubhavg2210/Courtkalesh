@@ -254,13 +254,13 @@ export function TurnInput({
 
       {scriptMode === 'roman' && hasDevanagari(text) && (
         <div className="flex items-center justify-between gap-2 rounded-md border border-[#22E6FF]/45 bg-[#22E6FF]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#b8f7ff]">
-          <span>Hindi script detect hui — edit kar sakte ho ya Roman mein badal lo.</span>
+          <span>Hindi script detected — keep editing or convert to Roman Hinglish.</span>
           <button
             type="button"
             onClick={() => setText((prev) => transliterateDevanagariToRoman(prev).slice(0, MAX_CHARS))}
             className="shrink-0 rounded border border-[#0A080D] bg-[#22E6FF] px-2 py-0.5 font-mono-label text-[10px] font-extrabold uppercase text-[#0A080D] cursor-pointer"
           >
-            Roman mein badlo
+            Convert to Roman
           </button>
         </div>
       )}
@@ -305,7 +305,7 @@ export function TurnInput({
           ) : (
             <>
               <Mic className="w-4 h-4 text-[#FFD84D]" />
-              <span>{copy.court.micStart} (hi-IN)</span>
+              <span>{copy.court.micStart}</span>
             </>
           )}
         </button>

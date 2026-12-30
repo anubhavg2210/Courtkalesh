@@ -367,7 +367,7 @@ export function Courtroom({
           <div className="flex items-center gap-2 rounded-md border border-white/10 bg-[#0A080D] px-2.5 py-1">
             <Flame className="w-3.5 h-3.5 text-[#FF3F91] shrink-0" />
             <span className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#AAA2B0]">
-              KALESH:
+              {scriptMode === 'devanagari' ? 'कलेश:' : 'DRAMA:'}
             </span>
             <div className="w-20 h-2 rounded-full bg-[#1C1721] overflow-hidden border border-white/10">
               <div

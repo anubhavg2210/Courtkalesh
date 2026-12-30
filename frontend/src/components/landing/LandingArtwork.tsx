@@ -195,6 +195,27 @@ export function ChargerHeistArt() {
   );
 }
 
+export function WifiRouterArt() {
+  return (
+    <svg viewBox="0 0 120 90" className="w-28 h-20 mx-auto drop-shadow-[2px_3px_0_rgba(10,8,13,0.28)]" aria-hidden="true">
+      {/* Signal arcs */}
+      <path d="M40 24 Q60 8 80 24" fill="none" stroke="#FF3F91" strokeWidth="3" strokeLinecap="round" />
+      <path d="M47 32 Q60 20 73 32" fill="none" stroke="#FFD84D" strokeWidth="3" strokeLinecap="round" />
+      {/* Antennas */}
+      <rect x="34" y="28" width="5" height="24" rx="2" fill="#25202C" stroke="#16111C" strokeWidth="2.2" />
+      <rect x="81" y="28" width="5" height="24" rx="2" fill="#25202C" stroke="#16111C" strokeWidth="2.2" />
+      {/* Router body */}
+      <rect x="20" y="48" width="80" height="22" rx="5" fill="#FAF6EB" stroke="#16111C" strokeWidth="3" />
+      <circle cx="34" cy="59" r="3" fill="#22E6FF" stroke="#16111C" strokeWidth="1.5" />
+      <circle cx="46" cy="59" r="3" fill="#FFD84D" stroke="#16111C" strokeWidth="1.5" />
+      <circle cx="58" cy="59" r="3" fill="#FF3F91" stroke="#16111C" strokeWidth="1.5" />
+      {/* 50/50 split tag */}
+      <rect x="66" y="53" width="26" height="12" rx="2" fill="#16111C" />
+      <text x="79" y="62" textAnchor="middle" fill="#FFD84D" fontSize="8" fontWeight="900">50/50?</text>
+    </svg>
+  );
+}
+
 export function RoommateAvatarArt() {
   return (
     <svg viewBox="0 0 80 80" className="w-16 h-16 shrink-0 rounded-md border-2 border-[#16111C] bg-[#CFE8F7]" aria-hidden="true">

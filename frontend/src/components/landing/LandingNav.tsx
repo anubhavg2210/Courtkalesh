@@ -1,21 +1,20 @@
 import { useEffect, useState } from 'react';
-import { Menu, Play, X } from 'lucide-react';
+import { Menu, Play, Users, X } from 'lucide-react';
 import { CourtLogoMark } from './LandingArtwork';
 
 export type LandingSectionId = 'court' | 'case-files' | 'how-it-works' | 'verdict';
 
 interface LandingNavProps {
   onStartCase: () => void;
+  onJoinCase: () => void;
 }
 
 const NAV_LINKS: Array<{ id: LandingSectionId; label: string }> = [
-  { id: 'court', label: 'The Court' },
+  { id: 'court', label: 'Home' },
   { id: 'how-it-works', label: 'How It Works' },
-  { id: 'case-files', label: 'Case Files' },
-  { id: 'verdict', label: 'The Verdict' },
 ];
 
-export function LandingNav({ onStartCase }: LandingNavProps) {
+export function LandingNav({ onStartCase, onJoinCase }: LandingNavProps) {
   const [scrolled, setScrolled] = useState(false);
   const [activeId, setActiveId] = useState<LandingSectionId>('court');
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -62,10 +61,10 @@ export function LandingNav({ onStartCase }: LandingNavProps) {
       className={`sticky top-0 z-50 w-full transition-colors duration-300 anim-hero-nav ${
         scrolled
           ? 'bg-[#0A080D]/95 border-b border-white/15 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.45)]'
-          : 'bg-[#0A080D]/60 border-b border-white/5'
+          : 'bg-[#0A080D]/70 border-b border-white/5 backdrop-blur-sm'
       }`}
     >
-      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
         {/* Brand Logo */}
         <a
           href="#court"
@@ -73,7 +72,7 @@ export function LandingNav({ onStartCase }: LandingNavProps) {
             e.preventDefault();
             scrollToSection('court');
           }}
-          className="inline-flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] rounded-md"
+          className="inline-flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] rounded-md shrink-0"
         >
           <CourtLogoMark className="w-9 h-9 shrink-0 transition-transform duration-200 group-hover:-rotate-6" />
           <span className="leading-none font-editorial font-bold tracking-tight uppercase">
@@ -82,7 +81,7 @@ export function LandingNav({ onStartCase }: LandingNavProps) {
           </span>
         </a>
 
-        {/* Desktop Navigation */}
+        {/* Minimal Desktop Navigation */}
         <nav className="hidden md:flex items-center gap-6" aria-label="Primary Navigation">
           {NAV_LINKS.map((link) => {
             const isActive = activeId === link.id;
@@ -94,7 +93,7 @@ export function LandingNav({ onStartCase }: LandingNavProps) {
                   e.preventDefault();
                   scrollToSection(link.id);
                 }}
-                className={`relative py-1 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] rounded ${
+                className={`relative py-1 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] rounded ${
                   isActive ? 'text-[#FFD84D]' : 'text-[#AAA2B0] hover:text-[#F8F5F0]'
                 }`}
               >
@@ -110,15 +109,24 @@ export function LandingNav({ onStartCase }: LandingNavProps) {
           })}
         </nav>
 
-        {/* Desktop CTA + Mobile Menu Toggle */}
-        <div className="flex items-center gap-2.5">
+        {/* Action Buttons + Mobile Menu Toggle */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onJoinCase}
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-white/25 bg-[#141119] px-3 py-2 text-xs sm:text-sm font-bold text-[#F8F5F0] hover:border-[#22E6FF] hover:text-[#22E6FF] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22E6FF]"
+          >
+            <Users className="w-3.5 h-3.5 text-[#22E6FF]" />
+            <span>Join a Friend&apos;s Case</span>
+          </button>
+
           <button
             type="button"
             onClick={onStartCase}
             className="inline-flex items-center gap-2 rounded-md bg-[#FFD84D] px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-bold uppercase tracking-wide text-[#0A080D] border-2 border-[#0A080D] shadow-[3px_3px_0_#FF3F91] hover:-translate-y-0.5 hover:bg-[#ffe170] hover:shadow-[4px_4px_0_#FF3F91] active:translate-y-0.5 active:shadow-none transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3F91]"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
-            <span>Start A Case</span>
+            <span>Start a Case</span>
           </button>
 
           <button
@@ -139,7 +147,7 @@ export function LandingNav({ onStartCase }: LandingNavProps) {
           mobileOpen ? 'max-h-72 opacity-100' : 'max-h-0 opacity-0 border-t-transparent'
         }`}
       >
-        <div className="px-4 py-3 flex flex-col gap-1">
+        <div className="px-4 py-3 flex flex-col gap-1.5">
           {NAV_LINKS.map((link) => {
             const isActive = activeId === link.id;
             return (
@@ -160,6 +168,17 @@ export function LandingNav({ onStartCase }: LandingNavProps) {
               </a>
             );
           })}
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              onJoinCase();
+            }}
+            className="mt-1 inline-flex items-center justify-center gap-2 rounded-md border border-[#22E6FF]/50 bg-[#0A080D] px-3 py-2.5 text-sm font-bold text-[#22E6FF] hover:bg-[#22E6FF]/10 cursor-pointer"
+          >
+            <Users className="w-4 h-4" />
+            <span>Join a Friend&apos;s Case</span>
+          </button>
         </div>
       </div>
     </header>

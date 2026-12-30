@@ -106,6 +106,9 @@ export default function App() {
   const [showLanding, setShowLanding] = useState<boolean>(
     () => !isValidJoinCode(initialJoinCode)
   );
+  const [setupIntent, setSetupIntent] = useState<'start' | 'join'>(
+    () => (isValidJoinCode(initialJoinCode) ? 'join' : 'start')
+  );
   const [prefilledCaseText, setPrefilledCaseText] = useState<string | null>(null);
 
   const [scriptMode, setScriptMode] = useState<ScriptMode>('roman');
@@ -189,7 +192,8 @@ export default function App() {
   const ttsSupported = isSpeechSynthesisSupported();
   const realtimeAvailable = isRealtimeConfigured();
 
-  const handleEnterGame = (prefill?: string) => {
+  const handleEnterGame = (prefill?: string, intent: 'start' | 'join' = 'start') => {
+    setSetupIntent(intent);
     setPrefilledCaseText(prefill ?? null);
     setShowLanding(false);
     if (typeof window !== 'undefined') {
@@ -1081,7 +1085,12 @@ export default function App() {
   const currentStatus = room?.status ?? 'setup';
 
   if (showLanding && currentStatus === 'setup' && !createdLobby && !waitingForCode) {
-    return <LandingPage onStartCase={handleEnterGame} />;
+    return (
+      <LandingPage
+        onStartCase={(prefill) => handleEnterGame(prefill, 'start')}
+        onJoinCase={() => handleEnterGame(undefined, 'join')}
+      />
+    );
   }
 
   return (
@@ -1191,6 +1200,7 @@ export default function App() {
             realtimeStatus={realtimeStatus}
             realtimeError={realtimeError}
             initialJoinCode={initialJoinCode}
+            initialIntent={setupIntent}
             initialCaseText={prefilledCaseText}
             createdLobby={createdLobby}
             partnerConnected={partnerConnected}

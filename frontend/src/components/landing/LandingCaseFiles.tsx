@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { SAMPLE_CASES } from '../../../../shared/mockJudge';
 import {
   CeilingFanArt,
-  ChargerHeistArt,
   DishesStackArt,
   MaggiPacketArt,
+  WifiRouterArt,
 } from './LandingArtwork';
 import { useRevealOnScroll } from './useRevealOnScroll';
 
@@ -12,6 +13,7 @@ interface LandingCaseFilesProps {
 }
 
 interface CaseFileItem {
+  id: string;
   caseNo: string;
   title: string;
   description: string;
@@ -23,21 +25,23 @@ interface CaseFileItem {
 
 const CASE_FILES: CaseFileItem[] = [
   {
+    id: 'last-maggi',
     caseNo: 'CASE #001',
-    title: 'THE MAGGI MYSTERY',
-    description: 'One packet. Two roommates. Zero survivors.',
+    title: 'THE MISSING MAGGI',
+    description: 'One 2 AM noodle packet. Two hungry roommates. Zero confessions.',
     stamp: 'LAST SEEN: 02:14 AM',
-    tiltClass: '-rotate-2 hover:rotate-0',
+    tiltClass: '-rotate-1 hover:rotate-0',
     prefillText:
       SAMPLE_CASES.find((c) => c.id === 'last-maggi')?.textRoman ??
-      'Raat 2 baje aakhiri Maggi ka packet kiske pet mein gaya?',
+      'Raat 2 baje aakhiri Maggi ka packet kiske pet mein aur kiske paap mein gaya?',
     Art: MaggiPacketArt,
   },
   {
+    id: 'sink-dishes',
     caseNo: 'CASE #002',
-    title: 'THE DISHES SCAM',
-    description: 'The sink has witnessed unspeakable crimes.',
-    stamp: 'ONGOING SINCE MONDAY',
+    title: 'THE DIRTY DISHES DISPUTE',
+    description: 'Three days of "soaking in the sink" has become hostel history.',
+    stamp: 'SOAKING SINCE MONDAY',
     tiltClass: 'rotate-1 hover:rotate-0',
     prefillText:
       SAMPLE_CASES.find((c) => c.id === 'sink-dishes')?.textRoman ??
@@ -45,10 +49,11 @@ const CASE_FILES: CaseFileItem[] = [
     Art: DishesStackArt,
   },
   {
+    id: 'ac-temp',
     caseNo: 'CASE #003',
-    title: 'THE FAN WAR',
-    description: 'One wants AC. The other wants the fan. Nobody wants peace.',
-    stamp: 'TEMPERATURE DISPUTED',
+    title: 'THE AC TEMPERATURE WAR',
+    description: 'One wants 18°C Siberia. The other wants 24°C. Nobody sleeps.',
+    stamp: 'REMOTE DISPUTED',
     tiltClass: '-rotate-1 hover:rotate-0',
     prefillText:
       SAMPLE_CASES.find((c) => c.id === 'ac-temp')?.textRoman ??
@@ -56,72 +61,77 @@ const CASE_FILES: CaseFileItem[] = [
     Art: CeilingFanArt,
   },
   {
+    id: 'wifi-bill',
     caseNo: 'CASE #004',
-    title: 'THE CHARGER HEIST',
-    description: 'Your charger has mysteriously become community property.',
-    stamp: 'SUSPECT: ROOMMATE #2',
-    tiltClass: 'rotate-2 hover:rotate-0',
+    title: 'THE WI-FI BILL SPLIT',
+    description: 'One streams 4K reels all night. The other just takes calls.',
+    stamp: '50-50 CHALLENGED',
+    tiltClass: 'rotate-1 hover:rotate-0',
     prefillText:
-      'Mera phone charger roz gayab hokar roommate ke bag mein milta hai — yeh community property kab bana?',
-    Art: ChargerHeistArt,
+      SAMPLE_CASES.find((c) => c.id === 'wifi-bill')?.textRoman ??
+      'Wi-Fi bill aadha-aadha kyun ho jab ek banda 4K reels aur doosra sirf meeting chalaye?',
+    Art: WifiRouterArt,
   },
 ];
 
 export function LandingCaseFiles({ onSelectCase }: LandingCaseFilesProps) {
   const [sectionRef, visible] = useRevealOnScroll<HTMLElement>(0.12);
+  const [selectedId, setSelectedId] = useState<string>(CASE_FILES[0].id);
 
   return (
     <section
       id="case-files"
       ref={sectionRef}
-      className="scroll-mt-20 py-14 sm:py-20 border-b border-white/10 bg-[#0D0A12]"
+      className="scroll-mt-20 py-12 sm:py-16 border-b border-white/10 bg-[#0D0A12]"
     >
-      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-[0.85fr_1.45fr] gap-8 lg:gap-10 items-center">
-        {/* Left Heading Column */}
+      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-7">
+        {/* Centered Compact Section Header */}
         <div
           data-reveal="mask"
-          className={`space-y-4 ${visible ? 'is-visible' : ''}`}
+          className={`flex flex-col md:flex-row md:items-end justify-between gap-4 ${
+            visible ? 'is-visible' : ''
+          }`}
         >
-          <span className="inline-block bg-[#FF3F91] text-[#0A080D] font-mono-label text-[11px] font-bold uppercase tracking-widest px-3 py-1 -rotate-1 border border-[#0A080D] shadow-[3px_3px_0_#0A080D]">
-            EXHIBIT A — DAILY ROOMMATE CRIMES
-          </span>
-
-          <h2 className="font-editorial font-bold text-4xl sm:text-5xl leading-[1.02] tracking-tight text-[#F8F5F0]">
-            Every hostel has a{' '}
-            <span className="relative inline-block italic text-[#FFD84D]">
-              criminal.
-              <span
-                aria-hidden="true"
-                className="brush-underline block h-2 bg-[#FFD84D] -mt-1 -rotate-1 rounded-full"
-              />
+          <div className="space-y-2.5 max-w-2xl">
+            <span className="inline-block bg-[#FF3F91] text-[#0A080D] font-mono-label text-[11px] font-bold uppercase tracking-widest px-3 py-1 -rotate-1 border border-[#0A080D] shadow-[3px_3px_0_#0A080D]">
+              QUICK EXAMPLE DISPUTES
             </span>
-          </h2>
+            <h2 className="font-editorial font-bold text-3xl sm:text-4xl uppercase leading-tight tracking-tight text-[#F8F5F0]">
+              WHAT ARE WE FIGHTING ABOUT TODAY?
+            </h2>
+          </div>
 
-          <p className="text-sm sm:text-base text-[#AAA2B0] leading-relaxed">
-            Tap any evidence file below to drag that exact dispute straight into the courtroom
-            setup.
+          <p className="text-sm text-[#AAA2B0] max-w-md leading-relaxed">
+            Tap any classic dispute below to launch setup pre-filled with that case—or write any
+            custom roommate fight inside setup.
           </p>
-
-          <div
-            aria-hidden="true"
-            className="hidden lg:block w-28 h-1 bg-[#FF3F91] -rotate-2 rounded-full opacity-80"
-          />
         </div>
 
-        {/* Right 4 Evidence File Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+        {/* 4 Predefined Supported Scenario Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
           {CASE_FILES.map((item, idx) => {
             const { Art } = item;
+            const isSelected = selectedId === item.id;
             return (
               <button
                 key={item.caseNo}
                 type="button"
-                onClick={() => onSelectCase(item.prefillText)}
+                aria-pressed={isSelected}
+                onMouseEnter={() => setSelectedId(item.id)}
+                onFocus={() => setSelectedId(item.id)}
+                onClick={() => {
+                  setSelectedId(item.id);
+                  onSelectCase(item.prefillText);
+                }}
                 data-reveal=""
-                style={{ '--reveal-delay': `${idx * 95}ms` } as React.CSSProperties}
-                className={`group relative text-left paper-card border-2 border-[#0A080D] p-4 shadow-[5px_5px_0_#0A080D] transition-all duration-300 cursor-pointer hover:-translate-y-2 hover:shadow-[7px_7px_0_#FFD84D] hover:border-[#FFD84D] active:translate-y-0 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] ${item.tiltClass} ${
-                  visible ? 'is-visible' : ''
-                }`}
+                style={{ '--reveal-delay': `${idx * 75}ms` } as React.CSSProperties}
+                className={`group relative text-left paper-card border-[3px] p-4 transition-all duration-200 cursor-pointer hover:-translate-y-1.5 active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] ${
+                  item.tiltClass
+                } ${
+                  isSelected
+                    ? 'border-[#FFD84D] shadow-[6px_6px_0_#FF3F91]'
+                    : 'border-[#0A080D] shadow-[5px_5px_0_#0A080D]'
+                } ${visible ? 'is-visible' : ''}`}
               >
                 {/* Masking tape strip */}
                 <span
@@ -129,9 +139,14 @@ export function LandingCaseFiles({ onSelectCase }: LandingCaseFilesProps) {
                   className="block w-12 h-3 bg-[#E3D1AE] border border-[#0A080D]/25 mx-auto -mt-5 mb-2.5 rotate-1"
                 />
 
-                {/* Contextual hover label */}
-                <span className="absolute top-2.5 right-2.5 rounded bg-[#0A080D] px-1.5 py-0.5 font-mono-label text-[9px] font-bold uppercase tracking-wider text-[#FFD84D] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
-                  CASE OPENED →
+                <span
+                  className={`absolute top-2.5 right-2.5 rounded px-1.5 py-0.5 font-mono-label text-[9px] font-bold uppercase tracking-wider transition-opacity ${
+                    isSelected
+                      ? 'bg-[#0A080D] text-[#FFD84D] opacity-100'
+                      : 'bg-[#0A080D] text-[#FFD84D] opacity-0 group-hover:opacity-100'
+                  }`}
+                >
+                  USE CASE →
                 </span>
 
                 <p className="font-mono-label text-[11px] font-bold uppercase tracking-wider text-[#5A4E63] text-center">
@@ -141,7 +156,7 @@ export function LandingCaseFiles({ onSelectCase }: LandingCaseFilesProps) {
                   {item.title}
                 </h3>
 
-                <div className="my-2 transition-transform duration-300 group-hover:scale-105">
+                <div className="my-2 transition-transform duration-200 group-hover:scale-105">
                   <Art />
                 </div>
 
@@ -149,8 +164,7 @@ export function LandingCaseFiles({ onSelectCase }: LandingCaseFilesProps) {
                   {item.description}
                 </p>
 
-                {/* Red evidence stamp */}
-                <div className="border-2 border-[#C82333] bg-[#C82333]/10 px-2 py-1 text-center transform transition-transform duration-200 group-hover:-rotate-2 group-hover:scale-[1.03]">
+                <div className="border-2 border-[#C82333] bg-[#C82333]/10 px-2 py-1 text-center">
                   <span className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#B61D2E]">
                     {item.stamp}
                   </span>

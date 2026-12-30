@@ -1,42 +1,44 @@
-import { ArrowUp, ClipboardList, Pizza, Scale, Star } from 'lucide-react';
+import { ArrowUp, ClipboardList, Pizza, Scale, Star, Users } from 'lucide-react';
 import { CourtLogoMark } from './LandingArtwork';
 import type { LandingSectionId } from './LandingNav';
 import { useRevealOnScroll } from './useRevealOnScroll';
 
 interface LandingAftermathAndFooterProps {
   onStartCase: () => void;
+  onJoinCase: () => void;
 }
 
 const AFTERMATH_ITEMS = [
   {
-    title: 'THE RECORD',
-    desc: 'Shareable judgment cards turn completed disputes into permanent hostel ammunition.',
+    title: 'SHAREABLE VERDICT',
+    desc: 'Copy or share the final court ruling card with your flatmates right away.',
     Icon: ClipboardList,
     badge: null,
   },
   {
-    title: 'THE PUNISHMENT',
-    desc: 'Every verdict hands out reversible household fines: chai duty, dishes, or snack refills.',
+    title: 'HOUSEHOLD PENALTY',
+    desc: 'Every verdict assigns a harmless, reversible fine: chai duty, dishes, or snacks.',
     Icon: Pizza,
     badge: null,
   },
   {
-    title: 'THE POWER-UPS',
-    desc: 'Real meme voice drops and cross-examination roasts fuel future courtroom chaos.',
+    title: 'MEME & VOICE DROPS',
+    desc: 'Indian neural judge voices and classic meme reactions play during every turn.',
     Icon: Star,
     badge: 'BUILT-IN',
   },
 ];
 
 const FOOTER_LINKS: Array<{ id: LandingSectionId; label: string }> = [
-  { id: 'court', label: 'The Court' },
+  { id: 'court', label: 'Home' },
+  { id: 'case-files', label: 'Case Examples' },
   { id: 'how-it-works', label: 'How It Works' },
-  { id: 'case-files', label: 'Case Files' },
-  { id: 'verdict', label: 'The Verdict' },
+  { id: 'verdict', label: 'Sample Verdict' },
 ];
 
 export function LandingAftermathAndFooter({
   onStartCase,
+  onJoinCase,
 }: LandingAftermathAndFooterProps) {
   const [aftermathRef, aftermathVisible] = useRevealOnScroll<HTMLElement>(0.15);
 
@@ -50,13 +52,13 @@ export function LandingAftermathAndFooter({
 
   return (
     <>
-      {/* SECTIONS 7 & 8 — AFTERMATH + FINAL CTA */}
+      {/* AFTERMATH + FINAL CTA */}
       <section
         ref={aftermathRef}
         className="py-14 sm:py-20 bg-[#141119] border-b border-white/10"
       >
-        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-[1.2fr_0.9fr] gap-10 items-center">
-          {/* Section 7 — Aftermath */}
+        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-[1.15fr_0.95fr] gap-10 items-center">
+          {/* Aftermath Highlights */}
           <div className="space-y-6">
             <div
               data-reveal="mask"
@@ -108,48 +110,56 @@ export function LandingAftermathAndFooter({
             </div>
           </div>
 
-          {/* Section 8 — Final CTA */}
+          {/* Final CTA */}
           <div
             data-reveal=""
             style={{ '--reveal-delay': '180ms' } as React.CSSProperties}
-            className={`text-center space-y-4 rounded-xl border border-white/10 bg-[#0A080D]/60 p-6 sm:p-8 ${
+            className={`text-center space-y-4 rounded-xl border border-white/10 bg-[#0A080D]/70 p-6 sm:p-8 ${
               aftermathVisible ? 'is-visible' : ''
             }`}
           >
-            <h2 className="brush-highlight px-5 py-3 font-editorial font-extrabold uppercase text-2xl sm:text-3xl leading-[1.02] text-[#0A080D]">
-              STOP ARGUING.
+            <h2 className="brush-highlight px-5 py-3 font-editorial font-extrabold uppercase text-2xl sm:text-3xl leading-[1.06] text-[#0A080D]">
+              READY TO SETTLE
               <br />
-              START PROSECUTING.
+              SOME KALESH?
             </h2>
 
             <p className="text-sm text-[#F8F5F0]/90 font-medium">
-              That roommate dispute isn&apos;t going to settle itself.
+              Start a courtroom on one phone or invite your roommate from another device.
             </p>
 
-            <div>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={onStartCase}
-                className="group inline-flex items-center gap-2.5 rounded-md bg-[#FFD84D] px-6 py-3.5 text-sm sm:text-base font-bold uppercase tracking-wide text-[#0A080D] border-2 border-[#0A080D] shadow-[4px_4px_0_#FF3F91] hover:-translate-y-0.5 hover:bg-[#ffe170] hover:shadow-[6px_6px_0_#FF3F91] active:translate-y-0.5 active:shadow-none transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3F91]"
+                className="group w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-md bg-[#FFD84D] px-6 py-3.5 text-sm sm:text-base font-bold uppercase tracking-wide text-[#0A080D] border-2 border-[#0A080D] shadow-[4px_4px_0_#FF3F91] hover:-translate-y-0.5 hover:bg-[#ffe170] hover:shadow-[6px_6px_0_#FF3F91] active:translate-y-0.5 active:shadow-none transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF3F91]"
               >
                 <Scale className="w-4 h-4 shrink-0" />
-                <span>TAKE THEM TO COURT</span>
+                <span>Start a Case</span>
                 <span className="inline-block transition-transform duration-200 group-hover:translate-x-1">
                   →
                 </span>
               </button>
+
+              <button
+                type="button"
+                onClick={onJoinCase}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-bold text-[#22E6FF] hover:underline cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22E6FF] rounded"
+              >
+                <Users className="w-4 h-4" />
+                <span>Join a Friend&apos;s Case</span>
+              </button>
             </div>
 
             <p className="font-mono-label text-[11px] text-[#AAA2B0]">
-              Two roommates. One judge. Absolutely zero peace.
+              Two roommates. One AI Judge. Zero login required.
             </p>
           </div>
         </div>
       </section>
 
-      {/* SECTION 9 — FOOTER */}
+      {/* FOOTER */}
       <footer className="relative bg-[#0A080D] py-8">
-        {/* Subtle animated yellow divider */}
         <div
           aria-hidden="true"
           className="h-0.5 w-full bg-gradient-to-r from-transparent via-[#FFD84D]/70 to-transparent mb-7"
@@ -166,7 +176,7 @@ export function LandingAftermathAndFooter({
             </div>
 
             <p className="text-xs text-[#AAA2B0] max-w-xs">
-              All roommate crimes are alleged. All kalesh is intentional. For entertainment only.
+              All roommate crimes are alleged. All drama is lighthearted. For entertainment only.
             </p>
           </div>
 
