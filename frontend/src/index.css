@@ -171,6 +171,50 @@
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
 }
 
+/* Rolled ancient parchment verdict scroll cylinders */
+.scroll-rod-left {
+  background: linear-gradient(
+    90deg,
+    #70451c 0%,
+    #d4a564 32%,
+    #efd19d 54%,
+    #a87139 84%,
+    #522e12 100%
+  );
+  border: 2px solid #3c210b;
+  box-shadow:
+    inset 0 6px 8px rgba(255, 240, 204, 0.42),
+    inset 0 -8px 12px rgba(56, 28, 10, 0.55),
+    4px 8px 22px rgba(0, 0, 0, 0.55);
+}
+
+.scroll-rod-right {
+  background: linear-gradient(
+    90deg,
+    #522e12 0%,
+    #a87139 18%,
+    #efd19d 48%,
+    #d4a564 70%,
+    #70451c 100%
+  );
+  border: 2px solid #3c210b;
+  box-shadow:
+    inset 0 6px 8px rgba(255, 240, 204, 0.42),
+    inset 0 -8px 12px rgba(56, 28, 10, 0.55),
+    -4px 8px 22px rgba(0, 0, 0, 0.55);
+}
+
+.verdict-scroll-sheet {
+  background:
+    radial-gradient(ellipse 75% 65% at 50% 45%, #f9ebd0 0%, #edd3a6 70%, #dfc08c 100%);
+  border-top: 2px solid #8a5e2c;
+  border-bottom: 2px solid #8a5e2c;
+  box-shadow:
+    inset 18px 0 24px -12px rgba(74, 42, 16, 0.45),
+    inset -18px 0 24px -12px rgba(74, 42, 16, 0.45),
+    0 24px 56px rgba(0, 0, 0, 0.65);
+}
+
 .court-gold-btn {
   background: linear-gradient(180deg, #ffe066 0%, #e6a92e 100%);
   color: #1a0f0c;
@@ -619,29 +663,6 @@
 .broken-pixel {
   animation: brokenPixelFlicker 2.1s steps(1, end) infinite;
   box-shadow: 0 0 3px rgba(255, 255, 255, 0.75);
-}
-
-@keyframes slapShake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  20% {
-    transform: translateX(-6px) rotate(-1.5deg);
-  }
-  40% {
-    transform: translateX(6px) rotate(1.5deg);
-  }
-  60% {
-    transform: translateX(-4px) rotate(-1deg);
-  }
-  80% {
-    transform: translateX(4px) rotate(1deg);
-  }
-}
-
-.anim-slap-shake {
-  animation: slapShake 420ms ease-in-out 2;
 }
 
 #root.mirror-world {

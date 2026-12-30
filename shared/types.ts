@@ -16,25 +16,6 @@ export type ReactionKey =
 export type PlayerSlot = 'player1' | 'player2';
 export type RoomStatus = 'setup' | 'p1_turn' | 'p2_turn' | 'verdict';
 export type JudgeSource = 'live' | 'fallback';
-export type SamosaAward = 1 | 3 | 5;
-
-export const SAMOSA_TO_CHAI = 5;
-export const SLAP_COST_CHAI = 8; // 1 samosa (5 chai) + 3 chai
-export const SLAP_COST_SAMOSAS = SLAP_COST_CHAI;
-
-export function splitSnacks(totalChai: number): { samosas: number; chai: number } {
-  const safe = Math.max(0, Math.floor(totalChai));
-  return {
-    samosas: Math.floor(safe / SAMOSA_TO_CHAI),
-    chai: safe % SAMOSA_TO_CHAI,
-  };
-}
-
-export interface SlapEventPayload {
-  attacker: PlayerSlot;
-  victim: PlayerSlot;
-  slappedAt: string;
-}
 
 export interface Room {
   id: string;
@@ -65,7 +46,6 @@ export interface Turn {
   reactionKey: ReactionKey;
   judgeLine?: string;
   handoffPrompt?: string;
-  samosaAward?: SamosaAward;
   judgeSource?: JudgeSource;
 }
 
@@ -96,7 +76,6 @@ export interface RoastResponse {
   judgeLine: string;
   handoffPrompt?: string;
   reactionKey: ReactionKey;
-  samosaAward?: SamosaAward;
   normalizedTranscript?: string;
 }
 
@@ -132,7 +111,6 @@ export type RealtimeEvent =
   | { type: 'PARTICIPANT_UPDATED'; payload: ParticipantProfilePayload }
   | { type: 'CASE_OPENED'; payload: Room }
   | { type: 'TURN_SUBMITTED'; payload: Turn }
-  | { type: 'PLAYER_SLAPPED'; payload: SlapEventPayload }
   | { type: 'VERDICT_REQUESTED'; payload: { requestedBy: PlayerSlot } }
   | { type: 'VERDICT_READY'; payload: Verdict }
   | { type: 'GAME_RESET' }

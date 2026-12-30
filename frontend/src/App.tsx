@@ -11,13 +11,9 @@ import type {
   RealtimeEvent,
   Room,
   RoomLobbyInfo,
-  SamosaAward,
-  SlapEventPayload,
   Turn,
   Verdict,
 } from '../../shared/types';
-import { SLAP_COST_SAMOSAS } from '../../shared/types';
-import { getSamosaAwardForReaction } from '../../shared/mockJudge';
 import { DEFAULT_P1_AVATAR, DEFAULT_P2_AVATAR } from '../../shared/avatars';
 import {
   buildJudgeCourtOpenLine,
@@ -39,9 +35,6 @@ import {
   type MemeAvailabilityReport,
 } from './lib/memeMap';
 
-const EMPTY_SAMOSAS: Record<PlayerSlot, number> = { player1: 0, player2: 0 };
-const MAX_DEBATE_TURNS = 8;
-const SLAP_SFX_PATH = '/memes/random/capcut-explosion-sound.mp3';
 import {
   generateJoinCode,
   isRealtimeConfigured,
@@ -133,15 +126,6 @@ export default function App() {
   const [room, setRoom] = useState<Room | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
-  const [samosas, setSamosas] = useState<Record<PlayerSlot, number>>(() => ({
-    ...EMPTY_SAMOSAS,
-  }));
-  const [lastSamosaAward, setLastSamosaAward] = useState<{
-    player: PlayerSlot;
-    amount: SamosaAward;
-    at: string;
-  } | null>(null);
-  const [slapAlert, setSlapAlert] = useState<SlapEventPayload | null>(null);
 
   const [sessionMode, setSessionMode] = useState<'local' | 'online'>('local');
   const [localSlot, setLocalSlot] = useState<PlayerSlot | null>(null);
@@ -181,8 +165,6 @@ export default function App() {
   const roomRef = useRef<Room | null>(null);
   const turnsRef = useRef<Turn[]>([]);
   const verdictRef = useRef<Verdict | null>(null);
-  const samosasRef = useRef<Record<PlayerSlot, number>>({ ...EMPTY_SAMOSAS });
-  const handledSlapsRef = useRef<Set<string>>(new Set());
   const sessionModeRef = useRef<'local' | 'online'>(sessionMode);
   const localSlotRef = useRef<PlayerSlot | null>(localSlot);
   const scriptModeRef = useRef<ScriptMode>(scriptMode);
@@ -202,7 +184,6 @@ export default function App() {
   roomRef.current = room;
   turnsRef.current = turns;
   verdictRef.current = verdict;
-  samosasRef.current = samosas;
   sessionModeRef.current = sessionMode;
   localSlotRef.current = localSlot;
   scriptModeRef.current = scriptMode;
@@ -404,11 +385,6 @@ export default function App() {
     setRoom(null);
     setTurns([]);
     setVerdict(null);
-    samosasRef.current = { ...EMPTY_SAMOSAS };
-    handledSlapsRef.current.clear();
-    setSamosas({ ...EMPTY_SAMOSAS });
-    setLastSamosaAward(null);
-    setSlapAlert(null);
     setWaitingForCode(null);
     setIsBuffering(false);
     setIsListening(false);
@@ -513,13 +489,8 @@ export default function App() {
         launchSeqRef.current = launchId;
         turnsRef.current = [];
         verdictRef.current = null;
-        samosasRef.current = { ...EMPTY_SAMOSAS };
-        handledSlapsRef.current.clear();
         setTurns([]);
         setVerdict(null);
-        setSamosas({ ...EMPTY_SAMOSAS });
-        setLastSamosaAward(null);
-        setSlapAlert(null);
         setIsBuffering(false);
         setIsListening(false);
         setJudgeSource(null);
@@ -567,22 +538,6 @@ export default function App() {
       setTurns(updatedTurns);
       setIsBuffering(false);
 
-      const award: SamosaAward =
-        incomingTurn.samosaAward ??
-        getSamosaAwardForReaction(incomingTurn.reactionKey, incomingTurn.transcript);
-      const nextSamosas = {
-        ...samosasRef.current,
-        [incomingTurn.player]: samosasRef.current[incomingTurn.player] + award,
-      };
-      samosasRef.current = nextSamosas;
-      setSamosas(nextSamosas);
-      setLastSamosaAward({
-        player: incomingTurn.player,
-        amount: award,
-        at: incomingTurn.submittedAt,
-      });
-      setSlapAlert(null);
-
       const nextSlot: PlayerSlot = incomingTurn.player === 'player1' ? 'player2' : 'player1';
       setRoom((prev) => {
         if (!prev) return prev;
@@ -611,33 +566,6 @@ export default function App() {
           speech,
         );
       }
-      return;
-    }
-
-    if (event.type === 'PLAYER_SLAPPED') {
-      const slap = event.payload;
-      if (handledSlapsRef.current.has(slap.slappedAt)) return;
-      handledSlapsRef.current.add(slap.slappedAt);
-
-      const nextSamosas = {
-        ...samosasRef.current,
-        [slap.attacker]: Math.max(0, samosasRef.current[slap.attacker] - SLAP_COST_SAMOSAS),
-      };
-      samosasRef.current = nextSamosas;
-      setSamosas(nextSamosas);
-      setSlapAlert(slap);
-      setIsBuffering(false);
-      setRoom((prev) => {
-        if (!prev) return prev;
-        const nextRoom: Room = {
-          ...prev,
-          status: slap.attacker === 'player1' ? 'p1_turn' : 'p2_turn',
-          currentTurn: slap.attacker,
-        };
-        roomRef.current = nextRoom;
-        return nextRoom;
-      });
-      playMemeAudio(SLAP_SFX_PATH, 0.85, mutedRef.current, undefined, undefined, 2600);
       return;
     }
 
@@ -793,11 +721,6 @@ export default function App() {
     setRoom(null);
     setTurns([]);
     setVerdict(null);
-    samosasRef.current = { ...EMPTY_SAMOSAS };
-    handledSlapsRef.current.clear();
-    setSamosas({ ...EMPTY_SAMOSAS });
-    setLastSamosaAward(null);
-    setSlapAlert(null);
     pendingEventsRef.current = [{ type: 'ROOM_CREATED', payload: lobby }];
     connectOnlineChannel(code, 'player1', cleanHostName, hostAvatar ?? DEFAULT_P1_AVATAR);
   };
@@ -960,13 +883,8 @@ export default function App() {
     roomRef.current = newRoom;
     turnsRef.current = [];
     verdictRef.current = null;
-    samosasRef.current = { ...EMPTY_SAMOSAS };
-    handledSlapsRef.current.clear();
     setTurns([]);
     setVerdict(null);
-    setSamosas({ ...EMPTY_SAMOSAS });
-    setLastSamosaAward(null);
-    setSlapAlert(null);
     setWaitingForCode(null);
     setWaitingLobbyInfo(null);
     setIsBuffering(false);
@@ -990,11 +908,6 @@ export default function App() {
     setRoom(null);
     setTurns([]);
     setVerdict(null);
-    samosasRef.current = { ...EMPTY_SAMOSAS };
-    handledSlapsRef.current.clear();
-    setSamosas({ ...EMPTY_SAMOSAS });
-    setLastSamosaAward(null);
-    setSlapAlert(null);
     setWaitingForCode(clean);
     connectOnlineChannel(clean, 'player2', guestName?.trim() || undefined);
   };
@@ -1043,8 +956,6 @@ export default function App() {
       usedFallback ? 'mock fallback' : 'live provider',
     );
 
-    const award: SamosaAward =
-      data.samosaAward ?? getSamosaAwardForReaction(data.reactionKey, transcript);
     const newTurn: Turn = {
       roomId: room.id,
       player: speaker,
@@ -1054,23 +965,14 @@ export default function App() {
       judgeLine: data.judgeLine,
       handoffPrompt: data.handoffPrompt,
       reactionKey: data.reactionKey,
-      samosaAward: award,
       judgeSource: usedFallback ? 'fallback' : 'live',
     };
 
     const updatedTurns = [...turns, newTurn];
     const nextSlot: PlayerSlot = speaker === 'player1' ? 'player2' : 'player1';
-    const nextSamosas = {
-      ...samosasRef.current,
-      [speaker]: samosasRef.current[speaker] + award,
-    };
 
     turnsRef.current = updatedTurns;
-    samosasRef.current = nextSamosas;
     setTurns(updatedTurns);
-    setSamosas(nextSamosas);
-    setLastSamosaAward({ player: speaker, amount: award, at: newTurn.submittedAt });
-    setSlapAlert(null);
     setJudgeSource(usedFallback ? 'fallback' : 'live');
     setIsBuffering(false);
     setRoom((prev) => {
@@ -1095,50 +997,6 @@ export default function App() {
       room.judgeId,
     );
     triggerReaction(data.reactionKey, data.judgeLine, speech);
-  };
-
-  const handleSlapOpponent = (attacker: PlayerSlot) => {
-    const currentRoom = roomRef.current;
-    if (!currentRoom || isBufferingRef.current || turnsRef.current.length >= MAX_DEBATE_TURNS) {
-      return;
-    }
-    if (sessionModeRef.current === 'online' && localSlotRef.current !== attacker) return;
-    if (samosasRef.current[attacker] < SLAP_COST_SAMOSAS) return;
-    if (currentRoom.currentTurn === attacker) return;
-
-    unlockJudgeAudio();
-    const victim: PlayerSlot = attacker === 'player1' ? 'player2' : 'player1';
-    const slapPayload: SlapEventPayload = {
-      attacker,
-      victim,
-      slappedAt: new Date().toISOString(),
-    };
-    handledSlapsRef.current.add(slapPayload.slappedAt);
-
-    const nextSamosas = {
-      ...samosasRef.current,
-      [attacker]: Math.max(0, samosasRef.current[attacker] - SLAP_COST_SAMOSAS),
-    };
-    samosasRef.current = nextSamosas;
-    setSamosas(nextSamosas);
-    setSlapAlert(slapPayload);
-
-    setRoom((prev) => {
-      if (!prev) return prev;
-      const nextRoom: Room = {
-        ...prev,
-        status: attacker === 'player1' ? 'p1_turn' : 'p2_turn',
-        currentTurn: attacker,
-      };
-      roomRef.current = nextRoom;
-      return nextRoom;
-    });
-
-    playMemeAudio(SLAP_SFX_PATH, 0.85, mutedRef.current, undefined, undefined, 2600);
-
-    if (sessionModeRef.current === 'online' && channelRef.current) {
-      void channelRef.current.broadcast({ type: 'PLAYER_SLAPPED', payload: slapPayload });
-    }
   };
 
   const handleReplayTurnSpeech = () => {
@@ -1192,13 +1050,8 @@ export default function App() {
     pendingVerdictSpeechRef.current = null;
     turnsRef.current = [];
     verdictRef.current = null;
-    samosasRef.current = { ...EMPTY_SAMOSAS };
-    handledSlapsRef.current.clear();
     setTurns([]);
     setVerdict(null);
-    setSamosas({ ...EMPTY_SAMOSAS });
-    setLastSamosaAward(null);
-    setSlapAlert(null);
     setIsBuffering(false);
     setIsListening(false);
     setJudgeSource(null);
@@ -1274,6 +1127,68 @@ export default function App() {
         onSelectEnterCode={() => setEntryView('join_code')}
         onCreateOnlineRoom={() => setEntryView('host_lobby')}
         onBack={() => setEntryView('landing')}
+      />
+    );
+  }
+
+  if (!preparingCourt && (currentStatus === 'p1_turn' || currentStatus === 'p2_turn') && room) {
+    return (
+      <Courtroom
+        room={room}
+        turns={turns}
+        isBuffering={isBuffering}
+        isJudgeSpeaking={isJudgeSpeaking}
+        isListening={isListening}
+        activeReaction={activeReaction}
+        reactionTriggerId={reactionTriggerId}
+        activeJudgeLine={activeJudgeLine}
+        judgeSource={judgeSource}
+        muted={muted}
+        ttsEnabled={ttsEnabled}
+        ttsSupported={ttsSupported}
+        scriptMode={scriptMode}
+        copy={copy}
+        assetReport={assetReport}
+        sessionMode={sessionMode}
+        localSlot={localSlot}
+        partnerConnected={partnerConnected}
+        deferMemeAutoPlay={deferMemeTriggerId === reactionTriggerId}
+        memePlaySignal={memePlaySignal}
+        onToggleMute={handleToggleMute}
+        onToggleTts={handleToggleTts}
+        onListeningChange={setIsListening}
+        onSpeechReady={handleTurnSpeechReady}
+        onReplayJudgeSpeech={handleReplayTurnSpeech}
+        onSubmitTurn={(transcript, voiceInput, voiceAlternatives) =>
+          void handleSubmitTurn(transcript, voiceInput, voiceAlternatives)
+        }
+        onRequestVerdict={() => void handleRequestVerdict()}
+        onReset={handleResetToSetup}
+      />
+    );
+  }
+
+  if (currentStatus === 'verdict' && room && verdict) {
+    return (
+      <VerdictCard
+        room={room}
+        verdict={verdict}
+        muted={muted}
+        scriptMode={scriptMode}
+        copy={copy}
+        assetReport={assetReport}
+        judgeSource={judgeSource}
+        canReplay={sessionMode === 'local' || localSlot === 'player1'}
+        sessionMode={sessionMode}
+        localSlot={localSlot}
+        deferMemeAutoPlay={deferVerdictMeme}
+        memePlaySignal={verdictMemePlaySignal}
+        isJudgeSpeaking={isJudgeSpeaking}
+        onSpeechReady={handleVerdictSpeechReady}
+        onReplayVerdictSpeech={handleReplayVerdictSpeech}
+        onToggleMute={handleToggleMute}
+        onReplaySameCase={handleReplaySameCase}
+        onNewCase={handleResetToSetup}
       />
     );
   }
@@ -1419,68 +1334,6 @@ export default function App() {
           />
         )}
 
-        {!preparingCourt && (currentStatus === 'p1_turn' || currentStatus === 'p2_turn') && room && (
-          <Courtroom
-            room={room}
-            turns={turns}
-            isBuffering={isBuffering}
-            isJudgeSpeaking={isJudgeSpeaking}
-            isListening={isListening}
-            activeReaction={activeReaction}
-            reactionTriggerId={reactionTriggerId}
-            activeJudgeLine={activeJudgeLine}
-            judgeSource={judgeSource}
-            muted={muted}
-            ttsEnabled={ttsEnabled}
-            ttsSupported={ttsSupported}
-            scriptMode={scriptMode}
-            copy={copy}
-            assetReport={assetReport}
-            sessionMode={sessionMode}
-            localSlot={localSlot}
-            partnerConnected={partnerConnected}
-            deferMemeAutoPlay={deferMemeTriggerId === reactionTriggerId}
-            memePlaySignal={memePlaySignal}
-            samosas={samosas}
-            lastSamosaAward={lastSamosaAward}
-            slapAlert={slapAlert}
-            onToggleMute={handleToggleMute}
-            onToggleTts={handleToggleTts}
-            onListeningChange={setIsListening}
-            onSpeechReady={handleTurnSpeechReady}
-            onReplayJudgeSpeech={handleReplayTurnSpeech}
-            onSubmitTurn={(transcript, voiceInput, voiceAlternatives) =>
-              void handleSubmitTurn(transcript, voiceInput, voiceAlternatives)
-            }
-            onSlapOpponent={handleSlapOpponent}
-            onRequestVerdict={() => void handleRequestVerdict()}
-            onReset={handleResetToSetup}
-          />
-        )}
-
-        {currentStatus === 'verdict' && room && verdict && (
-          <VerdictCard
-            room={room}
-            verdict={verdict}
-            muted={muted}
-            scriptMode={scriptMode}
-            copy={copy}
-            assetReport={assetReport}
-            judgeSource={judgeSource}
-            canReplay={sessionMode === 'local' || localSlot === 'player1'}
-            sessionMode={sessionMode}
-            localSlot={localSlot}
-            deferMemeAutoPlay={deferVerdictMeme}
-            memePlaySignal={verdictMemePlaySignal}
-            samosas={samosas}
-            isJudgeSpeaking={isJudgeSpeaking}
-            onSpeechReady={handleVerdictSpeechReady}
-            onReplayVerdictSpeech={handleReplayVerdictSpeech}
-            onToggleMute={handleToggleMute}
-            onReplaySameCase={handleReplaySameCase}
-            onNewCase={handleResetToSetup}
-          />
-        )}
       </main>
     </div>
   );
