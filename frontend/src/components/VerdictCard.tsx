@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import {
-  Trophy,
-  Gavel,
   Share2,
   Copy,
   RotateCcw,
@@ -14,14 +12,11 @@ import {
 } from 'lucide-react';
 import type { JudgeSource, PlayerSlot, Room, Verdict } from '../../../shared/types';
 import { DEFAULT_P1_AVATAR, DEFAULT_P2_AVATAR } from '../../../shared/avatars';
-import { getJudgePersona } from '../../../shared/judges';
 import type { MemeAvailabilityReport } from '../lib/memeMap';
 import type { AppCopy, ScriptMode } from '../lib/copy';
-import { JudgeAvatarArt, PlayerAvatarArt } from './CourtAvatars';
+import { PlayerAvatarArt } from './CourtAvatars';
+import { HeroLogoBadge } from './landing/LandingArtwork';
 import { MemeOverlay } from './MemeOverlay';
-import { JudgeStatusLight } from './JudgeStatusLight';
-import { ChaiIcon, SamosaIcon } from './SnackIcons';
-import { splitSnacks } from '../../../shared/types';
 
 interface VerdictCardProps {
   room: Room;
@@ -36,13 +31,87 @@ interface VerdictCardProps {
   localSlot?: PlayerSlot | null;
   deferMemeAutoPlay?: boolean;
   memePlaySignal?: number;
-  samosas?: Record<PlayerSlot, number>;
   isJudgeSpeaking?: boolean;
   onSpeechReady?: (triggerId: number) => void;
   onReplayVerdictSpeech?: () => void;
   onToggleMute: () => void;
   onReplaySameCase: () => void;
   onNewCase: () => void;
+}
+
+const CONFETTI_PIECES = [
+  { left: '4%', top: '16%', color: '#FF9F2E', rot: '-28deg', w: 12, h: 18 },
+  { left: '8%', top: '42%', color: '#E04826', rot: '18deg', w: 10, h: 14 },
+  { left: '5%', top: '76%', color: '#FFD84D', rot: '35deg', w: 13, h: 9 },
+  { left: '13%', top: '88%', color: '#F07126', rot: '-16deg', w: 11, h: 16 },
+  { left: '22%', top: '11%', color: '#FFD84D', rot: '22deg', w: 8, h: 12 },
+  { left: '72%', top: '14%', color: '#FF9F2E', rot: '-32deg', w: 11, h: 15 },
+  { left: '82%', top: '82%', color: '#E04826', rot: '24deg', w: 12, h: 17 },
+  { left: '91%', top: '26%', color: '#FFD84D', rot: '-14deg', w: 10, h: 14 },
+  { left: '94%', top: '68%', color: '#FF9F2E', rot: '38deg', w: 12, h: 10 },
+];
+
+/** Golden laurel wreath & turned wooden gavel seal matching the verdict scroll emblem. */
+function VerdictLaurelSeal() {
+  return (
+    <svg viewBox="0 0 120 120" fill="none" aria-hidden="true" className="w-28 h-28 sm:w-32 sm:h-32">
+      {/* Left laurel branch */}
+      <path d="M46 96 C22 86 16 54 32 28" stroke="#9C6B20" strokeWidth="2.8" strokeLinecap="round" />
+      {[
+        { cx: 24, cy: 76, r: -48 },
+        { cx: 20, cy: 61, r: -26 },
+        { cx: 22, cy: 45, r: -2 },
+        { cx: 29, cy: 32, r: 22 },
+        { cx: 36, cy: 88, r: -68 },
+      ].map((leaf, i) => (
+        <ellipse
+          key={`l-${i}`}
+          cx={leaf.cx}
+          cy={leaf.cy}
+          rx="8"
+          ry="3.6"
+          transform={`rotate(${leaf.r} ${leaf.cx} ${leaf.cy})`}
+          fill="#C9963A"
+          stroke="#6A4412"
+          strokeWidth="1.2"
+        />
+      ))}
+      {/* Right laurel branch */}
+      <path d="M74 96 C98 86 104 54 88 28" stroke="#9C6B20" strokeWidth="2.8" strokeLinecap="round" />
+      {[
+        { cx: 96, cy: 76, r: 48 },
+        { cx: 100, cy: 61, r: 26 },
+        { cx: 98, cy: 45, r: 2 },
+        { cx: 91, cy: 32, r: -22 },
+        { cx: 84, cy: 88, r: 68 },
+      ].map((leaf, i) => (
+        <ellipse
+          key={`r-${i}`}
+          cx={leaf.cx}
+          cy={leaf.cy}
+          rx="8"
+          ry="3.6"
+          transform={`rotate(${leaf.r} ${leaf.cx} ${leaf.cy})`}
+          fill="#C9963A"
+          stroke="#6A4412"
+          strokeWidth="1.2"
+        />
+      ))}
+      {/* Top tiny crown leaf */}
+      <circle cx="60" cy="21" r="2.8" fill="#B57E22" />
+      {/* Sound block */}
+      <ellipse cx="60" cy="80" rx="18" ry="4.5" fill="#7D3E18" stroke="#2D1406" strokeWidth="2" />
+      <rect x="42" y="75" width="36" height="6" rx="2" fill="#5D2B0E" stroke="#2D1406" strokeWidth="1.8" />
+      {/* Tilted Wooden Gavel */}
+      <g transform="rotate(-34 59 58)">
+        <rect x="55" y="56" width="8" height="32" rx="3" fill="#9E5220" stroke="#2D1406" strokeWidth="2.2" />
+        <rect x="39" y="39" width="40" height="20" rx="5" fill="#8B4316" stroke="#2D1406" strokeWidth="2.4" />
+        <rect x="43" y="38.5" width="5.5" height="21" rx="1" fill="#E8B84B" stroke="#2D1406" strokeWidth="1.6" />
+        <rect x="69.5" y="38.5" width="5.5" height="21" rx="1" fill="#E8B84B" stroke="#2D1406" strokeWidth="1.6" />
+        <path d="M51 44 H67" stroke="#F0AE73" strokeWidth="2" strokeLinecap="round" opacity="0.65" />
+      </g>
+    </svg>
+  );
 }
 
 export function VerdictCard({
@@ -52,13 +121,11 @@ export function VerdictCard({
   scriptMode,
   copy,
   assetReport,
-  judgeSource,
   canReplay = true,
   sessionMode = 'local',
   localSlot = null,
   deferMemeAutoPlay = false,
   memePlaySignal = 0,
-  samosas = { player1: 0, player2: 0 },
   isJudgeSpeaking = false,
   onSpeechReady,
   onReplayVerdictSpeech,
@@ -66,7 +133,6 @@ export function VerdictCard({
   onReplaySameCase,
   onNewCase,
 }: VerdictCardProps) {
-  // Pass-and-play always plays a winning meme; room mode plays winning for the winner and losing for the loser.
   const verdictReaction: 'verdict_win' | 'verdict_lose' =
     sessionMode === 'online' && localSlot && localSlot !== verdict.winner
       ? 'verdict_lose'
@@ -80,9 +146,6 @@ export function VerdictCard({
     verdict.winner === 'player1'
       ? room.player1Avatar ?? DEFAULT_P1_AVATAR
       : room.player2Avatar ?? DEFAULT_P2_AVATAR;
-  const judgePersona = getJudgePersona(room.judgeId);
-  const judgeDisplayName =
-    scriptMode === 'devanagari' ? judgePersona.nameHi : judgePersona.nameRoman;
   const p1Roast = verdict.roasts.find((r) => r.player === 'player1')?.line ?? '';
   const p2Roast = verdict.roasts.find((r) => r.player === 'player2')?.line ?? '';
 
@@ -123,213 +186,215 @@ export function VerdictCard({
   };
 
   return (
-    <section className="w-full max-w-5xl mx-auto space-y-6 py-2">
-      {/* Main Panel 6 Spread: Left Cream Parchment Scroll + Right Golden Action Pills */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_0.65fr] gap-5 items-center">
-        {/* Rolled Parchment Scroll matching Panel 6 */}
-        <div className="relative paper-card rounded-xl border-2 border-[#C7A167] border-l-[10px] border-r-[10px] border-l-[#D9BA84] border-r-[#C8A469] p-5 sm:p-7 shadow-[0_24px_56px_rgba(0,0,0,0.65)] space-y-5">
-          {/* Top Golden Header Ribbon ("THE PEOPLE VS. ...") */}
-          <div className="flex flex-col items-center gap-2.5 text-center">
-            <div className="-mt-8 sm:-mt-10 inline-flex items-center gap-2 rounded-lg border border-[#7A5218] bg-gradient-to-r from-[#D89427] via-[#F3C65F] to-[#D89427] px-5 py-1.5 shadow-[0_6px_16px_rgba(0,0,0,0.4)]">
-              <span className="font-editorial text-xs sm:text-sm font-black uppercase tracking-[0.14em] text-[#1A0F0A]">
-                THE PEOPLE VS. {loserName.toUpperCase()}
-              </span>
-            </div>
+    <div className="relative min-h-screen w-full overflow-x-hidden bg-[#120B09] text-[#FAF4E8] flex flex-col">
+      {/* Full-bleed warm courtroom interior backdrop */}
+      <img
+        src="/landing/mode-courtroom-bg.jpg"
+        alt=""
+        aria-hidden="true"
+        className="fixed inset-0 w-full h-full object-cover object-center blur-[2.5px] scale-[1.04] pointer-events-none select-none"
+      />
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 pointer-events-none bg-[radial-gradient(circle_at_45%_45%,rgba(34,18,12,0.22)_0%,rgba(10,5,4,0.78)_100%)]"
+      />
 
-            <div className="w-full flex items-center justify-between gap-2 flex-wrap pt-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7A5218]/40 bg-[#E8B84B]/25 px-2.5 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#3B1E14]">
-                  <Gavel className="w-3 h-3" />
-                  {copy.verdict.badge}
-                </span>
-                <JudgeStatusLight source={judgeSource} />
-              </div>
+      {/* Celebratory static confetti accents matching reference */}
+      <div aria-hidden="true" className="fixed inset-0 pointer-events-none overflow-hidden">
+        {CONFETTI_PIECES.map((c, idx) => (
+          <span
+            key={idx}
+            className="hidden sm:block absolute rounded-[2px] opacity-85 shadow-sm"
+            style={{
+              left: c.left,
+              top: c.top,
+              width: `${c.w}px`,
+              height: `${c.h}px`,
+              backgroundColor: c.color,
+              transform: `rotate(${c.rot})`,
+            }}
+          />
+        ))}
+      </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                {!muted && onReplayVerdictSpeech && (
-                  <button
-                    type="button"
-                    onClick={onReplayVerdictSpeech}
-                    className="min-h-[34px] rounded-full border border-[#2C1E19]/30 bg-[#FAF4E8] px-3 flex items-center gap-1.5 font-mono-label text-[10px] font-bold uppercase text-[#2C1E19] cursor-pointer hover:bg-white transition"
-                  >
-                    <Volume2 className="w-3.5 h-3.5 text-[#9B1D2C]" />
-                    <span className="hidden sm:inline">{copy.court.replayVerdictVoice}</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={onToggleMute}
-                  title={muted ? copy.court.unmuteAudio : copy.court.muteAudio}
-                  className={`min-h-[34px] min-w-[34px] rounded-full border px-2.5 flex items-center justify-center text-xs font-bold cursor-pointer ${
-                    muted
-                      ? 'border-[#2C1E19]/25 bg-[#E6D6BC] text-[#5A4E43]'
-                      : 'border-[#7A5218] bg-[#E8B84B] text-[#140B09]'
-                  }`}
-                >
-                  {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Core Scroll Body: Laurel + Gavel + Winner Avatar + Crimson Headline */}
-          <div className="flex flex-col sm:flex-row items-center gap-5 pt-1">
-            {/* Circular Laurel Wreath + Gavel + Winner Emblem */}
-            <div className="relative flex flex-col items-center gap-2 shrink-0">
-              <div className="relative w-24 h-24 rounded-full border-2 border-[#C89B4E] bg-[#EFE0C2] flex items-center justify-center shadow-inner">
-                <svg
-                  viewBox="0 0 80 80"
-                  aria-hidden="true"
-                  className="absolute inset-0 w-full h-full text-[#B07E28]"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <path d="M24 62C12 52 10 34 20 20" strokeLinecap="round" strokeDasharray="3 4" />
-                  <path d="M56 62C68 52 70 34 60 20" strokeLinecap="round" strokeDasharray="3 4" />
-                </svg>
-                <PlayerAvatarArt avatarId={winnerAvatar} className="w-16 h-16 rounded-full" />
-              </div>
-
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#7A5218] bg-[#E8B84B] px-3 py-0.5 font-mono-label text-[10px] font-extrabold uppercase text-[#1A0F0A]">
-                <Trophy className="w-3 h-3" />
-                <span>{copy.verdict.winnerLabel}: {winnerName}</span>
-              </div>
-
-              {(() => {
-                const winnerSnacks = splitSnacks(samosas[verdict.winner]);
-                return (
-                  <p className="inline-flex items-center gap-2 font-mono-label text-[10px] font-black text-[#4A3528]">
-                    <span className="inline-flex items-center gap-0.5">
-                      <SamosaIcon className="w-3.5 h-3.5" />
-                      {winnerSnacks.samosas}
-                    </span>
-                    <span className="inline-flex items-center gap-0.5">
-                      <ChaiIcon className="w-3.5 h-3.5" />
-                      {winnerSnacks.chai}
-                    </span>
-                  </p>
-                );
-              })()}
-            </div>
-
-            {/* Right Proclamation Column */}
-            <div className="flex-1 text-center sm:text-left space-y-2.5 min-w-0">
-              <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#6A5240]">
-                CASE: {room.caseText}
-              </p>
-
-              <h2 className="font-editorial font-black text-2xl sm:text-4xl uppercase leading-[1.05] tracking-tight text-[#B61D2E]">
-                {scriptMode === 'devanagari'
-                  ? `दोषी करार — ${winnerName} जीते!`
-                  : `GUILTY! ${winnerName.toUpperCase()} WINS CASE!`}
-              </h2>
-
-              <p className="text-sm sm:text-base font-bold italic text-[#2B1D16] leading-relaxed">
-                “{verdict.ruling}”
-              </p>
-
-              <div className="inline-flex items-center gap-1.5 font-editorial italic font-bold text-xs text-[#5A4537]">
-                <JudgeAvatarArt judgeId={room.judgeId} className="w-6 h-6" />
-                <span>— {judgeDisplayName}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Centered Brass-Flanked SENTENCE Divider matching Panel 6 */}
-          <div className="space-y-2.5 pt-2">
-            <div className="flex items-center gap-3">
-              <div className="h-[1px] flex-1 bg-[#B38E58]" />
-              <span className="font-editorial text-xs sm:text-sm font-black uppercase tracking-[0.16em] text-[#B61D2E]">
-                SENTENCE // {copy.verdict.punishmentTitle}
-              </span>
-              <div className="h-[1px] flex-1 bg-[#B38E58]" />
-            </div>
-
-            <div className="rounded-xl border border-[#C7A167] bg-[#FAF4E8]/90 px-4 py-3 text-center space-y-1.5">
-              <p className="text-base sm:text-lg font-editorial font-extrabold text-[#1B1210] leading-snug">
-                {verdict.punishment}
-              </p>
-              <span className="inline-block rounded-full border border-[#B61D2E]/50 bg-[#B61D2E]/10 px-2.5 py-0.5 font-mono-label text-[10px] font-black uppercase text-[#B61D2E]">
-                GUILTY: {loserName}
-              </span>
-            </div>
-
-            <p className="text-center font-mono-label text-[10px] sm:text-[11px] font-black uppercase tracking-[0.16em] text-[#4A3528] pt-1">
-              {copy.verdict.courtClosed}
-            </p>
-          </div>
-        </div>
-
-        {/* Right Action Pill Column matching Panel 6 (Play Again / Share Verdict / New Case) */}
-        <div className="flex flex-col gap-3.5 justify-center">
-          {canReplay && (
-            <button
-              type="button"
-              onClick={onReplaySameCase}
-              className="court-gold-btn w-full min-h-[56px] rounded-full px-6 py-3 text-base font-editorial font-extrabold text-[#1A0F0A] flex items-center justify-center gap-2.5 cursor-pointer"
-            >
-              <RotateCcw className="w-5 h-5" />
-              <span>{copy.verdict.replaySame}</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => void handleShare()}
-            className="court-gold-btn w-full min-h-[56px] rounded-full px-6 py-3 text-base font-editorial font-extrabold text-[#1A0F0A] flex items-center justify-center gap-2.5 cursor-pointer"
-          >
-            {copied ? (
-              <>
-                <Check className="w-5 h-5" />
-                <span>{copy.verdict.copiedToast}</span>
-              </>
-            ) : typeof navigator !== 'undefined' && 'share' in navigator ? (
-              <>
-                <Share2 className="w-5 h-5" />
-                <span>{copy.verdict.shareButton}</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-5 h-5" />
-                <span>{copy.verdict.shareButton}</span>
-              </>
-            )}
-          </button>
-
+      {/* FIRST VIEWPORT: Pure simple rolled parchment verdict scroll + buttons */}
+      <div className="relative z-10 min-h-screen w-full flex flex-col">
+        {/* Ultra-minimal top bar: Logo left + subtle audio controls right */}
+        <header className="w-full max-w-7xl mx-auto px-4 sm:px-6 pt-3 pb-1 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={onNewCase}
-            className="w-full min-h-[52px] rounded-full border border-[#E8B84B]/45 bg-[#1B110E]/95 hover:border-[#F3C65F] hover:bg-[#2A1B17] px-6 py-3 text-sm font-editorial font-bold uppercase tracking-wide text-[#FAF4E8] flex items-center justify-center gap-2 shadow-[0_12px_28px_rgba(0,0,0,0.45)] transition cursor-pointer"
+            className="inline-flex items-center gap-2 group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] rounded-md"
+            title={copy.verdict.newCase}
           >
-            <PlusCircle className="w-4 h-4 text-[#F3C65F]" />
-            <span>{copy.verdict.newCase}</span>
+            <HeroLogoBadge className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 transition-transform duration-200 group-hover:-rotate-6 drop-shadow-[0_3px_8px_rgba(0,0,0,0.65)]" />
+            <span className="leading-[0.86] font-comic-title uppercase -rotate-2 drop-shadow-[0_2px_0_#1B0E08] text-left">
+              <span className="block text-[14px] sm:text-[16px] tracking-wide text-[#FFF8EA]">
+                COURT
+              </span>
+              <span className="block text-[14px] sm:text-[16px] tracking-wide text-[#FFCF3E]">
+                KALESH
+              </span>
+            </span>
           </button>
-        </div>
-      </div>
 
-      {/* Preserved Lower Verdict Console: Winner/Loser Meme + Final Double Roast */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-        <div className="court-wood-panel rounded-2xl p-4 space-y-2.5">
-          <div className="flex items-center justify-between gap-2 px-1">
-            <span
-              className={`inline-block rounded-full px-2.5 py-0.5 font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#140B09] ${
-                verdictReaction === 'verdict_win' ? 'bg-[#E8B84B]' : 'bg-[#FF6B8A]'
+          <div className="flex items-center gap-2">
+            {!muted && onReplayVerdictSpeech && (
+              <button
+                type="button"
+                onClick={onReplayVerdictSpeech}
+                className="h-9 rounded-full border border-[#E8B84B]/45 bg-[#1B100C]/85 hover:border-[#FFD84D] px-3 flex items-center gap-1.5 font-mono-label text-[10px] font-bold uppercase text-[#FFE484] transition cursor-pointer"
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Replay</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onToggleMute}
+              title={muted ? copy.court.unmuteAudio : copy.court.muteAudio}
+              aria-label={muted ? copy.court.unmuteAudio : copy.court.muteAudio}
+              className={`h-9 w-9 rounded-full border flex items-center justify-center transition cursor-pointer ${
+                muted
+                  ? 'border-white/20 bg-[#1B100C]/85 text-[#BFB0A6]'
+                  : 'border-[#F3C65F] bg-[#E8B84B] text-[#140B09]'
               }`}
             >
-              {verdictReaction === 'verdict_win'
-                ? copy.verdict.winnerLabel
-                : copy.verdict.loserLabel}
-            </span>
-            <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#CBB8AC]">
-              {sessionMode === 'online'
-                ? verdictReaction === 'verdict_win'
-                  ? 'Winner meme'
-                  : 'Loser meme'
-                : 'Pass & play · Winning meme'}
-            </span>
+              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            </button>
+          </div>
+        </header>
+
+        {/* Centered Scroll + Right Action Buttons */}
+        <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-8">
+          {/* Rolled Ancient Parchment Scroll */}
+          <div className="relative w-full max-w-[660px] flex items-stretch">
+            {/* Left cylindrical scroll rod */}
+            <div
+              aria-hidden="true"
+              className="scroll-rod-left -my-3 w-6 sm:w-8 rounded-full shrink-0 z-10"
+            />
+
+            {/* Main Parchment Sheet */}
+            <div className="verdict-scroll-sheet relative flex-1 -mx-1 px-5 sm:px-9 py-6 sm:py-8 text-[#1E120A] flex flex-col items-center text-center gap-4">
+              {/* Top overlapping golden ribbon */}
+              <div className="-mt-10 sm:-mt-12 rounded-md border-2 border-[#6E4412] bg-gradient-to-b from-[#FFE37A] to-[#F1B22C] px-5 sm:px-7 py-1 shadow-[0_6px_14px_rgba(0,0,0,0.45)]">
+                <span className="font-condensed-punch font-extrabold italic uppercase tracking-[0.08em] text-xs sm:text-sm text-[#1C0F06]">
+                  THE PEOPLE VS. {loserName.toUpperCase()}
+                </span>
+              </div>
+
+              {/* Laurel + Gavel Seal (left) and Verdict Headline + Ruling (right) */}
+              <div className="w-full flex flex-col sm:flex-row items-center gap-4 sm:gap-6 pt-1">
+                <div className="shrink-0 flex flex-col items-center gap-1">
+                  <VerdictLaurelSeal />
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-[#8A5E2C]/55 bg-[#FBF1DA]/85 pl-1 pr-2.5 py-0.5">
+                    <PlayerAvatarArt
+                      avatarId={winnerAvatar}
+                      framed={false}
+                      className="w-6 h-5 rounded-full overflow-hidden"
+                    />
+                    <span className="font-mono-label text-[10px] font-extrabold uppercase text-[#3C220E]">
+                      {winnerName} wins
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex-1 space-y-2.5 min-w-0">
+                  <h1 className="font-condensed-punch font-extrabold uppercase leading-[0.95] tracking-[0.01em] text-3xl sm:text-[2.6rem] text-[#8E1B16]">
+                    {scriptMode === 'devanagari'
+                      ? `${loserName} दोषी करार। ${winnerName} जीते!`
+                      : `GUILTY! ${winnerName.toUpperCase()} WINS.`}
+                  </h1>
+
+                  <p className="text-sm sm:text-[15px] font-semibold italic text-[#382315] leading-snug max-w-md mx-auto">
+                    “{verdict.ruling}”
+                  </p>
+                </div>
+              </div>
+
+              {/* Simple SENTENCE Divider + Outlined Punishment Box */}
+              <div className="w-full space-y-2 pt-1">
+                <div className="flex items-center gap-3">
+                  <div className="h-[1.5px] flex-1 bg-[#B3864C]/75" />
+                  <span className="font-condensed-punch font-extrabold italic uppercase tracking-[0.12em] text-sm sm:text-base text-[#8E1B16]">
+                    SENTENCE
+                  </span>
+                  <div className="h-[1.5px] flex-1 bg-[#B3864C]/75" />
+                </div>
+
+                <div className="rounded-lg border-2 border-[#B3864C]/80 bg-[#F9ECD2]/45 px-4 py-3">
+                  <p className="font-editorial text-base sm:text-xl font-extrabold text-[#1E120A] leading-snug">
+                    {verdict.punishment}
+                  </p>
+                </div>
+              </div>
+
+              <p className="font-condensed-punch font-extrabold uppercase tracking-[0.12em] text-xs sm:text-sm text-[#341E0F] pt-0.5">
+                {scriptMode === 'devanagari'
+                  ? 'इंसाफ़ हो गया। शायद।'
+                  : 'JUSTICE HAS BEEN SERVED. PROBABLY.'}
+              </p>
+            </div>
+
+            {/* Right cylindrical scroll rod */}
+            <div
+              aria-hidden="true"
+              className="scroll-rod-right -my-3 w-6 sm:w-8 rounded-full shrink-0 z-10"
+            />
           </div>
 
+          {/* Clean Right Action Pills matching reference: Play Again (Gold) / Share Verdict (Outlined Dark) */}
+          <div className="flex flex-col gap-3 w-full max-w-[230px] shrink-0">
+            {canReplay && (
+              <button
+                type="button"
+                onClick={onReplaySameCase}
+                className="hero-pill-gold w-full min-h-[54px] rounded-full px-6 py-3 text-base font-editorial font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" strokeWidth={2.6} />
+                <span>Play Again</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void handleShare()}
+              className="hero-pill-outline w-full min-h-[54px] rounded-full px-6 py-3 text-base font-editorial font-bold flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {copied ? (
+                <>
+                  <Check className="w-4 h-4 text-[#FFE484]" />
+                  <span>{copy.verdict.copiedToast}</span>
+                </>
+              ) : typeof navigator !== 'undefined' && 'share' in navigator ? (
+                <>
+                  <Share2 className="w-4 h-4" />
+                  <span>Share Verdict</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-4 h-4" />
+                  <span>Share Verdict</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onNewCase}
+              className="mt-1 inline-flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#E8D8C8]/85 hover:text-[#FFE484] transition cursor-pointer"
+            >
+              <PlusCircle className="w-3.5 h-3.5" />
+              <span>{copy.verdict.newCase}</span>
+            </button>
+          </div>
+        </main>
+      </div>
+
+      {/* BELOW THE FOLD: Winner/Loser Meme Audio & Final Roasts (always mounted so audio plays automatically) */}
+      <section className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 pb-8 pt-2 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <div className="court-wood-panel rounded-2xl p-3.5">
           <MemeOverlay
             reactionKey={verdictReaction}
             triggerId={triggerId}
@@ -344,8 +409,7 @@ export function VerdictCard({
           />
         </div>
 
-        {/* Final Double Roast / Online Private Roast */}
-        <div className="court-wood-panel rounded-2xl p-4 sm:p-5 space-y-3">
+        <div className="court-wood-panel rounded-2xl p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-1.5 font-mono-label text-xs font-extrabold uppercase tracking-wide text-[#F5D67B]">
               <Sparkles className="w-4 h-4 text-[#E8B84B]" />
@@ -367,7 +431,7 @@ export function VerdictCard({
 
           {sessionMode === 'online' && localSlot ? (
             <div
-              className={`rounded-xl border p-4 bg-[#120B0A]/90 ${
+              className={`rounded-xl border p-3.5 bg-[#120B0A]/90 ${
                 localSlot === 'player1' ? 'border-[#E8B84B]/55' : 'border-[#22E6FF]/55'
               }`}
             >
@@ -383,17 +447,17 @@ export function VerdictCard({
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
-              <div className="rounded-xl border border-[#E8B84B]/45 bg-[#120B0A]/90 p-3.5">
-                <p className="font-mono-label text-xs font-bold uppercase text-[#F5D67B] mb-1">
+            <div className="space-y-2.5">
+              <div className="rounded-xl border border-[#E8B84B]/40 bg-[#120B0A]/90 p-3">
+                <p className="font-mono-label text-[11px] font-bold uppercase text-[#F5D67B] mb-0.5">
                   {room.player1Name}
                 </p>
                 <p className="text-xs sm:text-sm font-semibold text-[#FAF4E8] leading-relaxed">
                   {p1Roast}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#22E6FF]/45 bg-[#120B0A]/90 p-3.5">
-                <p className="font-mono-label text-xs font-bold uppercase text-[#8beeff] mb-1">
+              <div className="rounded-xl border border-[#22E6FF]/40 bg-[#120B0A]/90 p-3">
+                <p className="font-mono-label text-[11px] font-bold uppercase text-[#8beeff] mb-0.5">
                   {room.player2Name}
                 </p>
                 <p className="text-xs sm:text-sm font-semibold text-[#FAF4E8] leading-relaxed">
@@ -403,7 +467,7 @@ export function VerdictCard({
             </div>
           )}
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }
