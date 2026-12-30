@@ -83,69 +83,200 @@ export function HeroLogoBadge(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-/** Richly inked wooden courtroom gavel positioned beside the stacked hero title. */
+/** Realistic turned-mahogany courtroom gavel & sound block with animated "ORDER!" double-strike. */
 export function HeroComicGavel(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 120 120" fill="none" aria-hidden="true" {...props}>
-      {/* Motion accent lines */}
-      <path d="M18 38 L28 42" stroke="#FFE9A3" strokeWidth="3.2" strokeLinecap="round" opacity="0.9" />
-      <path d="M26 22 L34 31" stroke="#FFE9A3" strokeWidth="3.2" strokeLinecap="round" opacity="0.9" />
-      {/* Gavel handle */}
-      <g transform="rotate(-12 62 56)">
-        <path
-          d="M58 56 L68 56 L74 104 C74 108 69 111 63 111 C57 111 52 108 52 104 L58 56 Z"
-          fill="url(#gavelHandle)"
-          stroke="#1B0E08"
-          strokeWidth="3.5"
-          strokeLinejoin="round"
-        />
-        <ellipse cx="63" cy="104" rx="10" ry="3.5" fill="#7A3E14" stroke="#1B0E08" strokeWidth="2.5" />
-      </g>
-      {/* Sound block resting underneath */}
-      <path
-        d="M56 106 L104 106 C106 106 107 109 105 112 L55 112 C53 109 54 106 56 106 Z"
-        fill="#753915"
-        stroke="#1B0E08"
-        strokeWidth="3"
-      />
-      {/* Gavel head tilted diagonally */}
-      <g transform="rotate(34 56 44)">
-        <rect
-          x="26"
-          y="24"
-          width="60"
-          height="38"
-          rx="9"
-          fill="url(#gavelWood)"
-          stroke="#1B0E08"
-          strokeWidth="4"
-        />
-        {/* Brass rings */}
-        <rect x="33" y="23" width="8" height="40" rx="2" fill="url(#gavelBrass)" stroke="#1B0E08" strokeWidth="3" />
-        <rect x="71" y="23" width="8" height="40" rx="2" fill="url(#gavelBrass)" stroke="#1B0E08" strokeWidth="3" />
-        {/* Top glossy highlight */}
-        <path d="M44 31 H67" stroke="#FFD699" strokeWidth="3" strokeLinecap="round" opacity="0.6" />
-        {/* Left/right end caps */}
-        <ellipse cx="26" cy="43" rx="6" ry="16" fill="#C97B2E" stroke="#1B0E08" strokeWidth="3.5" />
-        <ellipse cx="86" cy="43" rx="6" ry="16" fill="#8C4818" stroke="#1B0E08" strokeWidth="3.5" />
-      </g>
+    <svg viewBox="0 0 180 150" fill="none" aria-hidden="true" {...props}>
       <defs>
-        <linearGradient id="gavelWood" x1="56" y1="24" x2="56" y2="62" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#E18D3C" />
-          <stop offset="0.55" stopColor="#A9581C" />
-          <stop offset="1" stopColor="#692F0E" />
+        <linearGradient id="gavelBarrelGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#9E4A1E" />
+          <stop offset="22%" stopColor="#D67C3A" />
+          <stop offset="48%" stopColor="#8F4016" />
+          <stop offset="78%" stopColor="#5C240B" />
+          <stop offset="100%" stopColor="#3B1506" />
         </linearGradient>
-        <linearGradient id="gavelHandle" x1="52" y1="82" x2="74" y2="82" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#C9762C" />
-          <stop offset="0.5" stopColor="#944B16" />
-          <stop offset="1" stopColor="#5E290C" />
+        <linearGradient id="gavelFaceGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#B85C28" />
+          <stop offset="50%" stopColor="#7C3411" />
+          <stop offset="100%" stopColor="#431807" />
         </linearGradient>
-        <linearGradient id="gavelBrass" x1="0" y1="23" x2="0" y2="63" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#FFF099" />
-          <stop offset="0.5" stopColor="#E8A92C" />
-          <stop offset="1" stopColor="#A36610" />
+        <linearGradient id="gavelHandleGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#C46C30" />
+          <stop offset="32%" stopColor="#E1924E" />
+          <stop offset="68%" stopColor="#7A3412" />
+          <stop offset="100%" stopColor="#3F1807" />
+        </linearGradient>
+        <linearGradient id="gavelBrassGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#FFF4B0" />
+          <stop offset="28%" stopColor="#F5C344" />
+          <stop offset="62%" stopColor="#C28114" />
+          <stop offset="88%" stopColor="#FFE17A" />
+          <stop offset="100%" stopColor="#875209" />
+        </linearGradient>
+        <linearGradient id="soundBlockTop" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#6D2F12" />
+          <stop offset="35%" stopColor="#B56129" />
+          <stop offset="68%" stopColor="#8C4218" />
+          <stop offset="100%" stopColor="#4E1E09" />
+        </linearGradient>
+        <linearGradient id="soundBlockSide" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#3A1506" />
+          <stop offset="28%" stopColor="#7F3914" />
+          <stop offset="58%" stopColor="#5E270C" />
+          <stop offset="100%" stopColor="#2B0F04" />
         </linearGradient>
       </defs>
+
+      {/* Ambient ground shadow under sound block */}
+      <ellipse cx="52" cy="128" rx="44" ry="9" fill="#0A0402" opacity="0.58" />
+
+      {/* Synchronized golden impact shockwave rings */}
+      <g
+        className="anim-gavel-ring"
+        style={{ transformOrigin: '52px 111px', transformBox: 'view-box' }}
+      >
+        <ellipse cx="52" cy="111" rx="34" ry="9" stroke="#FFE47A" strokeWidth="2.5" opacity="0.9" />
+        <ellipse cx="52" cy="111" rx="46" ry="12" stroke="#F5B832" strokeWidth="1.6" opacity="0.6" />
+      </g>
+
+      {/* Turned walnut courtroom sound block */}
+      <g
+        className="anim-gavel-block"
+        style={{ transformOrigin: '52px 116px', transformBox: 'view-box' }}
+      >
+        {/* Lower stepped rim */}
+        <path
+          d="M12 117 C12 111 92 111 92 117 L95 123 C95 131 9 131 9 123 Z"
+          fill="url(#soundBlockSide)"
+          stroke="#190B05"
+          strokeWidth="2.6"
+        />
+        {/* Upper cylinder wall */}
+        <path
+          d="M17 109 L87 109 L89 117 C89 123 15 123 15 117 Z"
+          fill="url(#soundBlockSide)"
+          stroke="#190B05"
+          strokeWidth="2.4"
+        />
+        {/* Polished top surface */}
+        <ellipse
+          cx="52"
+          cy="109"
+          rx="35"
+          ry="8.5"
+          fill="url(#soundBlockTop)"
+          stroke="#190B05"
+          strokeWidth="2.4"
+        />
+        {/* Recessed center ring on top */}
+        <ellipse
+          cx="52"
+          cy="109"
+          rx="23"
+          ry="5"
+          fill="none"
+          stroke="#4B1D0A"
+          strokeWidth="1.4"
+          opacity="0.7"
+        />
+        {/* Brass trim ring */}
+        <ellipse
+          cx="52"
+          cy="115"
+          rx="36"
+          ry="7.5"
+          fill="none"
+          stroke="#E5B03B"
+          strokeWidth="1.4"
+          opacity="0.55"
+        />
+        {/* Front highlight */}
+        <path d="M26 106 Q52 101 77 106" stroke="#F0B173" strokeWidth="1.8" strokeLinecap="round" opacity="0.45" />
+      </g>
+
+      {/* Comic / golden strike lines bursting outward from striking face */}
+      <g
+        className="anim-gavel-burst"
+        style={{ transformOrigin: '50px 104px', transformBox: 'view-box' }}
+      >
+        <path d="M19 98 L7 91" stroke="#FFF0A8" strokeWidth="3.2" strokeLinecap="round" />
+        <path d="M16 106 L4 107" stroke="#FFD046" strokeWidth="2.8" strokeLinecap="round" />
+        <path d="M86 96 L100 88" stroke="#FFF0A8" strokeWidth="3" strokeLinecap="round" />
+        <path d="M31 89 L23 76" stroke="#FFD046" strokeWidth="2.4" strokeLinecap="round" />
+      </g>
+
+      {/* Articulated real courtroom hammer pivoting from grip end (154, 86) */}
+      <g
+        className="anim-gavel-strike"
+        style={{ transformOrigin: '154px 86px', transformBox: 'view-box' }}
+      >
+        {/* Long slender turned mahogany handle */}
+        <path
+          d="M57 54 L144 82 C148 80 154 79 158 82 C164 85 164 93 158 96 C153 98 147 96 143 92 L54 64 Z"
+          fill="url(#gavelHandleGrad)"
+          stroke="#1A0B05"
+          strokeWidth="2.6"
+          strokeLinejoin="round"
+        />
+        {/* Subtle turned lathe grooves & neck rings on handle */}
+        <path d="M74 59.5 L72 69" stroke="#3B1506" strokeWidth="1.6" opacity="0.65" />
+        <path d="M126 76 L124 85" stroke="#3B1506" strokeWidth="1.6" opacity="0.6" />
+        <path d="M138 79.5 L136 89.5" stroke="#E5B03B" strokeWidth="2.2" opacity="0.7" />
+        {/* Specular highlight along top of handle */}
+        <path d="M62 56.5 L146 83.5" stroke="#FFE0B2" strokeWidth="1.5" strokeLinecap="round" opacity="0.55" />
+
+        {/* Brass ferrule collar where handle joins head */}
+        <g transform="rotate(17.5 60 59)">
+          <rect x="52" y="51" width="14" height="16" rx="2" fill="url(#gavelBrassGrad)" stroke="#1A0B05" strokeWidth="2.2" />
+        </g>
+
+        {/* Gavel Head (hourglass-turned mallet perpendicular to handle) */}
+        <g transform="rotate(17.5 56 58)">
+          {/* Stepped bottom striking base */}
+          <path
+            d="M36 87 C36 82 76 82 76 87 L78 96 C78 103 34 103 34 96 Z"
+            fill="url(#gavelBarrelGrad)"
+            stroke="#1A0B05"
+            strokeWidth="2.8"
+          />
+          <ellipse cx="56" cy="96" rx="22" ry="6.2" fill="url(#gavelFaceGrad)" stroke="#1A0B05" strokeWidth="2.4" />
+          <ellipse cx="56" cy="96" rx="14" ry="3.4" fill="none" stroke="#341205" strokeWidth="1.2" opacity="0.65" />
+
+          {/* Lower brass ferrule band */}
+          <rect x="35.5" y="79.5" width="41" height="8" rx="2.5" fill="url(#gavelBrassGrad)" stroke="#1A0B05" strokeWidth="2.4" />
+          <path d="M40 82 H62" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.6" />
+
+          {/* Hourglass-turned central barrel */}
+          <path
+            d="M36.5 34 Q42 57 36.5 80 L75.5 80 Q70 57 75.5 34 Z"
+            fill="url(#gavelBarrelGrad)"
+            stroke="#1A0B05"
+            strokeWidth="2.8"
+            strokeLinejoin="round"
+          />
+          {/* Turned waist detail + wood grain highlights */}
+          <path d="M44 37 Q48 57 44 77" stroke="#F0AE73" strokeWidth="2.4" strokeLinecap="round" opacity="0.38" />
+          <path d="M52 38 Q54 57 52 76" stroke="#3B1506" strokeWidth="1.3" opacity="0.35" />
+          <path d="M64 38 Q61 57 64 76" stroke="#2D0F04" strokeWidth="1.8" opacity="0.4" />
+
+          {/* Subtle center brass inlay band */}
+          <path d="M39.5 55 Q56 58 72.5 55" stroke="url(#gavelBrassGrad)" strokeWidth="3.8" strokeLinecap="round" />
+
+          {/* Upper brass ferrule band */}
+          <rect x="35.5" y="27.5" width="41" height="8" rx="2.5" fill="url(#gavelBrassGrad)" stroke="#1A0B05" strokeWidth="2.4" />
+          <path d="M40 30 H62" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.65" />
+
+          {/* Stepped top face */}
+          <path
+            d="M34 21 C34 14 78 14 78 21 L76 28 C76 32 36 32 36 28 Z"
+            fill="url(#gavelBarrelGrad)"
+            stroke="#1A0B05"
+            strokeWidth="2.8"
+          />
+          <ellipse cx="56" cy="20" rx="22" ry="6.2" fill="url(#gavelFaceGrad)" stroke="#1A0B05" strokeWidth="2.4" />
+          <ellipse cx="56" cy="20" rx="14" ry="3.4" fill="none" stroke="#E8A972" strokeWidth="1.2" opacity="0.45" />
+        </g>
+      </g>
     </svg>
   );
 }
