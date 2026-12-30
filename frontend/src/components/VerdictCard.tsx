@@ -123,121 +123,205 @@ export function VerdictCard({
   };
 
   return (
-    <section className="w-full max-w-3xl mx-auto space-y-5 py-2">
-      {/* Main Stamped Court Judgment Paper matching Landing Page Section 6 */}
-      <div className="relative paper-card border-[3px] border-[#0A080D] p-5 sm:p-7 shadow-[8px_8px_0_#FF3F91] space-y-5">
-        {/* Masking tape strip */}
-        <span
-          aria-hidden="true"
-          className="absolute -top-3 left-10 w-20 h-4 bg-[#E3D1AE] border border-[#0A080D]/25 -rotate-2"
-        />
+    <section className="w-full max-w-5xl mx-auto space-y-6 py-2">
+      {/* Main Panel 6 Spread: Left Cream Parchment Scroll + Right Golden Action Pills */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_0.65fr] gap-5 items-center">
+        {/* Rolled Parchment Scroll matching Panel 6 */}
+        <div className="relative paper-card rounded-xl border-2 border-[#C7A167] border-l-[10px] border-r-[10px] border-l-[#D9BA84] border-r-[#C8A469] p-5 sm:p-7 shadow-[0_24px_56px_rgba(0,0,0,0.65)] space-y-5">
+          {/* Top Golden Header Ribbon ("THE PEOPLE VS. ...") */}
+          <div className="flex flex-col items-center gap-2.5 text-center">
+            <div className="-mt-8 sm:-mt-10 inline-flex items-center gap-2 rounded-lg border border-[#7A5218] bg-gradient-to-r from-[#D89427] via-[#F3C65F] to-[#D89427] px-5 py-1.5 shadow-[0_6px_16px_rgba(0,0,0,0.4)]">
+              <span className="font-editorial text-xs sm:text-sm font-black uppercase tracking-[0.14em] text-[#1A0F0A]">
+                THE PEOPLE VS. {loserName.toUpperCase()}
+              </span>
+            </div>
 
-        {/* Animated Red WINNER Rubber Stamp */}
-        <div className="anim-stamp-slam hidden sm:block absolute top-5 right-5 z-10 border-[3px] border-[#C82333] bg-[#F3E8D2]/95 px-3 py-1 shadow-[2px_2px_0_rgba(182,29,46,0.3)] pointer-events-none">
-          <span className="font-editorial text-lg sm:text-xl font-black uppercase tracking-widest text-[#B61D2E]">
-            {copy.verdict.winnerLabel}
-          </span>
-        </div>
+            <div className="w-full flex items-center justify-between gap-2 flex-wrap pt-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7A5218]/40 bg-[#E8B84B]/25 px-2.5 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#3B1E14]">
+                  <Gavel className="w-3 h-3" />
+                  {copy.verdict.badge}
+                </span>
+                <JudgeStatusLight source={judgeSource} />
+              </div>
 
-        {/* Top Header Bar */}
-        <div className="flex items-center justify-between gap-2 sm:pr-28">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 rounded border-2 border-[#0A080D] bg-[#FFD84D] px-2.5 py-1 font-mono-label text-[11px] font-bold uppercase text-[#0A080D] -rotate-1 shadow-[2px_2px_0_#0A080D]">
-              <Gavel className="w-3.5 h-3.5" />
-              {copy.verdict.badge}
-            </span>
-            <JudgeStatusLight source={judgeSource} />
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {!muted && onReplayVerdictSpeech && (
-              <button
-                type="button"
-                onClick={onReplayVerdictSpeech}
-                className="min-h-[36px] rounded-md border-2 border-[#0A080D] bg-[#22E6FF] px-2.5 flex items-center gap-1.5 font-mono-label text-[11px] font-bold uppercase text-[#0A080D] cursor-pointer shadow-[2px_2px_0_#0A080D] hover:-translate-y-0.5 transition"
-              >
-                <Volume2 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{copy.court.replayVerdictVoice}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onToggleMute}
-              title={muted ? copy.court.unmuteAudio : copy.court.muteAudio}
-              className={`min-h-[36px] min-w-[36px] rounded-md border-2 border-[#0A080D] px-2.5 flex items-center justify-center gap-1 text-xs font-bold cursor-pointer shadow-[2px_2px_0_#0A080D] ${
-                muted ? 'bg-[#141119] text-[#AAA2B0]' : 'bg-[#FFD84D] text-[#0A080D]'
-              }`}
-            >
-              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
-
-        {/* Document Heading */}
-        <div className="border-b-2 border-[#0A080D]/20 pb-3 sm:pr-24">
-          <div className="flex items-start justify-between gap-2">
-            <h2 className="font-editorial font-extrabold text-2xl sm:text-3xl uppercase tracking-tight text-[#16111C]">
-              {scriptMode === 'devanagari' ? 'अदालत का अंतिम निर्णय।' : 'THE COURT HAS DECIDED.'}
-            </h2>
-            <span className="sm:hidden shrink-0 border-2 border-[#C82333] bg-[#F3E8D2] px-2 py-0.5 font-editorial text-xs font-black uppercase tracking-wider text-[#B61D2E] -rotate-6">
-              {copy.verdict.winnerLabel}
-            </span>
-          </div>
-          <p className="font-mono-label text-xs font-bold uppercase tracking-wider text-[#5A4E63] mt-1">
-            CASE: {room.caseText}
-          </p>
-        </div>
-
-        {/* Winner Spotlight Row */}
-        <div className="grid grid-cols-[1fr_auto] gap-4 items-center rounded-lg border-2 border-[#0A080D] bg-[#FAF4E8] p-4 shadow-[4px_4px_0_#0A080D]">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <PlayerAvatarArt avatarId={winnerAvatar} className="w-24 h-[68px] sm:w-28 sm:h-20" />
-            <div className="min-w-0">
-              <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#5A4E63]">
-                VERDICT ISSUED TO // {copy.verdict.winnerLabel}
-              </p>
-              <h3 className="font-editorial font-extrabold text-2xl sm:text-4xl uppercase leading-tight text-[#16111C] truncate">
-                {winnerName}
-              </h3>
+              <div className="flex items-center gap-2 shrink-0">
+                {!muted && onReplayVerdictSpeech && (
+                  <button
+                    type="button"
+                    onClick={onReplayVerdictSpeech}
+                    className="min-h-[34px] rounded-full border border-[#2C1E19]/30 bg-[#FAF4E8] px-3 flex items-center gap-1.5 font-mono-label text-[10px] font-bold uppercase text-[#2C1E19] cursor-pointer hover:bg-white transition"
+                  >
+                    <Volume2 className="w-3.5 h-3.5 text-[#9B1D2C]" />
+                    <span className="hidden sm:inline">{copy.court.replayVerdictVoice}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onToggleMute}
+                  title={muted ? copy.court.unmuteAudio : copy.court.muteAudio}
+                  className={`min-h-[34px] min-w-[34px] rounded-full border px-2.5 flex items-center justify-center text-xs font-bold cursor-pointer ${
+                    muted
+                      ? 'border-[#2C1E19]/25 bg-[#E6D6BC] text-[#5A4E43]'
+                      : 'border-[#7A5218] bg-[#E8B84B] text-[#140B09]'
+                  }`}
+                >
+                  {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
           </div>
 
-          <div className="rounded-md border-2 border-[#0A080D] bg-[#FFD84D] px-3 py-2 text-center shadow-[3px_3px_0_#FF3F91] shrink-0">
-            <Trophy className="w-6 h-6 text-[#0A080D] mx-auto" />
-            <p className="font-mono-label text-[9px] font-extrabold uppercase tracking-wider text-[#0A080D] mt-0.5">
-              CASE WON
+          {/* Core Scroll Body: Laurel + Gavel + Winner Avatar + Crimson Headline */}
+          <div className="flex flex-col sm:flex-row items-center gap-5 pt-1">
+            {/* Circular Laurel Wreath + Gavel + Winner Emblem */}
+            <div className="relative flex flex-col items-center gap-2 shrink-0">
+              <div className="relative w-24 h-24 rounded-full border-2 border-[#C89B4E] bg-[#EFE0C2] flex items-center justify-center shadow-inner">
+                <svg
+                  viewBox="0 0 80 80"
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full text-[#B07E28]"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path d="M24 62C12 52 10 34 20 20" strokeLinecap="round" strokeDasharray="3 4" />
+                  <path d="M56 62C68 52 70 34 60 20" strokeLinecap="round" strokeDasharray="3 4" />
+                </svg>
+                <PlayerAvatarArt avatarId={winnerAvatar} className="w-16 h-16 rounded-full" />
+              </div>
+
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#7A5218] bg-[#E8B84B] px-3 py-0.5 font-mono-label text-[10px] font-extrabold uppercase text-[#1A0F0A]">
+                <Trophy className="w-3 h-3" />
+                <span>{copy.verdict.winnerLabel}: {winnerName}</span>
+              </div>
+
+              {(() => {
+                const winnerSnacks = splitSnacks(samosas[verdict.winner]);
+                return (
+                  <p className="inline-flex items-center gap-2 font-mono-label text-[10px] font-black text-[#4A3528]">
+                    <span className="inline-flex items-center gap-0.5">
+                      <SamosaIcon className="w-3.5 h-3.5" />
+                      {winnerSnacks.samosas}
+                    </span>
+                    <span className="inline-flex items-center gap-0.5">
+                      <ChaiIcon className="w-3.5 h-3.5" />
+                      {winnerSnacks.chai}
+                    </span>
+                  </p>
+                );
+              })()}
+            </div>
+
+            {/* Right Proclamation Column */}
+            <div className="flex-1 text-center sm:text-left space-y-2.5 min-w-0">
+              <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#6A5240]">
+                CASE: {room.caseText}
+              </p>
+
+              <h2 className="font-editorial font-black text-2xl sm:text-4xl uppercase leading-[1.05] tracking-tight text-[#B61D2E]">
+                {scriptMode === 'devanagari'
+                  ? `दोषी करार — ${winnerName} जीते!`
+                  : `GUILTY! ${winnerName.toUpperCase()} WINS CASE!`}
+              </h2>
+
+              <p className="text-sm sm:text-base font-bold italic text-[#2B1D16] leading-relaxed">
+                “{verdict.ruling}”
+              </p>
+
+              <div className="inline-flex items-center gap-1.5 font-editorial italic font-bold text-xs text-[#5A4537]">
+                <JudgeAvatarArt judgeId={room.judgeId} className="w-6 h-6" />
+                <span>— {judgeDisplayName}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Centered Brass-Flanked SENTENCE Divider matching Panel 6 */}
+          <div className="space-y-2.5 pt-2">
+            <div className="flex items-center gap-3">
+              <div className="h-[1px] flex-1 bg-[#B38E58]" />
+              <span className="font-editorial text-xs sm:text-sm font-black uppercase tracking-[0.16em] text-[#B61D2E]">
+                SENTENCE // {copy.verdict.punishmentTitle}
+              </span>
+              <div className="h-[1px] flex-1 bg-[#B38E58]" />
+            </div>
+
+            <div className="rounded-xl border border-[#C7A167] bg-[#FAF4E8]/90 px-4 py-3 text-center space-y-1.5">
+              <p className="text-base sm:text-lg font-editorial font-extrabold text-[#1B1210] leading-snug">
+                {verdict.punishment}
+              </p>
+              <span className="inline-block rounded-full border border-[#B61D2E]/50 bg-[#B61D2E]/10 px-2.5 py-0.5 font-mono-label text-[10px] font-black uppercase text-[#B61D2E]">
+                GUILTY: {loserName}
+              </span>
+            </div>
+
+            <p className="text-center font-mono-label text-[10px] sm:text-[11px] font-black uppercase tracking-[0.16em] text-[#4A3528] pt-1">
+              {copy.verdict.courtClosed}
             </p>
-            {(() => {
-              const winnerSnacks = splitSnacks(samosas[verdict.winner]);
-              return (
-                <p className="inline-flex items-center justify-center gap-1.5 font-mono-label text-[10px] font-black text-[#0A080D] mt-0.5">
-                  <span className="inline-flex items-center gap-0.5">
-                    <SamosaIcon className="w-3.5 h-3.5" />
-                    {winnerSnacks.samosas}
-                  </span>
-                  <span className="inline-flex items-center gap-0.5">
-                    <ChaiIcon className="w-3.5 h-3.5" />
-                    {winnerSnacks.chai}
-                  </span>
-                </p>
-              );
-            })()}
           </div>
         </div>
 
-        {/* Dark Broadcast Reaction Box embedded on the Paper */}
-        <div className="rounded-xl border-2 border-[#0A080D] bg-[#0A080D] p-3 space-y-2.5 shadow-[4px_4px_0_#0A080D]">
+        {/* Right Action Pill Column matching Panel 6 (Play Again / Share Verdict / New Case) */}
+        <div className="flex flex-col gap-3.5 justify-center">
+          {canReplay && (
+            <button
+              type="button"
+              onClick={onReplaySameCase}
+              className="court-gold-btn w-full min-h-[56px] rounded-full px-6 py-3 text-base font-editorial font-extrabold text-[#1A0F0A] flex items-center justify-center gap-2.5 cursor-pointer"
+            >
+              <RotateCcw className="w-5 h-5" />
+              <span>{copy.verdict.replaySame}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => void handleShare()}
+            className="court-gold-btn w-full min-h-[56px] rounded-full px-6 py-3 text-base font-editorial font-extrabold text-[#1A0F0A] flex items-center justify-center gap-2.5 cursor-pointer"
+          >
+            {copied ? (
+              <>
+                <Check className="w-5 h-5" />
+                <span>{copy.verdict.copiedToast}</span>
+              </>
+            ) : typeof navigator !== 'undefined' && 'share' in navigator ? (
+              <>
+                <Share2 className="w-5 h-5" />
+                <span>{copy.verdict.shareButton}</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-5 h-5" />
+                <span>{copy.verdict.shareButton}</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onNewCase}
+            className="w-full min-h-[52px] rounded-full border border-[#E8B84B]/45 bg-[#1B110E]/95 hover:border-[#F3C65F] hover:bg-[#2A1B17] px-6 py-3 text-sm font-editorial font-bold uppercase tracking-wide text-[#FAF4E8] flex items-center justify-center gap-2 shadow-[0_12px_28px_rgba(0,0,0,0.45)] transition cursor-pointer"
+          >
+            <PlusCircle className="w-4 h-4 text-[#F3C65F]" />
+            <span>{copy.verdict.newCase}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Preserved Lower Verdict Console: Winner/Loser Meme + Final Double Roast */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        <div className="court-wood-panel rounded-2xl p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2 px-1">
             <span
-              className={`inline-block rounded border border-[#0A080D] px-2.5 py-0.5 font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#0A080D] ${
-                verdictReaction === 'verdict_win' ? 'bg-[#22E6FF]' : 'bg-[#FF3F91]'
+              className={`inline-block rounded-full px-2.5 py-0.5 font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#140B09] ${
+                verdictReaction === 'verdict_win' ? 'bg-[#E8B84B]' : 'bg-[#FF6B8A]'
               }`}
             >
               {verdictReaction === 'verdict_win'
                 ? copy.verdict.winnerLabel
                 : copy.verdict.loserLabel}
             </span>
-            <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#AAA2B0]">
+            <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#CBB8AC]">
               {sessionMode === 'online'
                 ? verdictReaction === 'verdict_win'
                   ? 'Winner meme'
@@ -260,57 +344,22 @@ export function VerdictCard({
           />
         </div>
 
-        {/* Court Order (Ruling) & Penalty Warrant (Gharelu Saza) */}
-        <div className="space-y-3">
-          <div className="rounded-lg border-2 border-[#0A080D] bg-[#FAF4E8] p-4 shadow-[3px_3px_0_#0A080D]">
-            <p className="font-mono-label text-[10px] font-extrabold uppercase tracking-wider text-[#5A4E63] mb-1">
-              {copy.verdict.rulingTitle}
-            </p>
-            <div className="flex items-end justify-between gap-3">
-              <p className="text-sm sm:text-base font-bold text-[#16111C] leading-relaxed">
-                {verdict.ruling}
-              </p>
-              <span
-                aria-hidden="true"
-                className="hidden sm:inline-flex items-center gap-1.5 font-editorial italic font-bold text-sm text-[#16111C]/70 shrink-0"
-              >
-                <JudgeAvatarArt judgeId={room.judgeId} className="w-8 h-8" />
-                <span>— {judgeDisplayName}</span>
-              </span>
-            </div>
-          </div>
-
-          <div className="rounded-lg border-[3px] border-[#0A080D] bg-[#FFD84D] p-4 text-[#0A080D] shadow-[4px_4px_0_#0A080D]">
-            <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
-              <p className="font-mono-label text-[11px] font-extrabold uppercase tracking-wider">
-                SENTENCE // {copy.verdict.punishmentTitle}
-              </p>
-              <span className="rounded border-2 border-[#C82333] bg-[#F3E8D2] px-2 py-0.5 font-mono-label text-[10px] font-black uppercase text-[#B61D2E]">
-                GUILTY: {loserName}
-              </span>
-            </div>
-            <p className="text-sm sm:text-base font-extrabold leading-snug">
-              {verdict.punishment}
-            </p>
-          </div>
-        </div>
-
         {/* Final Double Roast / Online Private Roast */}
-        <div className="space-y-2.5">
+        <div className="court-wood-panel rounded-2xl p-4 sm:p-5 space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 font-mono-label text-xs font-extrabold uppercase tracking-wide text-[#16111C]">
-              <Sparkles className="w-4 h-4 text-[#B61D2E]" />
+            <div className="flex items-center gap-1.5 font-mono-label text-xs font-extrabold uppercase tracking-wide text-[#F5D67B]">
+              <Sparkles className="w-4 h-4 text-[#E8B84B]" />
               <span>
                 {sessionMode === 'online' && localSlot
                   ? copy.court.privateRoastTitle(
-                      localSlot === 'player1' ? room.player1Name : room.player2Name
+                      localSlot === 'player1' ? room.player1Name : room.player2Name,
                     )
                   : copy.verdict.finalRoastsTitle}
               </span>
             </div>
             {sessionMode === 'online' && localSlot && (
-              <span className="inline-flex items-center gap-1 font-mono-label text-[10px] font-bold text-[#5A4E63]">
-                <Lock className="w-3 h-3 text-[#B61D2E]" />
+              <span className="inline-flex items-center gap-1 font-mono-label text-[10px] font-bold text-[#ffc4d0]">
+                <Lock className="w-3 h-3 text-[#FF6B8A]" />
                 {copy.court.privateRoastBadge}
               </span>
             )}
@@ -318,94 +367,43 @@ export function VerdictCard({
 
           {sessionMode === 'online' && localSlot ? (
             <div
-              className={`rounded-lg border-2 bg-[#141119] p-3.5 shadow-[4px_4px_0_#0A080D] ${
-                localSlot === 'player1' ? 'border-[#FF3F91]' : 'border-[#22E6FF]'
+              className={`rounded-xl border p-4 bg-[#120B0A]/90 ${
+                localSlot === 'player1' ? 'border-[#E8B84B]/55' : 'border-[#22E6FF]/55'
               }`}
             >
               <p
                 className={`font-mono-label text-xs font-bold uppercase mb-1 ${
-                  localSlot === 'player1' ? 'text-[#FF3F91]' : 'text-[#22E6FF]'
+                  localSlot === 'player1' ? 'text-[#F5D67B]' : 'text-[#8beeff]'
                 }`}
               >
                 {localSlot === 'player1' ? room.player1Name : room.player2Name}
               </p>
-              <p className="text-xs sm:text-sm font-semibold text-[#F8F5F0] leading-relaxed">
+              <p className="text-xs sm:text-sm font-semibold text-[#FAF4E8] leading-relaxed">
                 {localSlot === 'player1' ? p1Roast : p2Roast}
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="rounded-lg border-2 border-[#FF3F91] bg-[#141119] p-3.5 shadow-[4px_4px_0_#0A080D]">
-                <p className="font-mono-label text-xs font-bold uppercase text-[#FF3F91] mb-1">
+            <div className="space-y-3">
+              <div className="rounded-xl border border-[#E8B84B]/45 bg-[#120B0A]/90 p-3.5">
+                <p className="font-mono-label text-xs font-bold uppercase text-[#F5D67B] mb-1">
                   {room.player1Name}
                 </p>
-                <p className="text-xs sm:text-sm font-semibold text-[#F8F5F0] leading-relaxed">
+                <p className="text-xs sm:text-sm font-semibold text-[#FAF4E8] leading-relaxed">
                   {p1Roast}
                 </p>
               </div>
-              <div className="rounded-lg border-2 border-[#22E6FF] bg-[#141119] p-3.5 shadow-[4px_4px_0_#0A080D]">
-                <p className="font-mono-label text-xs font-bold uppercase text-[#22E6FF] mb-1">
+              <div className="rounded-xl border border-[#22E6FF]/45 bg-[#120B0A]/90 p-3.5">
+                <p className="font-mono-label text-xs font-bold uppercase text-[#8beeff] mb-1">
                   {room.player2Name}
                 </p>
-                <p className="text-xs sm:text-sm font-semibold text-[#F8F5F0] leading-relaxed">
+                <p className="text-xs sm:text-sm font-semibold text-[#FAF4E8] leading-relaxed">
                   {p2Roast}
                 </p>
               </div>
             </div>
           )}
         </div>
-
-        {/* Share + Replay Controls */}
-        <div className="space-y-2.5 pt-2 border-t-2 border-[#0A080D]/15">
-          <button
-            type="button"
-            onClick={() => void handleShare()}
-            className="w-full min-h-[52px] rounded-md border-2 border-[#0A080D] bg-[#22E6FF] px-5 py-3 text-base font-editorial font-extrabold uppercase tracking-wide text-[#0A080D] flex items-center justify-center gap-2 shadow-[4px_4px_0_#0A080D] hover:-translate-y-0.5 hover:shadow-[6px_6px_0_#0A080D] active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
-          >
-            {copied ? (
-              <>
-                <Check className="w-5 h-5" />
-                <span>{copy.verdict.copiedToast}</span>
-              </>
-            ) : typeof navigator !== 'undefined' && 'share' in navigator ? (
-              <>
-                <Share2 className="w-5 h-5" />
-                <span>{copy.verdict.shareButton}</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-5 h-5" />
-                <span>{copy.verdict.shareButton}</span>
-              </>
-            )}
-          </button>
-
-          <div className={`grid grid-cols-1 ${canReplay ? 'sm:grid-cols-2' : ''} gap-2.5`}>
-            {canReplay && (
-              <button
-                type="button"
-                onClick={onReplaySameCase}
-                className="min-h-[48px] rounded-md border-2 border-[#0A080D] bg-[#FF3F91] px-4 py-2.5 text-sm font-editorial font-extrabold uppercase tracking-wide text-[#0A080D] flex items-center justify-center gap-2 shadow-[4px_4px_0_#0A080D] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" />
-                <span>{copy.verdict.replaySame}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onNewCase}
-              className="min-h-[48px] rounded-md border-2 border-[#0A080D] bg-[#141119] px-4 py-2.5 text-sm font-editorial font-extrabold uppercase tracking-wide text-[#F8F5F0] flex items-center justify-center gap-2 shadow-[4px_4px_0_#0A080D] hover:bg-[#1C1721] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
-            >
-              <PlusCircle className="w-4 h-4 text-[#FFD84D]" />
-              <span>{copy.verdict.newCase}</span>
-            </button>
-          </div>
-        </div>
       </div>
-
-      <p className="text-center font-mono-label text-xs font-bold uppercase tracking-widest text-[#AAA2B0]">
-        {copy.verdict.courtClosed}
-      </p>
     </section>
   );
 }

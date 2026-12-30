@@ -111,7 +111,7 @@ export function LandingNav({ onStartCase, onJoinCase }: LandingNavProps) {
           <button
             type="button"
             onClick={onStartCase}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#E8B84B] hover:bg-[#FFD84D] px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-bold text-[#140B09] border border-[#0A080D] shadow-[0_2px_0_#0A080D] transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+            className="court-gold-btn inline-flex items-center gap-1.5 rounded-full px-4 sm:px-5 py-2 text-xs sm:text-sm font-extrabold text-[#1A0F0A] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
           >
             <span>Start a Case</span>
             <Play className="w-3.5 h-3.5 fill-current" />
@@ -120,7 +120,7 @@ export function LandingNav({ onStartCase, onJoinCase }: LandingNavProps) {
           <button
             type="button"
             onClick={onJoinCase}
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#E8B84B]/35 bg-[#221512] hover:border-[#E8B84B]/70 px-3 py-2 text-xs sm:text-sm font-semibold text-[#FAF4E8] transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#E8B84B]/45 bg-[#221512] hover:border-[#F3C65F] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#FAF4E8] transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
           >
             <span>Join a Friend&apos;s Case</span>
           </button>

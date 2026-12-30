@@ -14,6 +14,7 @@ import {
   Lock,
   Mic,
   MicOff,
+  Pencil,
   Radio,
   Sparkles,
   Square,
@@ -170,6 +171,7 @@ export function SetupScreen({
   const [player1Avatar, setPlayer1Avatar] = useState<PlayerAvatarId>(DEFAULT_P1_AVATAR);
   const [player2Avatar, setPlayer2Avatar] = useState<PlayerAvatarId>(DEFAULT_P2_AVATAR);
   const [activeAvatarSlot, setActiveAvatarSlot] = useState<'player1' | 'player2'>('player1');
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
 
   const [caseText, setCaseText] = useState(
     initialCaseText?.trim() ||
@@ -429,10 +431,10 @@ export function SetupScreen({
   const activeJudgeBadge =
     scriptMode === 'devanagari' ? activeJudge.archetypeBadgeHi : activeJudge.archetypeBadgeRoman;
 
-  // Shared Judge Picker Grid
+  // Shared Judge Picker Grid (Panel 3 style with warm gold selection frame)
   const renderJudgePicker = () => (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-3 xl:grid-cols-5 gap-2">
+    <div className="space-y-3.5">
+      <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-3 xl:grid-cols-5 gap-2.5">
         {JUDGE_PERSONAS.map((persona) => {
           const isSelected = persona.id === selectedJudgeId;
           const label = scriptMode === 'devanagari' ? persona.nameHi : persona.nameRoman;
@@ -449,19 +451,19 @@ export function SetupScreen({
               }}
               className={`rounded-xl border-2 p-2 flex flex-col items-center gap-1.5 text-center transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] ${
                 isSelected
-                  ? 'border-[#FFD84D] bg-[#E8B84B] text-[#140B09] shadow-[0_3px_0_#0A080D]'
-                  : 'border-white/15 bg-[#120B0A] text-[#FAF4E8] hover:border-[#E8B84B]/60'
+                  ? 'border-[#F3C65F] bg-gradient-to-b from-[#3A251B] to-[#231410] text-[#F8E2A6] shadow-[0_0_20px_rgba(243,198,95,0.45)] -translate-y-0.5'
+                  : 'border-[#E8B84B]/20 bg-[#140B09]/85 text-[#E5D7CE] hover:border-[#E8B84B]/60'
               }`}
             >
-              <JudgeAvatarArt judgeId={persona.id} className="w-14 h-14" />
-              <span className="text-[11px] font-extrabold leading-tight line-clamp-2">{label}</span>
+              <JudgeAvatarArt judgeId={persona.id} className="w-14 h-14 sm:w-16 sm:h-16" />
+              <span className="text-[11px] font-bold leading-tight line-clamp-2">{label}</span>
             </button>
           );
         })}
       </div>
 
       {/* Selected Judge Summary + Optional Voice Preview */}
-      <div className="rounded-xl border border-[#E8B84B]/35 bg-[#120B0A] p-3 flex items-center justify-between gap-3">
+      <div className="rounded-xl border border-[#E8B84B]/30 bg-[#140B09]/90 p-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <JudgeAvatarArt judgeId={selectedJudgeId} className="w-11 h-11" />
           <div className="min-w-0">
@@ -469,21 +471,21 @@ export function SetupScreen({
               <span className="font-editorial text-sm font-bold text-[#FAF4E8] truncate">
                 {activeJudgeName}
               </span>
-              <span className="rounded bg-[#221512] border border-[#E8B84B]/40 px-1.5 py-0.5 font-mono-label text-[9px] font-bold uppercase text-[#E8B84B]">
+              <span className="rounded bg-[#2A1B17] border border-[#E8B84B]/40 px-1.5 py-0.5 font-mono-label text-[9px] font-bold uppercase text-[#F3C65F]">
                 {activeJudgeBadge}
               </span>
             </div>
-            <p className="text-xs text-[#BFB0A6] mt-0.5 leading-snug">{activeJudgeTagline}</p>
+            <p className="text-xs text-[#CBB8AC] mt-0.5 leading-snug">{activeJudgeTagline}</p>
           </div>
         </div>
 
         <button
           type="button"
           onClick={() => handlePreviewJudgeVoice(selectedJudgeId)}
-          className={`shrink-0 min-h-[36px] rounded-lg border border-[#0A080D] px-3 py-1.5 font-mono-label text-[11px] font-bold uppercase tracking-wide flex items-center gap-1.5 cursor-pointer transition ${
+          className={`shrink-0 min-h-[36px] rounded-full border px-3.5 py-1.5 font-mono-label text-[11px] font-bold uppercase tracking-wide flex items-center gap-1.5 cursor-pointer transition ${
             previewingJudgeId === selectedJudgeId
-              ? 'bg-[#FF3F91] text-[#0A080D]'
-              : 'bg-[#2A1B18] text-[#FFD84D] border-[#E8B84B]/40 hover:border-[#FFD84D]'
+              ? 'border-[#FFD84D] bg-[#9B1D2C] text-[#FAF4E8]'
+              : 'border-[#E8B84B]/45 bg-[#2A1B17] text-[#F5D67B] hover:border-[#FFD84D]'
           }`}
         >
           {previewingJudgeId === selectedJudgeId ? (
@@ -502,25 +504,25 @@ export function SetupScreen({
     </div>
   );
 
-  // Shared Dispute Input Box
+  // Shared Dispute Input Box (compact wood-framed court docket styling)
   const renderDisputeSection = () => (
-    <div className="paper-card rounded-2xl border-2 border-[#0A080D] p-4 sm:p-5 shadow-[0_10px_24px_rgba(0,0,0,0.38)] space-y-3">
+    <div className="rounded-2xl border border-[#E8B84B]/28 bg-[#180E0C]/90 p-4 sm:p-5 shadow-[0_12px_28px_rgba(0,0,0,0.45)] space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <label
           htmlFor="case-text"
-          className="flex items-center gap-1.5 font-editorial text-base sm:text-lg font-extrabold uppercase tracking-tight text-[#1B1210]"
+          className="flex items-center gap-1.5 font-editorial text-sm sm:text-base font-extrabold uppercase tracking-tight text-[#F5D67B]"
         >
-          <Flame className="w-4 h-4 text-[#9B1D2C]" />
+          <Flame className="w-4 h-4 text-[#E8B84B]" />
           <span>{copy.setup.caseLabel}</span>
         </label>
         <div className="flex items-center gap-2">
           {voiceCase.autoCorrected && (
-            <span className="inline-flex items-center gap-1 rounded border border-[#1B7F4B] bg-[#1B7F4B]/15 px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#115732]">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#6FFFB0]/45 bg-[#1B7F4B]/25 px-2.5 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#9effc7]">
               <Sparkles className="w-3 h-3" />
               <span>{copy.setup.voiceAutoCorrectedBadge}</span>
             </span>
           )}
-          <span className="font-mono-label text-[11px] font-bold text-[#6A5A4F] tabular-nums">
+          <span className="font-mono-label text-[11px] font-bold text-[#BFB0A6] tabular-nums">
             {caseText.length}/{MAX_CASE_CHARS}
           </span>
         </div>
@@ -537,7 +539,7 @@ export function SetupScreen({
           if (error) setError(null);
         }}
         placeholder={copy.setup.casePlaceholder}
-        className="w-full rounded-lg border-2 border-[#0A080D] bg-[#FAF4E8] px-3.5 py-2.5 text-sm sm:text-base font-bold text-[#1B1210] placeholder:text-[#7a6f82] focus:outline-none focus:ring-2 focus:ring-[#E8B84B] resize-none"
+        className="w-full rounded-xl border border-[#E8B84B]/30 bg-[#110908] px-4 py-2.5 text-sm sm:text-base font-semibold text-[#FAF4E8] placeholder:text-[#8A776D] focus:outline-none focus:border-[#F3C65F] resize-none"
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -550,10 +552,10 @@ export function SetupScreen({
                 key={item.id}
                 type="button"
                 onClick={() => handleSelectSample(item.id)}
-                className={`rounded-md border border-[#0A080D] px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                className={`rounded-full border px-3 py-1 text-xs font-bold transition cursor-pointer ${
                   isSelected
-                    ? 'bg-[#E8B84B] text-[#140B09]'
-                    : 'bg-[#FAF4E8] text-[#1B1210] hover:bg-white'
+                    ? 'border-[#F3C65F] bg-[#E8B84B] text-[#140B09]'
+                    : 'border-white/15 bg-[#241613] text-[#E5D7CE] hover:border-[#E8B84B]/60'
                 }`}
               >
                 {scriptMode === 'roman' ? item.labelRoman : item.labelHi}
@@ -570,10 +572,10 @@ export function SetupScreen({
             setError(null);
             voiceCase.toggleMic();
           }}
-          className={`min-h-[34px] rounded-md border border-[#0A080D] px-3 py-1 font-mono-label text-[11px] font-bold uppercase flex items-center gap-1.5 cursor-pointer transition disabled:opacity-45 disabled:cursor-not-allowed ${
+          className={`min-h-[34px] rounded-full border px-3.5 py-1 font-mono-label text-[11px] font-bold uppercase flex items-center gap-1.5 cursor-pointer transition disabled:opacity-45 disabled:cursor-not-allowed ${
             voiceCase.listening
-              ? 'bg-[#FF3F91] text-[#0A080D] animate-pulse'
-              : 'bg-[#1B120F] text-[#FFD84D] hover:bg-[#2A1B18]'
+              ? 'border-[#FF7BB0] bg-[#9B1D2C] text-[#FAF4E8] animate-pulse'
+              : 'border-[#E8B84B]/40 bg-[#2A1B17] text-[#F5D67B] hover:border-[#FFD84D]'
           }`}
         >
           {voiceCase.listening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
@@ -582,15 +584,15 @@ export function SetupScreen({
       </div>
 
       {voiceCase.isPolishing && (
-        <div className="flex items-center gap-2 rounded border border-[#0A080D] bg-[#FFD84D]/35 px-3 py-1.5 text-xs font-bold text-[#1B1210]">
+        <div className="flex items-center gap-2 rounded-lg border border-[#E8B84B]/35 bg-[#E8B84B]/15 px-3 py-1.5 text-xs font-bold text-[#F5D67B]">
           <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
           <span>{copy.setup.voicePolishingLabel}</span>
         </div>
       )}
 
       {voiceCase.secondsToAutoSubmit !== null && !voiceCase.isPolishing && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#0A080D] bg-[#FAF4E8] px-3 py-2 text-xs font-bold text-[#1B1210]">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E8B84B]/35 bg-[#241613] px-3 py-2 text-xs font-bold text-[#FAF4E8]">
+          <div className="flex items-center gap-1.5 text-[#F5D67B]">
             <Clock className="w-4 h-4 shrink-0" />
             <span>{copy.setup.autoSubmitCountdown(voiceCase.secondsToAutoSubmit)}</span>
           </div>
@@ -598,7 +600,7 @@ export function SetupScreen({
             <button
               type="button"
               onClick={voiceCase.cancelAutoSubmit}
-              className="rounded border border-[#0A080D] bg-white px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#1B1210] cursor-pointer flex items-center gap-1"
+              className="rounded-full border border-white/25 bg-[#120B0A] px-2.5 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#FAF4E8] cursor-pointer flex items-center gap-1"
             >
               <X className="w-3 h-3" />
               <span>{copy.setup.autoSubmitCancel}</span>
@@ -609,7 +611,7 @@ export function SetupScreen({
                 voiceCase.cancelAutoSubmit();
                 launchCourt(viewMode === 'host_lobby' ? 'online' : 'local');
               }}
-              className="rounded border border-[#0A080D] bg-[#E8B84B] px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#140B09] cursor-pointer"
+              className="rounded-full border border-[#F3C65F] bg-[#E8B84B] px-2.5 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#140B09] cursor-pointer"
             >
               {copy.setup.autoSubmitSendNow}
             </button>
@@ -618,18 +620,18 @@ export function SetupScreen({
       )}
 
       {voiceCase.autoPausedByEdit && (
-        <p className="text-[11px] font-bold text-[#5A4E63]">{copy.setup.autoSubmitPausedByEdit}</p>
+        <p className="text-[11px] font-bold text-[#CBB8AC]">{copy.setup.autoSubmitPausedByEdit}</p>
       )}
 
       {scriptMode === 'roman' && hasDevanagari(caseText) && (
-        <div className="flex items-center justify-between gap-2 rounded border border-[#0A080D]/40 bg-[#FAF4E8] px-2.5 py-1.5 text-[11px] font-bold text-[#1B1210]">
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-[#E8B84B]/30 bg-[#241613] px-3 py-1.5 text-[11px] font-bold text-[#FAF4E8]">
           <span>Hindi script detected — keep editing or convert to Roman Hinglish.</span>
           <button
             type="button"
             onClick={() =>
               setCaseText((prev) => transliterateDevanagariToRoman(prev).slice(0, MAX_CASE_CHARS))
             }
-            className="shrink-0 rounded border border-[#0A080D] bg-[#E8B84B] px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#140B09] cursor-pointer"
+            className="shrink-0 rounded-full border border-[#F3C65F] bg-[#E8B84B] px-2.5 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#140B09] cursor-pointer"
           >
             Convert to Roman
           </button>
@@ -637,7 +639,7 @@ export function SetupScreen({
       )}
 
       {micMessage && (
-        <p className="text-xs font-bold text-[#9B1D2C] bg-[#9B1D2C]/10 border border-[#9B1D2C]/40 rounded px-2.5 py-1.5 flex items-center gap-1.5">
+        <p className="text-xs font-bold text-[#ffb0d0] bg-[#9B1D2C]/25 border border-[#FF3F91]/40 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
           <MicOff className="w-3.5 h-3.5 shrink-0" />
           <span>{micMessage}</span>
         </p>
@@ -682,17 +684,17 @@ export function SetupScreen({
 
         <form
           onSubmit={handleJoinSubmit}
-          className="rounded-2xl border border-[#E8B84B]/35 bg-[#1B120F] p-6 sm:p-8 shadow-[0_20px_50px_rgba(0,0,0,0.5)] space-y-5"
+          className="court-wood-panel rounded-2xl p-6 sm:p-8 space-y-6"
         >
           <div className="text-center space-y-1.5">
             <h1 className="font-editorial font-extrabold uppercase tracking-tight text-2xl sm:text-3xl text-[#FAF4E8]">
               JOIN A FRIEND&apos;S CASE
             </h1>
-            <p className="text-sm text-[#BFB0A6]">Enter the room code shared by your friend.</p>
+            <p className="text-sm text-[#D6C7BE]">Enter the room code shared by your friend.</p>
           </div>
 
           {!realtimeAvailable ? (
-            <div className="space-y-4 rounded-xl border border-white/15 bg-[#120B0A] p-4">
+            <div className="space-y-4 rounded-xl border border-[#E8B84B]/25 bg-[#120B0A] p-4">
               <div className="flex items-start gap-2.5 text-xs sm:text-sm text-[#E8B84B]">
                 <Lock className="w-4 h-4 shrink-0 mt-0.5" />
                 <p>{copy.setup.onlineUnavailableDesc}</p>
@@ -700,38 +702,41 @@ export function SetupScreen({
               <button
                 type="button"
                 onClick={onSwitchToPassPlay}
-                className="w-full min-h-[46px] rounded-lg bg-[#E8B84B] hover:bg-[#FFD84D] px-4 py-2.5 text-sm font-bold text-[#140B09] border border-[#0A080D] cursor-pointer"
+                className="court-gold-btn w-full min-h-[46px] rounded-full px-5 py-2.5 text-sm font-extrabold text-[#1A0F0A] cursor-pointer"
               >
                 Play Pass &amp; Play on This Device Instead
               </button>
             </div>
           ) : (
             <>
-              <div className="space-y-2">
-                <label
-                  htmlFor="join-code"
-                  className="flex items-center gap-1.5 font-mono-label text-xs font-bold uppercase tracking-wider text-[#E8B84B]"
-                >
-                  <KeyRound className="w-4 h-4" />
-                  <span>Enter Room Code</span>
-                </label>
+              <div className="space-y-2.5">
+                {/* Cream pill input box matching Panel 4 */}
+                <div className="rounded-2xl border-2 border-[#D4C3A5] bg-[#FAF4E8] px-4 py-3.5 shadow-inner space-y-1.5">
+                  <label
+                    htmlFor="join-code"
+                    className="flex items-center gap-2 font-mono-label text-xs font-extrabold uppercase tracking-wider text-[#2C1E19]"
+                  >
+                    <KeyRound className="w-4 h-4 text-[#9B1D2C]" />
+                    <span>Enter Room Code</span>
+                  </label>
 
-                <input
-                  id="join-code"
-                  type="text"
-                  inputMode="text"
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  maxLength={4}
-                  value={joinCodeInput}
-                  onChange={(e) => {
-                    setJoinCodeInput(normalizeJoinCode(e.target.value));
-                    if (error) setError(null);
-                  }}
-                  placeholder="e.g. 4829"
-                  className="w-full min-h-[58px] rounded-xl border-2 border-[#0A080D] bg-[#FAF4E8] px-4 py-2 text-center font-mono-label text-3xl font-extrabold tracking-[0.3em] text-[#1B1210] placeholder:text-[#8E7F74] placeholder:tracking-normal placeholder:text-base focus:outline-none focus:ring-2 focus:ring-[#E8B84B]"
-                />
-                <p className="text-xs text-[#BFB0A6]">
+                  <input
+                    id="join-code"
+                    type="text"
+                    inputMode="text"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    maxLength={4}
+                    value={joinCodeInput}
+                    onChange={(e) => {
+                      setJoinCodeInput(normalizeJoinCode(e.target.value));
+                      if (error) setError(null);
+                    }}
+                    placeholder="e.g. 4829"
+                    className="w-full min-h-[48px] bg-transparent border-b-2 border-[#2C1E19]/20 px-1 py-1 text-center font-mono-label text-3xl font-extrabold tracking-[0.35em] text-[#1B1210] placeholder:text-[#8E7F74] placeholder:tracking-normal placeholder:text-base focus:outline-none focus:border-[#9B1D2C]"
+                  />
+                </div>
+                <p className="text-xs text-center text-[#CBB8AC]">
                   Ask your friend to select &ldquo;Create Online Room&rdquo; and share their 4-digit
                   code or invite link.
                 </p>
@@ -740,7 +745,7 @@ export function SetupScreen({
               {error && (
                 <div
                   role="alert"
-                  className="flex items-center gap-2 rounded-lg border border-[#FF3F91]/60 bg-[#FF3F91]/15 px-3 py-2 text-xs sm:text-sm font-semibold text-[#ffb0d0]"
+                  className="flex items-center gap-2 rounded-xl border border-[#FF3F91]/60 bg-[#FF3F91]/15 px-3 py-2 text-xs sm:text-sm font-semibold text-[#ffb0d0]"
                 >
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{error}</span>
@@ -749,8 +754,9 @@ export function SetupScreen({
 
               <button
                 type="submit"
-                className="w-full min-h-[52px] rounded-lg bg-[#E8B84B] hover:bg-[#FFD84D] px-6 py-3 text-base font-editorial font-extrabold text-[#140B09] border border-[#0A080D] shadow-[0_4px_0_#0A080D] transition flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+                className="court-gold-btn w-full min-h-[54px] rounded-full px-6 py-3 text-base font-editorial font-extrabold uppercase tracking-wide text-[#1A0F0A] flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
               >
+                <KeyRound className="w-4 h-4" />
                 <span>Join Case</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
@@ -839,7 +845,7 @@ export function SetupScreen({
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
             {/* YOUR PLAYER PANEL (GUEST) */}
-            <div className="rounded-2xl border-2 border-[#22E6FF]/55 bg-[#1B120F] p-4 sm:p-5 space-y-4">
+            <div className="court-wood-panel rounded-2xl border-2 border-[#22E6FF]/55 p-4 sm:p-5 space-y-4">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="font-mono-label text-xs font-bold uppercase tracking-wider text-[#22E6FF]">
                   YOUR PLAYER (DEFENDANT · P2)
@@ -894,7 +900,7 @@ export function SetupScreen({
             </div>
 
             {/* OPPONENT PANEL (HOST — REAL PRESENCE DATA ONLY) */}
-            <div className="rounded-2xl border border-white/15 bg-[#1B120F] p-4 sm:p-5 space-y-4">
+            <div className="court-wood-panel rounded-2xl p-4 sm:p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono-label text-xs font-bold uppercase tracking-wider text-[#E8B84B]">
                   OPPONENT (HOST · P1)
@@ -1010,7 +1016,7 @@ export function SetupScreen({
 
         <form onSubmit={handleHostSubmit} className="space-y-5">
           {!createdLobby ? (
-            <div className="max-w-xl mx-auto rounded-2xl border border-[#E8B84B]/35 bg-[#1B120F] p-6 sm:p-8 shadow-[0_20px_50px_rgba(0,0,0,0.45)] space-y-4">
+            <div className="court-wood-panel max-w-xl mx-auto rounded-2xl p-6 sm:p-8 space-y-4">
               <div className="text-center space-y-1.5">
                 <h1 className="font-editorial font-extrabold uppercase tracking-tight text-2xl sm:text-3xl text-[#FAF4E8]">
                   CREATE ONLINE COURTROOM
@@ -1051,7 +1057,7 @@ export function SetupScreen({
 
               <button
                 type="submit"
-                className="w-full min-h-[50px] rounded-lg bg-[#E8B84B] hover:bg-[#FFD84D] px-5 py-3 text-sm sm:text-base font-editorial font-extrabold text-[#140B09] border border-[#0A080D] shadow-[0_4px_0_#0A080D] flex items-center justify-center gap-2 cursor-pointer"
+                className="court-gold-btn w-full min-h-[50px] rounded-full px-5 py-3 text-sm sm:text-base font-editorial font-extrabold text-[#1A0F0A] flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Gavel className="w-4 h-4" />
                 <span>{copy.setup.createRoomButton}</span>
@@ -1113,7 +1119,7 @@ export function SetupScreen({
               {/* Two Separated Player Panels: Your Player (Host) & Opponent (Guest) */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
                 {/* YOUR PLAYER (HOST P1) */}
-                <div className="rounded-2xl border-2 border-[#E8B84B]/55 bg-[#1B120F] p-4 sm:p-5 space-y-4">
+                <div className="court-wood-panel rounded-2xl border-2 border-[#E8B84B]/55 p-4 sm:p-5 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono-label text-xs font-bold uppercase tracking-wider text-[#E8B84B]">
                       YOUR PLAYER (HOST · P1)
@@ -1166,7 +1172,7 @@ export function SetupScreen({
                 </div>
 
                 {/* OPPONENT PANEL (GUEST P2) */}
-                <div className="rounded-2xl border border-white/15 bg-[#1B120F] p-4 sm:p-5 space-y-4">
+                <div className="court-wood-panel rounded-2xl p-4 sm:p-5 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono-label text-xs font-bold uppercase tracking-wider text-[#22E6FF]">
                       OPPONENT (GUEST · P2)
@@ -1242,7 +1248,7 @@ export function SetupScreen({
               <button
                 type="submit"
                 disabled={!canHostStart}
-                className="w-full min-h-[54px] rounded-lg bg-[#E8B84B] hover:bg-[#FFD84D] px-6 py-3.5 text-base sm:text-lg font-editorial font-extrabold uppercase tracking-wide text-[#140B09] border border-[#0A080D] shadow-[0_4px_0_#0A080D] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                className="court-gold-btn w-full min-h-[54px] rounded-full px-6 py-3.5 text-base sm:text-lg font-editorial font-extrabold uppercase tracking-wide text-[#1A0F0A] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <span>
                   {canHostStart
@@ -1267,8 +1273,11 @@ export function SetupScreen({
     launchCourt('local');
   };
 
+  const activePlayerName = activeAvatarSlot === 'player1' ? player1Name : player2Name;
+  const activePlayerAvatar = activeAvatarSlot === 'player1' ? player1Avatar : player2Avatar;
+
   return (
-    <section className="w-full max-w-6xl mx-auto py-3 space-y-5">
+    <section className="w-full max-w-5xl mx-auto py-3 space-y-5">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <button
           type="button"
@@ -1291,187 +1300,157 @@ export function SetupScreen({
         )}
       </div>
 
+      {/* Centered Panel 3 Heading + Current Case Line */}
       <div className="text-center space-y-1">
         <h1 className="font-editorial font-extrabold uppercase tracking-tight text-2xl sm:text-4xl text-[#FAF4E8]">
           SET UP YOUR COURTROOM
         </h1>
-        <p className="text-sm sm:text-base text-[#BFB0A6]">Choose your identity and your judge.</p>
+        <p className="text-xs sm:text-sm text-[#D6C7BE]">
+          Case: <span className="font-semibold text-[#F5D67B]">{caseText}</span>
+        </p>
       </div>
 
-      <form onSubmit={handlePassPlaySubmit} className="space-y-5">
-        <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-5 items-start">
-          {/* SECTION A — PLAYER DETAILS */}
-          <div className="rounded-2xl border border-white/15 bg-[#1B120F] p-4 sm:p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-editorial text-lg font-extrabold uppercase tracking-tight text-[#FFD84D]">
-                Your Player Details
+      <form onSubmit={handlePassPlaySubmit} className="court-wood-panel rounded-2xl p-4 sm:p-6 space-y-5">
+        <div className="grid grid-cols-1 lg:grid-cols-[0.95fr_1.05fr] gap-5 items-start">
+          {/* LEFT INNER PANEL — YOUR DETAILS (P1 & P2 switcher + Avatar + Change Avatar + Rounded Name Input with Pencil) */}
+          <div className="rounded-2xl border border-[#E8B84B]/22 bg-[#211411]/90 p-4 sm:p-5 space-y-4">
+            <div className="text-center space-y-2.5">
+              <h2 className="font-editorial text-lg font-extrabold text-[#FAF4E8]">
+                Your Details
               </h2>
-              <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#BFB0A6]">
-                Pass &amp; Play · 2 Players
-              </span>
-            </div>
 
-            {/* Both Players Side-by-Side (Names + Selected Avatars + Click to Edit Avatar) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div
-                className={`rounded-xl border-2 p-3 space-y-2 transition ${
-                  activeAvatarSlot === 'player1'
-                    ? 'border-[#FFD84D] bg-[#231713]'
-                    : 'border-white/12 bg-[#120B0A]'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setActiveAvatarSlot('player1')}
-                    className="shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D] rounded-lg"
-                    title="Select avatar for Player 1"
-                  >
-                    <PlayerAvatarArt avatarId={player1Avatar} className="w-20 h-14" />
-                  </button>
-                  <div className="flex-1 min-w-0">
-                    <label
-                      htmlFor="p1-name"
-                      className="block font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#E8B84B] mb-1"
-                    >
-                      {copy.setup.player1Label}
-                    </label>
-                    <input
-                      id="p1-name"
-                      type="text"
-                      maxLength={24}
-                      value={player1Name}
-                      onFocus={() => setActiveAvatarSlot('player1')}
-                      onChange={(e) => {
-                        setPlayer1Name(e.target.value);
-                        if (error) setError(null);
-                      }}
-                      placeholder={copy.setup.player1Placeholder}
-                      className="w-full min-h-[38px] rounded-lg border border-white/20 bg-[#120B0A] px-2.5 py-1 text-sm font-bold text-[#FAF4E8] focus:outline-none focus:border-[#FFD84D]"
-                    />
-                  </div>
-                </div>
+              {/* Clear P1 / P2 Segmented Switcher */}
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setActiveAvatarSlot('player1')}
-                  className="w-full text-left font-mono-label text-[10px] font-bold text-[#D6C7BE] hover:text-[#FFD84D] cursor-pointer"
+                  className={`rounded-xl border px-2.5 py-1.5 flex items-center gap-2 text-left transition cursor-pointer ${
+                    activeAvatarSlot === 'player1'
+                      ? 'border-[#F3C65F] bg-[#362219] text-[#FAF4E8] shadow-[0_0_12px_rgba(243,198,95,0.28)]'
+                      : 'border-white/12 bg-[#140B09]/80 text-[#CBB8AC] hover:border-[#E8B84B]/45'
+                  }`}
                 >
-                  Avatar: {getPlayerAvatar(player1Avatar, DEFAULT_P1_AVATAR).labelRoman}
-                  {activeAvatarSlot === 'player1' ? ' (editing below)' : ' · Click to change'}
-                </button>
-              </div>
-
-              <div
-                className={`rounded-xl border-2 p-3 space-y-2 transition ${
-                  activeAvatarSlot === 'player2'
-                    ? 'border-[#22E6FF] bg-[#162024]'
-                    : 'border-white/12 bg-[#120B0A]'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setActiveAvatarSlot('player2')}
-                    className="shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22E6FF] rounded-lg"
-                    title="Select avatar for Player 2"
-                  >
-                    <PlayerAvatarArt avatarId={player2Avatar} className="w-20 h-14" />
-                  </button>
-                  <div className="flex-1 min-w-0">
-                    <label
-                      htmlFor="p2-name"
-                      className="block font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#22E6FF] mb-1"
-                    >
-                      {copy.setup.player2Label}
-                    </label>
-                    <input
-                      id="p2-name"
-                      type="text"
-                      maxLength={24}
-                      value={player2Name}
-                      onFocus={() => setActiveAvatarSlot('player2')}
-                      onChange={(e) => {
-                        setPlayer2Name(e.target.value);
-                        if (error) setError(null);
-                      }}
-                      placeholder={copy.setup.player2Placeholder}
-                      className="w-full min-h-[38px] rounded-lg border border-white/20 bg-[#120B0A] px-2.5 py-1 text-sm font-bold text-[#FAF4E8] focus:outline-none focus:border-[#22E6FF]"
-                    />
+                  <PlayerAvatarArt avatarId={player1Avatar} className="w-8 h-8 rounded-md shrink-0" />
+                  <div className="min-w-0">
+                    <span className="block font-mono-label text-[9px] font-bold uppercase text-[#F3C65F]">
+                      P1 · Accuser
+                    </span>
+                    <span className="block text-xs font-bold truncate">
+                      {player1Name.trim() || defaults.player1}
+                    </span>
                   </div>
-                </div>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => setActiveAvatarSlot('player2')}
-                  className="w-full text-left font-mono-label text-[10px] font-bold text-[#D6C7BE] hover:text-[#22E6FF] cursor-pointer"
+                  className={`rounded-xl border px-2.5 py-1.5 flex items-center gap-2 text-left transition cursor-pointer ${
+                    activeAvatarSlot === 'player2'
+                      ? 'border-[#22E6FF] bg-[#162126] text-[#FAF4E8] shadow-[0_0_12px_rgba(34,230,255,0.25)]'
+                      : 'border-white/12 bg-[#140B09]/80 text-[#CBB8AC] hover:border-[#22E6FF]/45'
+                  }`}
                 >
-                  Avatar: {getPlayerAvatar(player2Avatar, DEFAULT_P2_AVATAR).labelRoman}
-                  {activeAvatarSlot === 'player2' ? ' (editing below)' : ' · Click to change'}
+                  <PlayerAvatarArt avatarId={player2Avatar} className="w-8 h-8 rounded-md shrink-0" />
+                  <div className="min-w-0">
+                    <span className="block font-mono-label text-[9px] font-bold uppercase text-[#22E6FF]">
+                      P2 · Defendant
+                    </span>
+                    <span className="block text-xs font-bold truncate">
+                      {player2Name.trim() || defaults.player2}
+                    </span>
+                  </div>
                 </button>
               </div>
             </div>
 
-            {/* Large Shared Avatar Selector for the Focused Player */}
-            <div className="space-y-2 pt-1">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <p className="font-mono-label text-[11px] font-bold uppercase tracking-wider text-[#FAF4E8]">
-                  Choose Avatar for{' '}
-                  <span className={activeAvatarSlot === 'player1' ? 'text-[#FFD84D]' : 'text-[#22E6FF]'}>
-                    {activeAvatarSlot === 'player1'
-                      ? player1Name.trim() || 'Player 1'
-                      : player2Name.trim() || 'Player 2'}
-                  </span>
-                </p>
-
-                <div className="inline-flex rounded-md border border-white/15 bg-[#120B0A] p-0.5 text-[10px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setActiveAvatarSlot('player1')}
-                    className={`px-2 py-1 rounded cursor-pointer ${
-                      activeAvatarSlot === 'player1'
-                        ? 'bg-[#E8B84B] text-[#140B09]'
-                        : 'text-[#BFB0A6]'
-                    }`}
-                  >
-                    P1
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveAvatarSlot('player2')}
-                    className={`px-2 py-1 rounded cursor-pointer ${
-                      activeAvatarSlot === 'player2'
-                        ? 'bg-[#22E6FF] text-[#140B09]'
-                        : 'text-[#BFB0A6]'
-                    }`}
-                  >
-                    P2
-                  </button>
-                </div>
+            {/* Large Featured Avatar Portrait + Change Avatar Pill matching Panel 3 */}
+            <div className="flex flex-col items-center gap-2.5 pt-1">
+              <div
+                className={`rounded-2xl border-2 p-1 shadow-[0_10px_24px_rgba(0,0,0,0.5)] ${
+                  activeAvatarSlot === 'player1' ? 'border-[#F3C65F]/80' : 'border-[#22E6FF]/80'
+                }`}
+              >
+                <PlayerAvatarArt avatarId={activePlayerAvatar} className="w-28 h-24 sm:w-32 sm:h-28" />
               </div>
 
-              <PlayerAvatarPickerGrid
-                selectedAvatar={activeAvatarSlot === 'player1' ? player1Avatar : player2Avatar}
-                accent={activeAvatarSlot === 'player1' ? 'gold' : 'cyan'}
-                scriptMode={scriptMode}
-                onSelect={(id) => {
-                  if (activeAvatarSlot === 'player1') {
-                    setPlayer1Avatar(id);
-                  } else {
-                    setPlayer2Avatar(id);
+              <button
+                type="button"
+                onClick={() => setShowAvatarPicker((prev) => !prev)}
+                className="rounded-full border border-[#E8B84B]/45 bg-[#2A1B17] hover:bg-[#3A251B] px-3.5 py-1 text-xs font-bold text-[#F5E6C8] transition cursor-pointer"
+              >
+                {showAvatarPicker
+                  ? 'Hide Avatars'
+                  : `Change Avatar (${getPlayerAvatar(activePlayerAvatar, DEFAULT_P1_AVATAR).labelRoman})`}
+              </button>
+            </div>
+
+            {showAvatarPicker && (
+              <div className="pt-1">
+                <PlayerAvatarPickerGrid
+                  selectedAvatar={activePlayerAvatar}
+                  accent={activeAvatarSlot === 'player1' ? 'gold' : 'cyan'}
+                  scriptMode={scriptMode}
+                  onSelect={(id) => {
+                    if (activeAvatarSlot === 'player1') {
+                      setPlayer1Avatar(id);
+                    } else {
+                      setPlayer2Avatar(id);
+                    }
+                    setShowAvatarPicker(false);
+                  }}
+                />
+              </div>
+            )}
+
+            {/* Rounded Pill Name Input with Pencil Icon matching Panel 3 */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor={activeAvatarSlot === 'player1' ? 'p1-name' : 'p2-name'}
+                className="block font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#CBB8AC] px-1"
+              >
+                {activeAvatarSlot === 'player1'
+                  ? copy.setup.player1Label
+                  : copy.setup.player2Label}
+              </label>
+              <div className="relative">
+                <input
+                  id={activeAvatarSlot === 'player1' ? 'p1-name' : 'p2-name'}
+                  type="text"
+                  maxLength={24}
+                  value={activePlayerName}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    if (activeAvatarSlot === 'player1') {
+                      setPlayer1Name(next);
+                    } else {
+                      setPlayer2Name(next);
+                    }
+                    if (error) setError(null);
+                  }}
+                  placeholder={
+                    activeAvatarSlot === 'player1'
+                      ? copy.setup.player1Placeholder
+                      : copy.setup.player2Placeholder
                   }
-                }}
-              />
+                  className="w-full min-h-[44px] rounded-full border border-[#E8B84B]/30 bg-[#140B09] pl-4 pr-10 py-2 text-sm font-bold text-[#FAF4E8] placeholder:text-[#7C6D63] focus:outline-none focus:border-[#F3C65F]"
+                />
+                <Pencil
+                  aria-hidden="true"
+                  className="w-4 h-4 text-[#E8B84B]/80 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                />
+              </div>
             </div>
           </div>
 
-          {/* SECTION B — CHOOSE YOUR JUDGE */}
-          <div className="rounded-2xl border border-white/15 bg-[#1B120F] p-4 sm:p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-editorial text-lg font-extrabold uppercase tracking-tight text-[#FFD84D]">
-                Choose Your Judge
+          {/* RIGHT INNER PANEL — CHOOSE THE JUDGE */}
+          <div className="rounded-2xl border border-[#E8B84B]/22 bg-[#211411]/90 p-4 sm:p-5 space-y-4">
+            <div className="text-center space-y-0.5">
+              <h2 className="font-editorial text-lg font-extrabold text-[#FAF4E8]">
+                Choose the Judge
               </h2>
-              <span className="font-mono-label text-[10px] uppercase tracking-wider text-[#BFB0A6]">
-                {JUDGE_PERSONAS.length} AI Judges
-              </span>
+              <p className="font-mono-label text-[10px] uppercase tracking-wider text-[#CBB8AC]">
+                {JUDGE_PERSONAS.length} AI Judges · Voice Enabled
+              </p>
             </div>
 
             {renderJudgePicker()}
@@ -1484,21 +1463,23 @@ export function SetupScreen({
         {error && (
           <div
             role="alert"
-            className="flex items-center gap-2 rounded-lg border border-[#FF3F91]/60 bg-[#FF3F91]/15 px-3 py-2 text-xs sm:text-sm font-semibold text-[#ffb0d0]"
+            className="flex items-center gap-2 rounded-xl border border-[#FF3F91]/60 bg-[#FF3F91]/15 px-3 py-2 text-xs sm:text-sm font-semibold text-[#ffb0d0]"
           >
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
-        <button
-          type="submit"
-          className="w-full min-h-[54px] rounded-lg bg-[#E8B84B] hover:bg-[#FFD84D] px-6 py-3.5 text-base sm:text-lg font-editorial font-extrabold uppercase tracking-wide text-[#140B09] border border-[#0A080D] shadow-[0_4px_0_#0A080D] transition flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
-        >
-          <Gavel className="w-5 h-5" />
-          <span>ENTER THE COURTROOM</span>
-          <ArrowRight className="w-5 h-5" />
-        </button>
+        <div className="flex justify-center pt-1">
+          <button
+            type="submit"
+            className="court-gold-btn w-full max-w-md min-h-[54px] rounded-full px-8 py-3.5 text-base sm:text-lg font-editorial font-extrabold uppercase tracking-wide text-[#1A0F0A] flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD84D]"
+          >
+            <Gavel className="w-5 h-5" />
+            <span>ENTER THE COURTROOM</span>
+            <ArrowRight className="w-5 h-5" />
+          </button>
+        </div>
       </form>
     </section>
   );

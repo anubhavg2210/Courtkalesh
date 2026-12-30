@@ -29,42 +29,48 @@ export function CourtLoadingScreen({
       aria-live="polite"
       className="w-full max-w-xl mx-auto py-8 sm:py-14 px-2"
     >
-      <div className="rounded-2xl border border-[#E8B84B]/35 bg-[#1B120F] p-6 sm:p-8 shadow-[0_20px_50px_rgba(0,0,0,0.55)] text-center space-y-5">
-        <div className="flex items-center justify-center gap-4">
-          <div className="relative flex items-center justify-center">
+      <div className="court-wood-panel rounded-2xl p-6 sm:p-8 text-center space-y-6 relative overflow-hidden">
+        {/* Warm radial spotlight behind the courtroom gavel matching Panel 4 */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-[radial-gradient(circle,rgba(243,198,95,0.22)_0%,rgba(232,184,75,0.06)_45%,transparent_72%)]"
+        />
+
+        <div className="relative z-10 flex items-center justify-center gap-4">
+          <div className="relative flex items-center justify-center rounded-2xl border border-[#E8B84B]/40 bg-[#120B0A]/80 p-3 shadow-[0_12px_28px_rgba(0,0,0,0.6)]">
             <CourtLogoMark className="w-12 h-12" />
             {!errorMessage && (
               <span
                 aria-hidden="true"
-                className="absolute -bottom-1 -right-1 rounded-full bg-[#E8B84B] text-[#140B09] p-1 border border-[#0A080D]"
+                className="absolute -bottom-1.5 -right-1.5 rounded-full bg-[#E8B84B] text-[#140B09] p-1 border border-[#0A080D] shadow"
               >
                 <Gavel className="w-3.5 h-3.5 animate-pulse" />
               </span>
             )}
           </div>
-          <JudgeAvatarArt judgeId={judgeId} className="w-20 h-20" />
+          <JudgeAvatarArt judgeId={judgeId} className="w-20 h-20 rounded-xl shadow-[0_12px_28px_rgba(0,0,0,0.6)]" />
         </div>
 
-        <div className="space-y-2">
-          <h1 className="font-editorial font-extrabold uppercase tracking-tight text-2xl sm:text-3xl text-[#FFD84D]">
-            PREPARING THE COURTROOM...
+        <div className="relative z-10 space-y-2">
+          <h1 className="font-editorial font-extrabold uppercase tracking-tight text-2xl sm:text-3xl text-[#F5D67B] drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)]">
+            {scriptMode === 'devanagari' ? 'अदालत तैयार हो रही है...' : 'PREPARING THE COURTROOM...'}
           </h1>
           <p className="text-sm sm:text-base font-semibold text-[#FAF4E8]">
             {judgeName} is getting ready to hear your case.
           </p>
-          <p className="text-xs sm:text-sm text-[#BFB0A6]">
-            Justice is loading. Drama is guaranteed.
+          <p className="text-xs sm:text-sm text-[#D6C7BE]">
+            Get ready for some Kalesh! Justice is loading. Drama is guaranteed.
           </p>
         </div>
 
         {!errorMessage ? (
-          <div className="space-y-2.5 pt-1">
-            {/* Indeterminate loading bar reflecting real connection/audio init (no fake percentages) */}
-            <div className="h-2 w-full rounded-full bg-[#120B0A] border border-white/10 overflow-hidden">
-              <div className="h-full w-1/2 rounded-full bg-[#E8B84B] animate-pulse" />
+          <div className="relative z-10 space-y-3 pt-1 max-w-sm mx-auto">
+            {/* Indeterminate warm brass progress bar matching Panel 4 */}
+            <div className="h-2.5 w-full rounded-full bg-[#120B0A] border border-[#E8B84B]/35 overflow-hidden p-0.5 shadow-inner">
+              <div className="h-full w-3/5 rounded-full bg-gradient-to-r from-[#D89427] via-[#F3C65F] to-[#E8B84B] animate-pulse" />
             </div>
-            <p className="font-mono-label text-xs text-[#D6C7BE]">{statusDetail}</p>
-            <div className="pt-2">
+            <p className="font-mono-label text-xs text-[#E8B84B]">{statusDetail}</p>
+            <div className="pt-1">
               <button
                 type="button"
                 onClick={onBack}
