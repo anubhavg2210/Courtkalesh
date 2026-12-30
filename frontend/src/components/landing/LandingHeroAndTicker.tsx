@@ -63,10 +63,10 @@ export function LandingHeroAndTicker({ onStartCase, onJoinCase }: LandingHeroAnd
               </span>
             </div>
 
-            {/* Giant stacked comic wordmark + overlapping wooden gavel */}
-            <div className="relative select-none pt-0.5 pb-1 pr-3 sm:pr-7">
+            {/* Giant stacked comic wordmark + animated courtroom gavel */}
+            <div className="relative select-none pt-0.5 pb-1 pr-14 sm:pr-24 xl:pr-28">
               <div className="anim-hero-line-1 -rotate-2 origin-center">
-                <span className="relative inline-block font-comic-title uppercase tracking-[0.02em] leading-[0.84] text-[4rem] sm:text-[5.5rem] xl:text-[6.25rem]">
+                <span className="relative inline-block font-comic-title uppercase tracking-[0.02em] leading-[0.84] text-[3.8rem] sm:text-[5.4rem] xl:text-[6.2rem]">
                   <span
                     aria-hidden="true"
                     className="absolute inset-0 text-[#1B0E08] [text-shadow:0_5px_0_#1B0E08,0_12px_24px_rgba(0,0,0,0.78)]"
@@ -78,7 +78,7 @@ export function LandingHeroAndTicker({ onStartCase, onJoinCase }: LandingHeroAnd
                 </span>
               </div>
               <div className="anim-hero-line-2 -rotate-2 origin-center -mt-2 sm:-mt-3">
-                <span className="relative inline-block font-comic-title uppercase tracking-[0.02em] leading-[0.84] text-[4.2rem] sm:text-[5.8rem] xl:text-[6.55rem]">
+                <span className="relative inline-block font-comic-title uppercase tracking-[0.02em] leading-[0.84] text-[4rem] sm:text-[5.7rem] xl:text-[6.5rem]">
                   <span
                     aria-hidden="true"
                     className="absolute inset-0 text-[#1B0E08] [text-shadow:0_6px_0_#1B0E08,0_14px_26px_rgba(0,0,0,0.82)]"
@@ -92,7 +92,7 @@ export function LandingHeroAndTicker({ onStartCase, onJoinCase }: LandingHeroAnd
                 </span>
               </div>
 
-              <HeroComicGavel className="anim-hero-judge absolute -top-2 -right-4 sm:-right-12 w-20 h-20 sm:w-32 sm:h-32 xl:w-36 xl:h-36 pointer-events-none drop-shadow-[0_10px_18px_rgba(0,0,0,0.65)]" />
+              <HeroComicGavel className="absolute -top-2 -right-3 sm:-right-4 xl:-right-6 w-28 h-24 sm:w-40 sm:h-36 xl:w-44 xl:h-36 pointer-events-none drop-shadow-[0_12px_22px_rgba(0,0,0,0.7)]" />
             </div>
 
             {/* Condensed bold italic tagline */}
