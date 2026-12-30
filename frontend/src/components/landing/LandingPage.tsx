@@ -6,17 +6,18 @@ import { LandingNav } from './LandingNav';
 
 interface LandingPageProps {
   onStartCase: (prefillCaseText?: string) => void;
+  onJoinCase: () => void;
 }
 
-export function LandingPage({ onStartCase }: LandingPageProps) {
+export function LandingPage({ onStartCase, onJoinCase }: LandingPageProps) {
   return (
     <div className="landing-surface min-h-screen w-full text-[#F8F5F0] overflow-x-hidden flex flex-col">
-      <LandingNav onStartCase={() => onStartCase()} />
+      <LandingNav onStartCase={() => onStartCase()} onJoinCase={onJoinCase} />
       <main className="flex-1">
-        <LandingHeroAndTicker onStartCase={() => onStartCase()} />
+        <LandingHeroAndTicker onStartCase={() => onStartCase()} onJoinCase={onJoinCase} />
         <LandingCaseFiles onSelectCase={(prefill) => onStartCase(prefill)} />
-        <LandingHowAndJudgeVerdict onStartCase={() => onStartCase()} />
-        <LandingAftermathAndFooter onStartCase={() => onStartCase()} />
+        <LandingHowAndJudgeVerdict onStartCase={() => onStartCase()} onJoinCase={onJoinCase} />
+        <LandingAftermathAndFooter onStartCase={() => onStartCase()} onJoinCase={onJoinCase} />
       </main>
     </div>
   );

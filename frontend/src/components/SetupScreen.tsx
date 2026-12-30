@@ -101,6 +101,7 @@ interface SetupScreenProps {
   realtimeStatus?: RealtimeChannelStatus;
   realtimeError?: string | null;
   initialJoinCode?: string;
+  initialIntent?: 'start' | 'join';
   initialCaseText?: string | null;
   createdLobby?: RoomLobbyInfo | null;
   partnerConnected?: boolean;
@@ -131,6 +132,7 @@ export function SetupScreen({
   realtimeStatus = 'disabled',
   realtimeError = null,
   initialJoinCode = '',
+  initialIntent = 'start',
   initialCaseText = null,
   createdLobby = null,
   partnerConnected = false,
@@ -158,10 +160,10 @@ export function SetupScreen({
       (scriptMode === 'roman' ? SAMPLE_CASES[2].textRoman : SAMPLE_CASES[2].textHi),
   );
   const [playMode, setPlayMode] = useState<'local' | 'online'>(
-    createdLobby || hasInitialInvite ? 'online' : 'local',
+    createdLobby || hasInitialInvite || initialIntent === 'join' ? 'online' : 'local',
   );
   const [onlineAction, setOnlineAction] = useState<'create' | 'join'>(
-    hasInitialInvite && !createdLobby ? 'join' : 'create',
+    (hasInitialInvite || initialIntent === 'join') && !createdLobby ? 'join' : 'create',
   );
   const [roomTagInput, setRoomTagInput] = useState('');
   const [joinCodeInput, setJoinCodeInput] = useState(normalizedInitialCode);
@@ -179,8 +181,21 @@ export function SetupScreen({
 
   const previewActiveRef = useRef(false);
   const previewSeqRef = useRef(0);
+  const submittingRef = useRef(false);
   const hostOverrodeP2NameRef = useRef(false);
   const hostOverrodeP2AvatarRef = useRef(false);
+
+  useEffect(() => {
+    if (createdLobby) return;
+    if (hasInitialInvite || initialIntent === 'join') {
+      setPlayMode('online');
+      setOnlineAction('join');
+    } else if (initialIntent === 'start') {
+      setPlayMode('local');
+      setOnlineAction('create');
+    }
+    setError(null);
+  }, [initialIntent, hasInitialInvite, createdLobby]);
 
   useEffect(
     () => () => {
@@ -272,6 +287,8 @@ export function SetupScreen({
       setError(copy.setup.validationCase);
       return;
     }
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setError(null);
     previewSeqRef.current += 1;
     previewActiveRef.current = false;
@@ -355,28 +372,50 @@ export function SetupScreen({
     voiceCase.stopMic();
 
     if (playMode === 'online' && onlineAction === 'join') {
+      if (!realtimeAvailable) {
+        setError(copy.setup.onlineUnavailableDesc);
+        return;
+      }
       const code = normalizeJoinCode(joinCodeInput);
       if (!isValidJoinCode(code)) {
         setError(copy.setup.validationJoinCode);
         return;
       }
+      if (submittingRef.current) return;
+      submittingRef.current = true;
       setError(null);
       onJoinOnlineRoom(code);
+      window.setTimeout(() => {
+        submittingRef.current = false;
+      }, 600);
       return;
     }
 
     if (playMode === 'online' && onlineAction === 'create' && !createdLobby) {
+      if (!realtimeAvailable) {
+        setError(copy.setup.onlineUnavailableDesc);
+        return;
+      }
+      if (submittingRef.current) return;
+      submittingRef.current = true;
       const tag = roomTagInput.trim() || 'Court Kalesh';
       setError(null);
       onCreateOnlineRoom(tag.slice(0, 30));
+      window.setTimeout(() => {
+        submittingRef.current = false;
+      }, 600);
       return;
     }
 
     launchCourt();
   };
 
-  // Guest connected screen: ask Name & Theme Avatar AFTER connecting via 4-digit Room Code
+  // Guest room screen: show live connection state + Name & Avatar selection AFTER connecting
   if (waitingForCode) {
+    const isConnecting = realtimeStatus === 'connecting';
+    const isConnected = realtimeStatus === 'subscribed';
+    const isFailed = realtimeStatus === 'error' || realtimeStatus === 'closed';
+
     return (
       <section className="w-full max-w-4xl mx-auto py-3">
         <div className="relative paper-card border-[3px] border-[#0A080D] p-5 sm:p-6 shadow-[8px_8px_0_#22E6FF] space-y-5">
@@ -386,8 +425,22 @@ export function SetupScreen({
           />
 
           <div className="flex flex-col items-center text-center space-y-2">
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg border-2 border-[#0A080D] bg-[#22E6FF] text-[#0A080D] shadow-[3px_3px_0_#FF3F91]">
-              <Radio className="w-6 h-6 animate-pulse" />
+            <div
+              className={`inline-flex items-center justify-center w-12 h-12 rounded-lg border-2 border-[#0A080D] shadow-[3px_3px_0_#FF3F91] ${
+                isFailed
+                  ? 'bg-[#C82333] text-white'
+                  : isConnected
+                    ? 'bg-[#6FFFB0] text-[#0A080D]'
+                    : 'bg-[#22E6FF] text-[#0A080D]'
+              }`}
+            >
+              {isConnecting ? (
+                <Loader2 className="w-6 h-6 animate-spin" />
+              ) : isFailed ? (
+                <AlertCircle className="w-6 h-6" />
+              ) : (
+                <Radio className="w-6 h-6 animate-pulse" />
+              )}
             </div>
 
             {waitingLobbyInfo?.roomTag && (
@@ -398,76 +451,100 @@ export function SetupScreen({
             )}
 
             <h2 className="font-editorial text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-[#16111C]">
-              {copy.setup.waitingHostTitle(waitingForCode)}
+              {isConnecting
+                ? scriptMode === 'devanagari'
+                  ? `रूम ${waitingForCode} से जुड़ रहे हैं...`
+                  : `Connecting to Room ${waitingForCode}...`
+                : isFailed
+                  ? scriptMode === 'devanagari'
+                    ? `रूम ${waitingForCode} से कनेक्ट नहीं हो पाया`
+                    : `Could Not Connect to Room ${waitingForCode}`
+                  : copy.setup.waitingHostTitle(waitingForCode)}
             </h2>
-            <p className="text-sm font-semibold text-[#362E3E] leading-relaxed">
-              {copy.setup.waitingHostDesc}
+            <p className="text-sm font-semibold text-[#362E3E] leading-relaxed max-w-lg">
+              {isConnecting
+                ? scriptMode === 'devanagari'
+                  ? 'लाइव रूम चैनल से कनेक्शन बन रहा है, कृपया थोड़ा इंतज़ार करें...'
+                  : 'Joining live courtroom channel—this usually takes a second...'
+                : isFailed
+                  ? copy.setup.realtimeErrorDesc
+                  : copy.setup.waitingHostDesc}
             </p>
           </div>
 
-          {/* Connected Guest: Name & Avatar Selection */}
-          <div className="rounded-xl border-2 border-[#0A080D] bg-[#141119] p-4 space-y-4 text-left text-[#F8F5F0] shadow-[4px_4px_0_#0A080D]">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div>
-                <p className="font-mono-label text-[11px] font-bold uppercase tracking-wider text-[#22E6FF]">
-                  {copy.setup.guestProfileTitle}
-                </p>
-                <p className="text-xs text-[#AAA2B0] mt-0.5">{copy.setup.guestProfileDesc}</p>
+          {!isFailed && (
+            <div className="rounded-xl border-2 border-[#0A080D] bg-[#141119] p-4 space-y-4 text-left text-[#F8F5F0] shadow-[4px_4px_0_#0A080D]">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <p className="font-mono-label text-[11px] font-bold uppercase tracking-wider text-[#22E6FF]">
+                    {copy.setup.guestProfileTitle}
+                  </p>
+                  <p className="text-xs text-[#AAA2B0] mt-0.5">{copy.setup.guestProfileDesc}</p>
+                </div>
+                {guestSynced && (
+                  <span className="inline-flex items-center gap-1 rounded border border-[#6FFFB0]/50 bg-[#6FFFB0]/15 px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#8affc1]">
+                    <Check className="w-3 h-3" />
+                    <span>{copy.setup.guestProfileSynced}</span>
+                  </span>
+                )}
               </div>
-              {guestSynced && (
-                <span className="inline-flex items-center gap-1 rounded border border-[#6FFFB0]/50 bg-[#6FFFB0]/15 px-2 py-0.5 font-mono-label text-[10px] font-bold uppercase text-[#8affc1]">
-                  <Check className="w-3 h-3" />
-                  <span>{copy.setup.guestProfileSynced}</span>
-                </span>
-              )}
-            </div>
 
-            <div className="flex items-center gap-3">
-              <PlayerAvatarArt avatarId={guestAvatarInput} className="w-24 h-[68px] sm:w-28 sm:h-20" />
-              <div className="flex-1 min-w-0">
-                <label
-                  htmlFor="connected-guest-name"
-                  className="block font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#AAA2B0] mb-1"
-                >
-                  {copy.setup.player2Label}
-                </label>
-                <input
-                  id="connected-guest-name"
-                  type="text"
-                  maxLength={24}
-                  value={guestNameInput}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setGuestNameInput(next);
-                    syncGuestNow(next, guestAvatarInput);
+              <div className="flex items-center gap-3">
+                <PlayerAvatarArt avatarId={guestAvatarInput} className="w-24 h-[68px] sm:w-28 sm:h-20" />
+                <div className="flex-1 min-w-0">
+                  <label
+                    htmlFor="connected-guest-name"
+                    className="block font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#AAA2B0] mb-1"
+                  >
+                    {copy.setup.player2Label}
+                  </label>
+                  <input
+                    id="connected-guest-name"
+                    type="text"
+                    maxLength={24}
+                    value={guestNameInput}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setGuestNameInput(next);
+                      syncGuestNow(next, guestAvatarInput);
+                    }}
+                    placeholder={copy.setup.guestNamePlaceholder}
+                    className="w-full min-h-[42px] rounded-md border border-white/20 bg-[#0A080D] px-3 py-2 text-sm font-bold text-[#F8F5F0] placeholder:text-[#6e6675] focus:outline-none focus:border-[#22E6FF]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#FFD84D] mb-2">
+                  {copy.setup.avatarLabel}
+                </p>
+                <PlayerAvatarPickerGrid
+                  selectedAvatar={guestAvatarInput}
+                  accent="cyan"
+                  scriptMode={scriptMode}
+                  columnsClassName="grid-cols-2 sm:grid-cols-4 gap-2.5"
+                  onSelect={(id) => {
+                    setGuestAvatarInput(id);
+                    syncGuestNow(guestNameInput, id);
                   }}
-                  placeholder={copy.setup.guestNamePlaceholder}
-                  className="w-full min-h-[42px] rounded-md border border-white/20 bg-[#0A080D] px-3 py-2 text-sm font-bold text-[#F8F5F0] placeholder:text-[#6e6675] focus:outline-none focus:border-[#22E6FF]"
                 />
               </div>
             </div>
+          )}
 
-            <div>
-              <p className="font-mono-label text-[10px] font-bold uppercase tracking-wider text-[#FFD84D] mb-2">
-                {copy.setup.avatarLabel}
+          {isFailed && (
+            <div className="rounded border-2 border-[#C82333] bg-[#C82333]/10 px-3 py-2.5 text-xs font-bold text-[#B61D2E] text-left space-y-2">
+              <p>
+                {copy.setup.realtimeErrorDesc}
+                {realtimeError ? ` (${realtimeError})` : ''}
               </p>
-              <PlayerAvatarPickerGrid
-                selectedAvatar={guestAvatarInput}
-                accent="cyan"
-                scriptMode={scriptMode}
-                columnsClassName="grid-cols-2 sm:grid-cols-4 gap-2.5"
-                onSelect={(id) => {
-                  setGuestAvatarInput(id);
-                  syncGuestNow(guestNameInput, id);
-                }}
-              />
-            </div>
-          </div>
-
-          {realtimeStatus === 'error' && (
-            <div className="rounded border-2 border-[#C82333] bg-[#C82333]/10 px-3 py-2 text-xs font-bold text-[#B61D2E] text-left">
-              {copy.setup.realtimeErrorDesc}
-              {realtimeError ? ` (${realtimeError})` : ''}
+              <button
+                type="button"
+                onClick={() => onJoinOnlineRoom(waitingForCode, guestNameInput)}
+                className="inline-flex items-center gap-1.5 rounded border-2 border-[#0A080D] bg-[#FFD84D] px-3 py-1.5 font-mono-label text-[11px] font-extrabold uppercase text-[#0A080D] cursor-pointer"
+              >
+                <span>{scriptMode === 'devanagari' ? 'दोबारा कोशिश करें' : 'Retry Connection'}</span>
+              </button>
             </div>
           )}
 
@@ -553,7 +630,7 @@ export function SetupScreen({
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#1C1721] px-3 py-1 font-mono-label text-[11px] font-semibold uppercase tracking-wider text-[#F8F5F0]">
               <span className="w-2 h-2 rounded-full bg-[#FF3F91] animate-pulse" />
-              <span>{scriptMode === 'devanagari' ? 'केस फाइलिंग' : 'COURTROOM DOCKET'}</span>
+              <span>{scriptMode === 'devanagari' ? 'केस फाइलिंग' : 'CASE SETUP'}</span>
             </span>
             <span className="inline-block bg-[#FF3F91] text-[#0A080D] font-mono-label text-[11px] font-bold uppercase tracking-widest px-3 py-1 -rotate-1 border border-[#0A080D] shadow-[3px_3px_0_#0A080D]">
               {copy.setup.badge}
@@ -847,36 +924,67 @@ export function SetupScreen({
             </div>
           )}
 
-          {/* Join Room (Guest): ONLY 4-digit Room Code FIRST (ask Name & Avatar AFTER connecting) */}
+          {/* Join Room (Guest): Explain room code + clearly labelled input + validation */}
           {isJoiningOnline && (
             <div className="rounded-lg border-2 border-[#22E6FF]/70 bg-[#1C1721] p-4 space-y-3">
-              <div>
-                <label
-                  htmlFor="join-code"
-                  className="flex items-center gap-1.5 font-mono-label text-xs font-bold uppercase tracking-wider text-[#22E6FF] mb-2"
-                >
-                  <KeyRound className="w-4 h-4" />
-                  <span>{copy.setup.joinCodeLabel}</span>
-                </label>
-                <input
-                  id="join-code"
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={4}
-                  value={joinCodeInput}
-                  onChange={(e) => {
-                    setJoinCodeInput(normalizeJoinCode(e.target.value));
-                    if (error) setError(null);
-                  }}
-                  placeholder={copy.setup.joinCodePlaceholder}
-                  className="w-full min-h-[54px] rounded-md border-2 border-[#0A080D] bg-[#0A080D] px-4 py-2 text-center font-mono-label text-3xl font-extrabold tracking-[0.35em] text-[#FFD84D] placeholder:text-[#5b5363] placeholder:tracking-normal placeholder:text-base focus:outline-none focus:border-[#22E6FF]"
-                />
-              </div>
-              <p className="text-xs font-medium text-[#AAA2B0]">
-                {scriptMode === 'devanagari'
-                  ? 'रूम से जुड़ने के बाद आप अपना नाम और अवतार चुन सकेंगे।'
-                  : 'Code enter karke connect hone ke baad apna Naam aur Avatar select karein.'}
-              </p>
+              {!realtimeAvailable ? (
+                <div className="space-y-3">
+                  <div className="flex items-start gap-2 text-xs sm:text-sm font-semibold text-[#FFD84D]">
+                    <Lock className="w-4 h-4 shrink-0 mt-0.5" />
+                    <p>{copy.setup.onlineUnavailableDesc}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPlayMode('local');
+                      setOnlineAction('create');
+                      setError(null);
+                    }}
+                    className="w-full min-h-[44px] rounded-md border-2 border-[#0A080D] bg-[#FFD84D] px-4 py-2 text-sm font-bold uppercase tracking-wide text-[#0A080D] shadow-[3px_3px_0_#FF3F91] cursor-pointer"
+                  >
+                    {scriptMode === 'devanagari'
+                      ? 'एक फ़ोन (Pass & Play) से खेलें'
+                      : 'Play Pass & Play (1 Phone) Instead'}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label
+                      htmlFor="join-code"
+                      className="flex items-center gap-1.5 font-mono-label text-xs font-bold uppercase tracking-wider text-[#22E6FF] mb-1.5"
+                    >
+                      <KeyRound className="w-4 h-4" />
+                      <span>{copy.setup.joinCodeLabel}</span>
+                    </label>
+                    <p className="text-xs text-[#AAA2B0] mb-2.5">
+                      {scriptMode === 'devanagari'
+                        ? 'आपके दोस्त ने जो 4-अंक का रूम कोड या इनवाइट लिंक शेयर किया है, वह यहाँ डालें।'
+                        : 'Ask your friend (Host) to choose Online Room -> Start New Room and share their 4-character Room Code or invite link.'}
+                    </p>
+                    <input
+                      id="join-code"
+                      type="text"
+                      inputMode="text"
+                      autoCapitalize="characters"
+                      autoComplete="off"
+                      maxLength={4}
+                      value={joinCodeInput}
+                      onChange={(e) => {
+                        setJoinCodeInput(normalizeJoinCode(e.target.value));
+                        if (error) setError(null);
+                      }}
+                      placeholder={copy.setup.joinCodePlaceholder}
+                      className="w-full min-h-[54px] rounded-md border-2 border-[#0A080D] bg-[#0A080D] px-4 py-2 text-center font-mono-label text-3xl font-extrabold tracking-[0.35em] text-[#FFD84D] placeholder:text-[#5b5363] placeholder:tracking-normal placeholder:text-base focus:outline-none focus:border-[#22E6FF]"
+                    />
+                  </div>
+                  <p className="text-xs font-medium text-[#AAA2B0]">
+                    {scriptMode === 'devanagari'
+                      ? 'रूम से जुड़ने के बाद आप अपना नाम और अवतार चुन सकेंगे।'
+                      : 'Once connected, you will pick your player name and character avatar while waiting for the Host.'}
+                  </p>
+                </>
+              )}
             </div>
           )}
 
@@ -1093,7 +1201,7 @@ export function SetupScreen({
           )}
 
           {/* Error + CTA when NOT showing the right-hand paper column (Online Create Step 1 / Join) */}
-          {!showCaseAndPlayers && !isWaitingForPartnerAfterCode && (
+          {!showCaseAndPlayers && !isWaitingForPartnerAfterCode && (!isJoiningOnline || realtimeAvailable) && (
             <div className="space-y-3 pt-1">
               {error && (
                 <div className="flex items-center gap-2 rounded-md border-2 border-[#FF3F91] bg-[#FF3F91]/15 px-3 py-2 text-xs sm:text-sm font-bold text-[#ffb0d0]">
@@ -1104,7 +1212,8 @@ export function SetupScreen({
 
               <button
                 type="submit"
-                className="group w-full min-h-[54px] rounded-md bg-[#FFD84D] px-6 py-3.5 text-base sm:text-lg font-editorial font-extrabold uppercase tracking-wide text-[#0A080D] border-2 border-[#0A080D] shadow-[4px_4px_0_#FF3F91] hover:-translate-y-0.5 hover:bg-[#ffe170] hover:shadow-[6px_6px_0_#FF3F91] active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-center gap-2.5 cursor-pointer"
+                disabled={!realtimeAvailable}
+                className="group w-full min-h-[54px] rounded-md bg-[#FFD84D] px-6 py-3.5 text-base sm:text-lg font-editorial font-extrabold uppercase tracking-wide text-[#0A080D] border-2 border-[#0A080D] shadow-[4px_4px_0_#FF3F91] hover:-translate-y-0.5 hover:bg-[#ffe170] hover:shadow-[6px_6px_0_#FF3F91] active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Gavel className="w-5 h-5" />
                 <span>
@@ -1130,7 +1239,7 @@ export function SetupScreen({
               <div className="flex items-start justify-between gap-2 mb-3">
                 <div>
                   <p className="font-mono-label text-[10px] font-bold uppercase tracking-widest text-[#5A4E63]">
-                    04 // KALESH KA POINT
+                    04 // {scriptMode === 'devanagari' ? 'कलेश का पॉइंट' : "TODAY'S DISPUTE"}
                   </p>
                   <label
                     htmlFor="case-text"
@@ -1246,7 +1355,7 @@ export function SetupScreen({
 
               {scriptMode === 'roman' && hasDevanagari(caseText) && (
                 <div className="mt-2 flex items-center justify-between gap-2 rounded border border-[#0A080D]/40 bg-[#FAF4E8] px-2.5 py-1.5 text-[11px] font-bold text-[#16111C]">
-                  <span>Hindi script detect hui — edit kar sakte ho ya Roman mein badal lo.</span>
+                  <span>Hindi script detected — keep editing or convert to Roman Hinglish.</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -1256,7 +1365,7 @@ export function SetupScreen({
                     }
                     className="shrink-0 rounded border border-[#0A080D] bg-[#22E6FF] px-2 py-0.5 font-mono-label text-[10px] font-extrabold uppercase text-[#0A080D] cursor-pointer"
                   >
-                    Roman mein badlo
+                    Convert to Roman
                   </button>
                 </div>
               )}
